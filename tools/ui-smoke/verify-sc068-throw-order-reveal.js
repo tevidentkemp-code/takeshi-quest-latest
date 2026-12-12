@@ -114,10 +114,8 @@ async function seed(page,count=2,kind='classic'){
 async function read(page){return page.evaluate(()=>({token:Number(state.__gameToken||0),history:state.history.length,page:document.body.dataset.page,starts:window.__sqSc068Starts,pending:!!window.__sqThrowOrderRevealPending,players:state.players.map(p=>({id:p.id,name:__sqPlayerPretty(p),avatar:__sqAvatarIdForPlayer(p)})),timer:__sqTurboTimerStatus(),control:state.__sqGameControl?{matchId:state.__sqGameControl.match_id,gameId:state.__sqGameControl.game_id,gameNumber:state.__sqGameControl.game_number}:null,cachedController:window.SQ_GAMEPLAY.hasCachedController(state),preparing:!!state.__sqSecurityPreparing,inputBlocked:!!window.__sqSecurityInputBlocked,canThrow:window.SQ_GAMEPLAY.canThrow()}));}
 async function confirm(page,repeated=false){
   return page.evaluate(repeated=>{
-    window.__sqSc068Trace={start:performance.now(),beats:[],end:null};
+    window.__sqSc068Trace={start:performance.now(),end:null};
     const observe=new MutationObserver(()=>{
-      const stage=document.querySelector('.sq-throw-order-stage');
-      if(stage&&!stage.__sqTestListening){stage.__sqTestListening=true;stage.addEventListener('animationstart',e=>{if(e.target.classList.contains('sq-throw-order-beat'))window.__sqSc068Trace.beats.push({label:e.target.textContent,at:performance.now()-window.__sqSc068Trace.start});});}
       if(!window.__sqThrowOrderRevealPending){window.__sqSc068Trace.end=performance.now()-window.__sqSc068Trace.start;observe.disconnect();}
     });
     observe.observe(document.body,{childList:true});
@@ -128,35 +126,18 @@ async function confirm(page,repeated=false){
 }
 async function playable(page){await page.waitForFunction(()=>!window.__sqThrowOrderRevealPending&&document.body.dataset.page==='game'&&document.getElementById('gameLoadOverlay')?.getAttribute('aria-hidden')==='true'&&!state.__sqSecurityPreparing&&!window.__sqSecurityInputBlocked&&state.__sqGameControl&&window.SQ_GAMEPLAY.hasCachedController(state)&&window.SQ_GAMEPLAY.canThrow());}
 async function finish(page){await page.waitForFunction(()=>!window.__sqThrowOrderRevealPending);await playable(page);}
-async function settledLineup(page,measureScroll=false){
-  // Snapshot readiness and geometry in one browser turn. CSS begins at its
-  // first painted frame; a later controller round trip may reach the 2200ms
-  // handoff. The independent deadline and every final-bounds assertion remain.
-  const handle=await page.waitForFunction(measureScroll=>{
-    const stage=document.querySelector('.sq-throw-order-stage');
-    if(!stage)return null;
-    const beats=[...stage.querySelectorAll('.sq-throw-order-beat')];
-    if(!beats.every(n=>{const a=n.getAnimations();return a.length===1&&a[0].playState==='finished';}))return null;
+async function settledLineup(page){
+  return (await page.waitForFunction(()=>{
+    const stage=document.querySelector('.sq-throw-order-stage'),canvas=stage?.querySelector('canvas');
+    const frame=Number(canvas?.dataset.frame);
+    if(!(frame>=296&&frame<386))return null;
     const r=stage.getBoundingClientRect(),skip=stage.querySelector('.sq-throw-order-skip').getBoundingClientRect();
-    const fighters=[...stage.querySelectorAll('.sq-throw-order-fighter')];
-    const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom});
-    const portraits=fighters.map(f=>rect(f.querySelector('.sq-throw-order-portrait').getBoundingClientRect()));
-    const separators=[...stage.querySelectorAll('.sq-throw-order-vs')].map(v=>{const range=document.createRange();range.selectNodeContents(v);return rect(range.getBoundingClientRect());});
-    const fit={left:r.left,right:r.right,bottom:r.bottom,overflow:document.documentElement.scrollWidth>innerWidth+1,
+    return {left:r.left,right:r.right,bottom:r.bottom,overflow:document.documentElement.scrollWidth>innerWidth+1,
       skip:{top:skip.top,bottom:skip.bottom,width:skip.width,height:skip.height},
-      labels:fighters.map(f=>f.querySelector('.sq-throw-order-name').textContent),
-      avatars:fighters.map(f=>Number(f.querySelector('.sq-throw-order-portrait').dataset.avatarId)),
-      overlaps:separators.some(t=>portraits.some(p=>t.left<p.right&&t.right>p.left&&t.top<p.bottom&&t.bottom>p.top)),portraits,separators,
-      animationStates:beats.map(n=>{const a=n.getAnimations()[0];return{name:n.textContent,state:a.playState,duration:a.effect.getComputedTiming().duration,transform:getComputedStyle(n).transform};}),
-      settledAt:performance.now()-window.__sqSc068Trace.start,children:fighters.map(f=>[...f.children].map(n=>n.className)),vs:stage.querySelectorAll('.sq-throw-order-vs').length,format:stage.querySelector('.sq-throw-order-format').textContent};
-    if(measureScroll){
-      const button=stage.querySelector('.sq-throw-order-skip');
-      stage.scrollTop=0;const first=button.getBoundingClientRect();stage.scrollTop=stage.scrollHeight;const last=button.getBoundingClientRect();
-      fit.longFit={scroll:stage.scrollHeight>stage.clientHeight,first:{top:first.top,bottom:first.bottom,width:first.width,height:first.height},last:{top:last.top,bottom:last.bottom}};
-    }
-    return fit;
-  },measureScroll);
-  const fit=await handle.jsonValue();await handle.dispose();return fit;
+      labels:[...stage.querySelectorAll('.sq-throw-order-name')].map(f=>f.textContent),
+      frame,art:canvas.width===720&&canvas.height===1280&&canvas.getContext('2d').getImageData(0,0,1,1).data[3]===255,
+      pending:!!window.__sqThrowOrderRevealPending,settledAt:performance.now()-window.__sqSc068Trace.start};
+  },null,{timeout:10000})).jsonValue();
 }
 async function shot(page,name){if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(process.env.SQ_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.SQ_SCREENSHOTS,name+'.png')});}}
 
@@ -209,7 +190,7 @@ async function shot(page,name){if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(proce
     const setupAfter=await read(page);assert.deepEqual(setupAfter.players,setupBefore.players);assert.equal(setupAfter.starts,setupBefore.starts+1);assert.equal(setupAfter.history,0);
 
     // Real confirmation and ordering controls at every required player count
-    // and mobile width. Only portrait/name are inside each ordered entrant.
+    // and mobile width. Check the accessible names and the rendered surface in confirmed order.
     for(const width of [320,390,430])for(const count of [2,3,4,5]){
       await page.setViewportSize({width,height:844});await seed(page,count);
       if(width===320&&count===2){
@@ -227,41 +208,48 @@ async function shot(page,name){if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(proce
       const fit=await settledLineup(page);
       assert(!fit.overflow&&fit.left>=0&&fit.right<=width&&fit.bottom<=844,'Reveal exceeds viewport: '+JSON.stringify(fit));
       assert(fit.skip.width>=44&&fit.skip.height>=44);
-      assert(fit.settledAt<2200&&fit.animationStates.every(a=>a.state==='finished'&&a.duration===180),'Lineup did not settle before handoff: '+JSON.stringify(fit));
-      if(fit.overlaps)await shot(page,'sc068-failed-overlap-'+width+'-'+count);
-      assert(!fit.overlaps,'VS covers a portrait at '+width+'/'+count+': '+JSON.stringify(fit));
-      assert.deepEqual(fit.labels,before.players.map(p=>p.name));assert.deepEqual(fit.avatars,before.players.map(p=>p.avatar));
-      assert(fit.children.every(c=>c.length===2&&c[0]==='sq-throw-order-portrait'&&c[1]==='sq-throw-order-name'));
-      assert.equal(fit.vs,count-1);assert.equal(fit.format,count>2?'FREE FOR ALL':'HEAD TO HEAD');
+      assert(fit.art&&fit.pending,'Intro missed the settled line-up: '+JSON.stringify(fit));
+      assert.deepEqual(fit.labels,before.players.map(p=>p.name));
+      assert.equal((await read(page)).starts,before.starts,'Started while introducing the line-up');
       if(count===5)await shot(page,'sc068-lineup-'+width);
-      await finish(page);const after=await read(page);const trace=await page.evaluate(()=>window.__sqSc068Trace);
+      if(width===390&&count===5){
+        await page.waitForFunction(()=>Number(document.querySelector('.sq-throw-order-stage canvas')?.dataset.frame)>=525);
+        await shot(page,'sc068-lets-play-darts');
+        await finish(page);
+        const trace=await page.evaluate(()=>window.__sqSc068Trace);
+        assert(trace.end>=10500&&trace.end<17000,'Natural intro or board handoff did not complete: '+JSON.stringify(trace));
+      }else{
+        await page.locator('.sq-throw-order-skip').click();await playable(page);
+      }
+      const after=await read(page);
       assert.equal(after.token,before.token+1);assert.equal(after.starts,before.starts+1,'Repeated confirmation started twice');assert.equal(after.history,0);
       assert.deepEqual(after.players,before.players,'Start changed confirmed UUID/avatar/order');
-      assert(trace.end>=2100&&trace.end<2400,'Introduction exceeded its 2.4s budget: '+JSON.stringify(trace));
-      assert.deepEqual(trace.beats.map(b=>b.label),before.players.flatMap((p,i)=>i?['VS',p.name]:[p.name]),'Picture→VS beats changed');
-      evidence.push({width,count,fit,trace});
+      evidence.push({width,count,fit});
     }
     await page.setViewportSize({width:320,height:568});await seed(page,5);await confirm(page);const short=(await settledLineup(page)).skip;
-    assert(short.top>=0&&short.bottom<=568);await shot(page,'sc068-lineup-320-short');await finish(page);
+    assert(short.top>=0&&short.bottom<=568);await shot(page,'sc068-lineup-320-short');await H.skipMatchIntro(page);await playable(page);
 
     await seed(page,5);
     await page.evaluate(()=>{Object.assign(state.players[0],{name:'Alexandria Worthington-Smythe',first_name:'Alexandria',last_name:'Worthington-Smythe',nickname:'THE MIDNIGHT CHAMPION OF THE LONG ARCADE LINEUP'});});
-    const longBefore=await read(page);await confirm(page);const longSnapshot=await settledLineup(page,true);
+    const longBefore=await read(page);await confirm(page);const longSnapshot=await settledLineup(page);
     assert.deepEqual(longSnapshot.labels,longBefore.players.map(p=>p.name),'Long saved identity was shortened');
-    const longFit=longSnapshot.longFit;
+    const longFit=longSnapshot.skip;
     await shot(page,'sc068-long-saved-name-320-short');
-    assert(longFit.first.top>=0&&longFit.first.bottom<=568&&longFit.last.top>=0&&longFit.last.bottom<=568,'Wrapped name hides Skip: '+JSON.stringify(longFit));
-    assert(longFit.first.width>=44&&longFit.first.height>=44);evidence.push({longSavedName:longBefore.players[0],longFit});await finish(page);
+    assert(longFit.top>=0&&longFit.bottom<=568&&longFit.width>=44&&longFit.height>=44,'Long name hides Skip');
+    evidence.push({longSavedName:longBefore.players[0],longFit});await H.skipMatchIntro(page);await playable(page);
 
     await seed(page,3);const skipBefore=await read(page);await confirm(page);await page.waitForTimeout(250);
     const skipAt=await page.evaluate(()=>{const at=performance.now();document.querySelector('.sq-throw-order-skip').click();document.querySelector('.sq-throw-order-skip')?.click();return {elapsed:performance.now()-at,pending:!!window.__sqThrowOrderRevealPending,starts:window.__sqSc068Starts};});
     assert(!skipAt.pending&&skipAt.elapsed<100);assert.equal(skipAt.starts,skipBefore.starts+1);await playable(page);
     await page.emulateMedia({reducedMotion:'reduce'});await seed(page,5);const reduced=await confirm(page);assert(!reduced.pending);assert.equal(await page.locator('.sq-throw-order-reveal').count(),0);await playable(page);await page.emulateMedia({reducedMotion:'no-preference'});
-    // Force a real missing sprite in a fresh document, before it can be cached.
-    let missingSpriteReads=0;
-    await ctx.route('**/assets/avatars/avatar-sprite.webp',r=>{missingSpriteReads++;return r.fulfill({status:200,contentType:'image/webp',body:''});});
-    await boot();await seed(page,2);const assetBefore=await read(page);await confirm(page);await finish(page);
-    assert.equal((await read(page)).token,assetBefore.token+1);assert(missingSpriteReads>0,'Missing-artwork fixture was cached');await ctx.unroute('**/assets/avatars/avatar-sprite.webp');
+    // A graphics failure must still hand off exactly once with no stale overlay.
+    await boot();await seed(page,2);const assetBefore=await read(page);
+    await page.evaluate(()=>{
+      const create=window.__sqMatchIntroArt;
+      window.__sqMatchIntroArt=()=>{window.__sqMatchIntroArt=create;return Promise.reject(new Error('offline artwork'));};
+    });
+    await confirm(page,true);await finish(page);
+    assert.equal((await read(page)).token,assetBefore.token+1);
     await page.evaluate(()=>{window.__sqSc068Starts=0;const start=startNewGame;startNewGame=function(setOrder){if(setOrder)window.__sqSc068Starts++;return start.apply(this,arguments);};});
 
     // Escape/removal/page navigation/pagehide and a replaced game token cannot
@@ -368,7 +356,7 @@ async function shot(page,name){if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(proce
     if(process.env.SQ_SCREENSHOTS)fs.mkdirSync(process.env.SQ_SCREENSHOTS,{recursive:true});
     if(process.env.SQ_SCREENSHOTS)fs.writeFileSync(path.join(process.env.SQ_SCREENSHOTS,'sc068-measurements.json'),JSON.stringify(evidence,null,2));
     console.log('SC068 complete group '+qaPart);
-    if(qaPart==='all')console.log('SC-068 PASS: exact ordered identities, picture→VS beats, 2–5/mobile/Skip/reduced/assets, stale lifecycle, preserved Turbo elapsed/READY, amendment/AUTO/resume/mode isolation');
+    if(qaPart==='all')console.log('SC-068 PASS: exact ordered identities, runway → line-up → call → board, 2–5/mobile/Skip/reduced/assets, stale lifecycle, preserved Turbo elapsed/READY, amendment/AUTO/resume/mode isolation');
     else console.log('SC-068 PASS: '+qaPart+' complete group; strict errors empty');
   }catch(error){
     if(process.env.SQ_SCREENSHOTS){

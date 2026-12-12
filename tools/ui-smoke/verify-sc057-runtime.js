@@ -217,7 +217,7 @@ fs.mkdirSync(OUT,{recursive:true});
     await page.locator('#mlGrid .mlw-seg[data-value="3"]').dispatchEvent('click');await page.click('#mlStartBtn');
     await page.waitForSelector('.modal-throworder');
     for(const id of [30,31])await checkArt(page.locator('.modal-throworder [data-avatar-id="'+id+'"]'),id);
-    await page.click('.modal-throworder .to-start');
+    await page.click('.modal-throworder .to-start'); await H.skipMatchIntro(page);
     await page.waitForFunction(()=>document.body.dataset.page==='game'&&document.getElementById('gameLoadOverlay')?.getAttribute('aria-hidden')==='true');
     assert.deepEqual(await page.evaluate(()=>state.players.map(p=>p.avatar_id)),[30,31]);
     assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'winner artwork must not leak into live play');

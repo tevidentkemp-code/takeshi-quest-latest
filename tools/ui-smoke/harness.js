@@ -91,6 +91,11 @@ async function addGuests(page, names) {
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.waitForTimeout(300);
 }
+// Non-presentation fixtures use the same Skip control a player can press.
+// SC-068 independently verifies the complete, unskipped intro and handoff.
+async function skipMatchIntro(page) {
+  await page.evaluate(() => document.querySelector('.sq-throw-order-skip')?.click());
+}
 async function startMatch(page, games = 1) {
   await page.click('#startMatchBtn'); await page.waitForTimeout(500);
   // Match length is an SVG wheel: <g class="mlw-seg" data-value="N" role="button">.
@@ -109,7 +114,7 @@ async function startMatch(page, games = 1) {
   const btns = await page.$$('.modal-backdrop:not(.hidden) button');
   for (const bb of btns) {
     const t = (await bb.textContent() || '').trim().toUpperCase().replace(/\s+/g, ' ');
-    if (/^START GAME/.test(t)) { await bb.click(); break; }
+    if (/^START GAME/.test(t)) { await bb.click(); await skipMatchIntro(page); break; }
   }
   await page.waitForFunction(() => document.body.dataset.page === 'game', { timeout: 15000 });
   await page.waitForTimeout(2000);
@@ -174,4 +179,4 @@ async function domSnapshot(page) {
   });
 }
 
-module.exports = { launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL };
+module.exports = { skipMatchIntro, launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL };

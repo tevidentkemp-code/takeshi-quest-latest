@@ -20761,78 +20761,122 @@ async function __sqApplyInitialOrderAmendment(order,guard){
     window.__sqInitialOrderApplying=false;
   }
 }
-function __sqRevealConfirmedThrowOrder(start){
+// Load only when the throw-order dialog opens. The game remains independent
+// of font, module and graphics availability.
+function __sqMatchIntroArt(){
+  return import(new URL('./assets/match-intro.js',document.baseURI).href);
+}
+function __sqRevealConfirmedThrowOrder(start,order){
   const players=state.players.slice();
   const practiceType=String(state.match?.practiceType||state.practiceType||'').toLowerCase();
+  const bypass=()=>{ order?.remove(); return start(); };
   if(players.length<2 || players.length>5 || practiceType==='training' || practiceType==='vsshadow' ||
      ((typeof __sqIsVsShadowRuntime==='function') && __sqIsVsShadowRuntime()) ||
-     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){ start(); return; }
+     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){ bypass(); return; }
 
-  // The confirmed roster remains authoritative. Presentation never starts a
-  // replacement game after navigation, another start or an identity change.
   const guard={state,page:document.body.dataset.page,token:Number(state.__gameToken||0),matchId:state.match?.id,players:JSON.stringify(state.players)};
   const current=()=>state===guard.state && document.body.dataset.page===guard.page && Number(state.__gameToken||0)===guard.token &&
     state.match?.id===guard.matchId && JSON.stringify(state.players)===guard.players;
-  let done=false,timer=null,observer=null;
-  const overlay=document.createElement('div');
-  overlay.className='modal-backdrop sq-throw-order-reveal';
+  const overlay=document.createElement('div'),stage=document.createElement('section');
+  const canvas=document.createElement('canvas'),skip=document.createElement('button');
+  let done=false,committed=false,timer,observer,art,raf,epoch,previous=-1;
   const finish=(play)=>{
     if(done)return;
     done=true;
-    const valid=play && overlay.isConnected && current();
-    clearTimeout(timer);observer?.disconnect();
+    const valid=play && !committed && overlay.isConnected && current();
+    clearTimeout(timer);cancelAnimationFrame(raf);observer?.disconnect();
     window.removeEventListener('pagehide',cancel);
-    overlay.remove();
+    order?.remove();overlay.remove();
     window.__sqThrowOrderRevealPending=false;
+    try{art?.dispose();}catch(_){}
     if(valid)start();
   };
   const cancel=()=>finish(false);
+  const paint=(frame)=>{
+    if(previous===frame)return;
+    previous=frame;
+    const wide=innerWidth>innerHeight;
+    if(canvas.width!==(wide?1280:720)){
+      canvas.width=wide?1280:720;canvas.height=wide?720:1280;
+    }
+    art.draw(frame,names,wide);
+    canvas.dataset.frame=String(frame);
+  };
+  // Keep the outgoing dialog visible through the first swipe and hold the
+  // last one fully opaque while the existing secure game builder runs.
+  const handoff=async()=>{
+    if(done || committed || !overlay.isConnected || !current()){cancel();return;}
+    committed=true;
+    observer.disconnect();
+    skip.hidden=true;
+    clearTimeout(timer);
+    timer=setTimeout(cancel,4500); // Slow networks retain the normal game loader.
+    try{
+      const accepted=await start();
+      if(!accepted || done){cancel();return;}
+      let revealAt;
+      const open=now=>{
+        if(done)return;
+        if(!overlay.isConnected || state!==guard.state){cancel();return;}
+        if(document.getElementById('gameLoadOverlay')?.classList.contains('isOn')){
+          raf=requestAnimationFrame(open);return;
+        }
+        if(document.body.dataset.page!=='game'){cancel();return;}
+        revealAt??=now;
+        const frame=618+Math.floor((now-revealAt)*.06);
+        if(frame>=636){cancel();return;}
+        try{paint(frame);raf=requestAnimationFrame(open);}catch(_){cancel();}
+      };
+      raf=requestAnimationFrame(open);
+    }catch(error){cancel();throw error;}
+  };
+  const tick=now=>{
+    if(done)return;
+    if(!overlay.isConnected || !current()){cancel();return;}
+    epoch??=now;
+    const frame=Math.min(618,Math.floor((now-epoch)*.06));
+    try{
+      paint(frame);
+      if(frame>=18 && order?.isConnected)order.remove();
+      if(frame===618){void handoff();return;}
+      raf=requestAnimationFrame(tick);
+    }catch(_){finish(true);}
+  };
+  const names=[];
   window.__sqThrowOrderRevealPending=true;
   try{
-    const stage=document.createElement('section');
+    if(order)order.inert=true;
+    overlay.className='modal-backdrop sq-throw-order-reveal';
     stage.className='sq-throw-order-stage';stage.dataset.count=String(players.length);
     stage.setAttribute('role','dialog');stage.setAttribute('aria-modal','true');
     stage.setAttribute('aria-label','Confirmed throw order');
-    const head=document.createElement('div');head.className='sq-throw-order-head';
-    const brand=document.createElement('span');brand.textContent='SHATEKI QUEST';
-    const game=document.createElement('b');game.textContent='GAME '+Math.max(1,Number(state.match?.gameNumber||1));
-    head.append(brand,game);
-    const title=document.createElement('div');title.className='sq-throw-order-title';title.textContent='THROW ORDER';
-    const format=document.createElement('div');format.className='sq-throw-order-format';
-    format.textContent=players.length>2?'FREE FOR ALL':'HEAD TO HEAD';
-    const lineup=document.createElement('div');lineup.className='sq-throw-order-lineup';
-    lineup.setAttribute('role','list');lineup.setAttribute('aria-label','Confirmed throw order');
-    const step=1720/(players.length*2-2);
+    canvas.setAttribute('aria-hidden','true');
+    const lineup=document.createElement('ol');lineup.className='sq-throw-order-lineup';
     players.forEach((p,i)=>{
-      if(i){
-        const vs=document.createElement('div');vs.className='sq-throw-order-vs sq-throw-order-beat';
-        vs.textContent='VS';vs.setAttribute('aria-hidden','true');
-        vs.style.setProperty('--sq-order-delay',((i*2-1)*step)+'ms');lineup.appendChild(vs);
-      }
-      const fighter=document.createElement('div');fighter.className='sq-throw-order-fighter sq-throw-order-beat';
       const name=__sqPlayerPretty(p)||String(p.name||'').trim()||('Player '+(i+1));
-      fighter.setAttribute('role','listitem');fighter.setAttribute('aria-label','Throw order '+(i+1)+': '+name);
-      fighter.style.setProperty('--sq-order-delay',(i*2*step)+'ms');
-      const portrait=document.createElement('div');portrait.className='sq-throw-order-portrait';portrait.setAttribute('aria-hidden','true');
-      try{__sqApplyAvatarSprite(portrait,__sqAvatarIdForPlayer(p));}catch(_){}
-      const label=document.createElement('div');label.className='sq-throw-order-name';
+      const label=document.createElement('li');label.className='sq-throw-order-name';
       __sqSetHalloweenText(label,name,__sqHalloweenNickname(p)||name);
-      fighter.append(portrait,label);lineup.appendChild(fighter);
+      names.push(label.textContent);lineup.appendChild(label);
     });
-    const skip=document.createElement('button');skip.type='button';skip.className='btn sq-throw-order-skip';skip.textContent='SKIP';
+    skip.type='button';skip.className='btn sq-throw-order-skip';skip.textContent='SKIP';
     skip.onclick=()=>finish(true);
     overlay.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();cancel();}
       if(e.key==='Tab'){e.preventDefault();skip.focus();}
     });
-    stage.append(head,title,format,lineup,skip);overlay.appendChild(stage);document.body.appendChild(overlay);
+    stage.append(canvas,lineup,skip);overlay.appendChild(stage);document.body.appendChild(overlay);
     observer=new MutationObserver(()=>{if(!overlay.isConnected || !current())cancel();});
     observer.observe(document.body,{attributes:true,attributeFilter:['data-page'],childList:true});
     window.addEventListener('pagehide',cancel,{once:true});
-    skip.focus();
+    skip.focus({preventScroll:true});
     timer=setTimeout(()=>finish(true),2200);
+    __sqMatchIntroArt().then(({createStage})=>{
+      if(done)return;
+      art=createStage(canvas);
+      clearTimeout(timer);timer=setTimeout(()=>finish(true),11800);
+      raf=requestAnimationFrame(tick);
+    }).catch(()=>finish(true));
   }catch(error){
-    // Artwork/presentation failures must never strand a confirmed start.
     if(done)throw error;
     const valid=current();cancel();if(valid)start();
   }
@@ -21019,8 +21063,7 @@ function showPlayerOrderDialog(opts={}) {
     if (applying || window.__sqThrowOrderRevealPending || !__sqNewGamePlayerCountAllowed()) return;
     applying=true;startBtn.disabled=true;
     if (autoEligible && state && state.match) state.match.autoRotateOrder = !!autoOrderPending;
-    overlay.remove();
-    __sqRevealConfirmedThrowOrder(()=>startNewGame(true));
+    __sqRevealConfirmedThrowOrder(()=>startNewGame(true),overlay);
   };
 
   const backBtn = document.createElement('button');
@@ -21035,6 +21078,11 @@ function showPlayerOrderDialog(opts={}) {
   modal.append(top, body, actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  if(!amend && state.players.length>=2 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+    __sqMatchIntroArt().catch(()=>{});
+    document.fonts?.load('800 32px SQIntroDisplay').catch(()=>{});
+    document.fonts?.load('800 32px SQIntroBody').catch(()=>{});
+  }
   if(amend && window.sqModal?.register) registered=window.sqModal.register(overlay,modal,()=>overlay.remove());
 
   overlay.addEventListener('click', e => { if (e.target === overlay) dismiss(); });
@@ -23567,7 +23615,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.20.2';
+  const RUNNING_VERSION = '0.21.0';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;

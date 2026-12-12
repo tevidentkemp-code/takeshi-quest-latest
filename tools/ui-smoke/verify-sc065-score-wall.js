@@ -156,7 +156,7 @@ async function seed(page, count, round = 10, mode = 'match') {
   }, {n:count,mode});
   if(count>1){
     const clickStartedAt=Date.now();
-    try{await page.click('.to-start');}
+    try{await page.click('.to-start'); await H.skipMatchIntro(page);}
     catch(error){
       try{
         const diagnostic=await page.evaluate(expectedToken=>({
