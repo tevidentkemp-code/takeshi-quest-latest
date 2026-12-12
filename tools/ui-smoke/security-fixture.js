@@ -1,6 +1,8 @@
 // Explicit offline UI transport fixture. No production authorization bypass is
 // added to application source. Never use this helper for SEC-05 evidence.
-async function installSecurityFixture(context) {
+async function installSecurityFixture(context, {firstVisit = false} = {}) {
+  // Gameplay tests start at Home. Opening acceptance opts into a fresh tab.
+  if (!firstVisit) await context.addInitScript(() => sessionStorage.setItem('sq.opening.entered', '1'));
   await context.addInitScript(() => {
     const endpoint='https://sc004-ui-fixture.invalid/functions/v1/sq-match-control';
     window.SQ_SECURITY_CONFIG={...(window.SQ_SECURITY_CONFIG||{}),endpoint};

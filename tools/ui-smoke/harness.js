@@ -25,9 +25,7 @@ async function launch(viewport, opts = {}) {
     hasTouch: true,
     deviceScaleFactor: 2,
   });
-  await installSecurityFixture(ctx);
-  // Existing gameplay workflows start at Home in an already entered tab.
-  if (!opts.firstVisit) await ctx.addInitScript(() => sessionStorage.setItem('sq.opening.entered', '1'));
+  await installSecurityFixture(ctx, {firstVisit: opts.firstVisit});
   if (opts.seedPlayers) {
     await ctx.addInitScript(() => {
       const iso = new Date().toISOString();

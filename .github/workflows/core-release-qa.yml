@@ -977,6 +977,10 @@ jobs:
           trap 'kill "$source_pid" "$dist_pid" || true' EXIT
           SQ_APP_URL=http://127.0.0.1:8123/index.html SQ_SCREENSHOTS=qa-artifacts-reveal/source timeout 180s node tools/ui-smoke/verify-sc068-throw-order-reveal.js | tee core-reveal-source.txt
           SQ_APP_URL=http://127.0.0.1:8124/index.html SQ_SCREENSHOTS=qa-artifacts-reveal/dist timeout 180s node tools/ui-smoke/verify-sc068-throw-order-reveal.js | tee core-reveal-dist.txt
+          if [[ "$SQ_SC068_PART" == presentation ]]; then
+            SQ_APP_URL=http://127.0.0.1:8123/index.html timeout 90s node tools/ui-smoke/verify-opening.js
+            SQ_APP_URL=http://127.0.0.1:8124/index.html timeout 90s node tools/ui-smoke/verify-opening.js
+          fi
       - name: Keep throw-order reveal evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

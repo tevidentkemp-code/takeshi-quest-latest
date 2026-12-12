@@ -5,11 +5,20 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.21.0",
-  "currentReleaseId": "MATCH-INTRO-02",
+  "currentVersion": "0.22.0",
+  "currentReleaseId": "HOME-OPENING-1212",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.22.0",
+      "releaseId": "HOME-OPENING-1212",
+      "date": "2026-12-12",
+      "title": "A new opening for Shateki Quest",
+      "changes": [
+        "Watch the five-second dart flight on your first visit in a tab. Select LET’S PLAY DARTS to swipe into Home."
+      ]
+    },
     {
       "version": "0.21.0",
       "releaseId": "MATCH-INTRO-02",
