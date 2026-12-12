@@ -197,7 +197,7 @@ fs.mkdirSync(out, { recursive: true });
         startNewGame(count > 1 ? false : true);
         return expectedToken;
       }, { count, mode });
-      if (count > 1) await page.click('.to-start');
+      if (count > 1) { await page.click('.to-start'); await H.skipMatchIntro(page); }
       await page.waitForFunction(expectedToken=>!window.__sqThrowOrderRevealPending&&!document.querySelector('.sq-throw-order-reveal')&&Number(state.__gameToken||0)===expectedToken&&document.body.dataset.page==='game'&&!state.__sqSecurityPreparing&&!window.__sqSecurityInputBlocked&&state.__sqGameControl&&window.SQ_GAMEPLAY.hasCachedController(state)&&window.SQ_GAMEPLAY.canThrow()&&document.getElementById('gameLoadOverlay')?.getAttribute('aria-hidden')==='true',expectedToken);
       if (mode === 'turbo') { await page.waitForFunction(() => document.body.dataset.page === 'game'); await page.click('.sq-turbo-ready-start'); await page.waitForFunction(() => window.__sqTurboTimerStatus().active); }
       await page.waitForFunction(expectedToken=>!window.__sqThrowOrderRevealPending&&!document.querySelector('.sq-throw-order-reveal')&&Number(state.__gameToken||0)===expectedToken&&document.body.dataset.page==='game'&&!state.__sqSecurityPreparing&&!window.__sqSecurityInputBlocked&&state.__sqGameControl&&window.SQ_GAMEPLAY.hasCachedController(state)&&window.SQ_GAMEPLAY.canThrow()&&document.getElementById('gameLoadOverlay')?.getAttribute('aria-hidden')==='true',expectedToken);

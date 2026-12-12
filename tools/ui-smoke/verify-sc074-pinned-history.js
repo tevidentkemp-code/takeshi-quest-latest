@@ -25,7 +25,7 @@ async function ready(page,count,width,mode='match'){
     startNewGame(false);
     return previous+1;
   },{n:count,mode});
-  await page.click('.to-start');
+  await page.click('.to-start'); await H.skipMatchIntro(page);
   await page.waitForFunction(expected=>{
     return document.body.dataset.page==='game'
       && Number(state.__gameToken||0)===expected

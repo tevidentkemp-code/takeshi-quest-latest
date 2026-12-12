@@ -5,11 +5,20 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.20.1",
-  "currentReleaseId": "FMS-20261020-ALL",
+  "currentVersion": "0.21.0",
+  "currentReleaseId": "MATCH-INTRO-02",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.21.0",
+      "releaseId": "MATCH-INTRO-02",
+      "date": "2026-12-12",
+      "title": "Match walk-on",
+      "changes": [
+        "Confirm the throw order to see your players take the LED runway before LET’S PLAY DARTS! Choose Skip to go straight to the game."
+      ]
+    },
     {
       "version": "0.20.1",
       "releaseId": "FMS-20261020-ALL",

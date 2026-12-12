@@ -175,7 +175,7 @@ fs.mkdirSync(out, {recursive:true});
     assert.equal(await page.locator('.modal-throworder .to-row').first().locator('[data-avatar-id]').getAttribute('data-avatar-id'),'29');
     assert.equal(await page.locator('.modal-throworder .to-row [data-avatar-id]').count(),2,'every Throw Order player must show an avatar');
     assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'celebration art must not render in Throw Order');
-    await page.click('.modal-throworder .to-start');
+    await page.click('.modal-throworder .to-start'); await H.skipMatchIntro(page);
     await page.waitForFunction(()=>document.body.dataset.page==='game',{timeout:15000});
     await page.waitForTimeout(1200);
     assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'celebration art must not render during live play');

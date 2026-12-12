@@ -36,7 +36,7 @@ async function seed(page,count=5,mode='match'){
     startNewGame(count>1?false:true);
     return expectedToken;
   },{count,mode});
-  if(count>1)await page.click('.to-start');
+  if(count>1) { await page.click('.to-start'); await H.skipMatchIntro(page); }
   // Observe state without layout reads or changing the readiness predicate.
   await page.evaluate(expectedToken=>{
     window.__sc070SeedTiming?.stop();

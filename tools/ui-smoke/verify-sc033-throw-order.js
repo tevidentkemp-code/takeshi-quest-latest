@@ -230,7 +230,7 @@ function rotated(values) {
     // AUTO OFF must preserve the existing manual throw-order step between games.
     await page.click('.modal-throworder .to-auto-toggle');
     assert.equal(await page.getAttribute('.modal-throworder .to-auto-toggle', 'aria-pressed'), 'false');
-    await page.click('.modal-throworder .to-start');
+    await page.click('.modal-throworder .to-start'); await H.skipMatchIntro(page);
     await page.waitForFunction(() => document.body.dataset.page === 'game', { timeout: 15000 });
     await page.waitForTimeout(900);
 
@@ -267,7 +267,7 @@ function rotated(values) {
 
     // Re-enable AUTO. The current Game 2 order stays manually confirmed; Game 3 rotates.
     await page.click('.modal-throworder .to-auto-toggle');
-    await page.click('.modal-throworder .to-start');
+    await page.click('.modal-throworder .to-start'); await H.skipMatchIntro(page);
     await page.waitForFunction(() => document.body.dataset.page === 'game', { timeout: 15000 });
     await page.waitForTimeout(900);
     const game2 = await page.evaluate(() => ({
