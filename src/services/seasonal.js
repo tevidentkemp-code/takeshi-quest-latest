@@ -41,7 +41,7 @@
   let mode = read(preference);
   if (!modes.includes(mode)) mode = 'Standard';
   const motion = () => mode === 'Standard' && media.matches ? 'Reduced' : mode;
-  let disabled = false, scene = null, revision = 0, boundary, timeout, mounted = false;
+  let disabled = false, scene = null, revision = 0, boundary, timeout;
   let revealed = read(flags+'intro') === '1';
   const enabled = () => !disabled && Date.now() < finish;
   const inWindow = () => mode !== 'Off' && enabled() && config && Date.now() >= config.start && Date.now() < config.end;
@@ -49,6 +49,261 @@
   const blocked = () => window.__sqSecurityInputBlocked || state.__sqSecurityPreparing ||
     state.__sqAwardInFlight || (state.__sqCompletionSnapshot && !state.__sqAcceptedGameReceipt) ||
     document.querySelector('#sqSecurityStatus:not([hidden])');
+  // A Classic match can contain guests. Its setup and display variant are
+  // independent of whether the completed game qualifies for ranked records.
+  function classicMatch() {
+    if (typeof state === 'undefined' || !state?.match) return false;
+    const m = state.match;
+    if (state.__sqTournamentActive || state.__sqTournamentDraft || state.shadow?.mode ||
+        window.__sqIsTurboVisualRuntime?.() || window.__sqIsVsShadowRuntime?.()) return false;
+    for (const s of [state,m]) {
+      if (s.tournament || s.tournamentType || s.tournamentMatch || s.tournamentSize ||
+          s.forcePractice || s.isPractice || s.is_practice || s.practice === true || s.practiceType ||
+          s.practiceVsShadow || s.vsShadow || s.vs_shadow || (s.gameFormat && s.gameFormat !== 'match_play') ||
+          (s.gameVariant && s.gameVariant !== 'classic')) return false;
+      for (const value of [s.mode,s.gameMode,s.game_mode]) {
+        if (value && !['official','match','classic'].includes(value)) return false;
+      }
+    }
+    return m.mode === 'match' || m.mode === 'official' || m.mode === 'classic' || m.gameFormat === 'match_play';
+  }
+
+  const overlaySelector = '.modal-backdrop,.tr-overlay,.sq136-pl-bd,[data-sq-stats-mode]';
+  const byId = id => document.getElementById(id);
+  let overlay, edition, pool, lamps, cue, serial = 0, pendingDart, lastPage;
+  let zone = '', animations = [];
+  const celebrated = new WeakMap();
+  const confirmedMatch = new WeakMap();
+  const corrections = new WeakMap();
+
+  function quiet() {
+    return document.hidden || !!scene || !!window.__sqInitialOrderApplying || !!window.__sqSkipInProgress ||
+      !!window.__sqThrowOrderRevealPending || !!byId('gameLoadOverlay')?.classList.contains('isOn') ||
+      !!byId('game')?.querySelector('.sq-failsafe-banner') ||
+      !!(typeof state !== 'undefined' && state && (blocked() || state.suddenDeath?.active ||
+        state.__sqCatchUp?.active || state.__sqCatchUp?.awaitingReturn ||
+        (live() && window.__sqFinalBullReturnTimerActive?.(state.currentPlayer))));
+  }
+
+  function surface() {
+    const page = document.body.dataset.page;
+    if (overlay?.matches('.tr-overlay,#startGameModal,[id*="admin" i]') ||
+        overlay?.querySelector('.admin-menu-modal,.tr-modal')) return '';
+    if (overlay?.dataset.sqStatsMode === 'other') return '';
+    if (page === 'players') {
+      return window.__sqSelectedMode === 'match' && window.__sqSelectedMatchVariant === 'classic' ? 'setup' : '';
+    }
+    const playing = page === 'game' || page === 'leaderboard';
+    if (playing && !classicMatch()) return '';
+    if (overlay?.hasAttribute('data-sq-stats-mode')) return overlay.dataset.sqStatsMode === 'official' ? 'stats' : '';
+    if (!playing) return '';
+    if (overlay?.matches('.sq-decider-backdrop,.sq-shootoutcomplete-backdrop')) return 'shootout';
+    if (overlay?.matches('.sq-gamecomplete-backdrop')) {
+      if (overlay.querySelector('.sq-pg-match-win:not([hidden])')) return 'match';
+      if (overlay.querySelector('.sq-pg-result:not([hidden])')) return 'game';
+      return 'stats';
+    }
+    if (page === 'leaderboard') return 'stats';
+    if (overlay) return 'menu';
+    return ROUNDS[state.currentRound]?.type === 'bull' ? 'bull' : 'live';
+  }
+
+  function clearPulse() {
+    for (const a of animations) a.cancel();
+    animations = [];
+    cue = null;
+  }
+
+  function clearEffects() {
+    clearPulse();
+    lamps?.remove();
+    pool?.remove();
+    pool = lamps = null;
+    zone = '';
+  }
+
+  // One decorative pool, reparented only on a surface change. The scorer gets
+  // a clipped strip below the DMD, not a moving layer over its data or buttons.
+  function mount(next, host) {
+    const header = next === 'setup' ? edition?.parentNode : next === 'menu' ? host.querySelector(':scope > .modal') : null;
+    if (zone === next && pool?.parentNode === host && lamps?.parentNode === (header || pool)) return;
+    clearPulse();
+    if (!pool) {
+      pool = document.createElement('div');
+      pool.className = 'sq-winter-fx';
+      pool.setAttribute('aria-hidden','true');
+      for (let i = 0; i < 18; i++) {
+        const snow = document.createElement('i');
+        snow.style.cssText = '--x:' + (3 + (i*41)%94) + '%;--y:' + (5 + (i*57)%90) +
+          '%;--drift:' + (i%2 ? -1 : 1)*(3 + i%7) + 'px;--fall:' + (5 + i%5) + 's;--offset:-' + (i*.71) + 's';
+        pool.append(snow);
+      }
+      lamps = document.createElement('span');
+      lamps.className = 'sq-winter-lamps';
+      lamps.setAttribute('aria-hidden','true');
+      for (let i = 0; i < 12; i++) {
+        const lamp = document.createElement('b');
+        lamp.style.cssText = 'left:' + (i+.5)*100/12 + '%;animation-delay:-' + (i*1.73%4) + 's';
+        lamps.append(lamp);
+      }
+      lamps.append(document.createElement('em'));
+    }
+    zone = pool.dataset.zone = lamps.dataset.zone = next;
+    (header || pool).append(lamps);
+    host.append(pool);
+  }
+
+  function illuminate(kind, duration) {
+    if ((!pool?.isConnected && !window.__sqTvModeIsActive?.()) || motion() === 'Off' || !enabled() || quiet()) return;
+    clearPulse();
+    cue = {kind, id:++serial, until:Math.min(finish, Date.now()+duration)};
+    sync();
+    if (!pool) return;
+    const reduced = motion() === 'Reduced';
+    const stage = kind === 'game' || kind === 'match';
+    const major = kind === 'major' || stage;
+    const flare = lamps.lastElementChild;
+    const tap = kind === 'hit';
+    const index = live() ? state.currentPlayer : 0;
+    const position = live() ? 16 + (index+.5)*82/state.players.length : 50;
+    flare.style.left = (stage ? 50 : position) + '%';
+    const play = (node, keyframes, time, delay = 0) => {
+      if (node?.animate) animations.push(node.animate(keyframes,{duration:time,delay,easing:'ease-out'}));
+    };
+    if (reduced) {
+      play(flare,[{opacity:.42},{opacity:.42}],Math.min(duration,350));
+      return;
+    }
+    play(flare,[{opacity:0,transform:'translateX(-50%) scaleX(.15)'},
+      {opacity:major ? 1 : .82,offset:.22},{opacity:0,transform:'translateX(-50%) scaleX(1.8)'}],duration);
+    if (zone === 'cabinet' && kind !== 'turn' && document.body.classList.contains('livev2-on')) {
+      // Shine on the top edge only. No new descendants in the input bar.
+      play(byId('padBar'),[{boxShadow:'inset 0 3px 6px #ffce80b0',composite:'add'},
+        {boxShadow:'inset 0 0 0 transparent',composite:'add'}],210);
+    }
+    if (tap) return;
+    const rail = lamps.querySelectorAll('b');
+    rail.forEach((el,i)=>{
+      const step = (index === 0 ? 11-i : i) / 12;
+      play(el,[{opacity:.15},{opacity:1,transform:'translateX(-50%) scale(1.8)'},{opacity:0}],
+        duration*.48,step*duration*.52);
+    });
+    if (stage || major) {
+      pool.querySelectorAll('i').forEach((el,i)=>{
+        const drift = (i%2 ? 1 : -1)*(i%4+1);
+        play(el,[{opacity:0,transform:'translateY(-12px)'},{opacity:1,offset:.15},
+          {opacity:0,transform:'translate('+drift+'px,'+(stage ? 260+i*12 : 25)+'px) rotate(150deg)'}],
+          duration*.78,duration*(i%7)*.03);
+      });
+    }
+  }
+
+  function decorate() {
+    const page = document.body.dataset.page;
+    const key = enabled() ? surface() : '';
+    const entry = enabled() && overlay?.id === 'startGameModal' && byId('matchClassicBtn');
+    root.toggleAttribute('data-winter-entry', !!entry);
+    const labelHost = entry ? entry.querySelector('.sg-opt-top') :
+      key === 'setup' ? document.querySelector('#players .ms-intake-heading') : null;
+    if (edition && edition.parentNode !== labelHost) {
+      edition.remove();
+      edition = null;
+    }
+    if (labelHost && !edition) {
+      edition = document.createElement('span');
+      edition.className = 'sq-winter-edition';
+      edition.setAttribute('aria-hidden','true');
+      edition.textContent = 'CHRISTMAS EDITION';
+      labelHost.append(edition);
+    }
+    const entering = key === 'setup' && lastPage !== page;
+    lastPage = page;
+    if (!key) {
+      clearEffects();
+      delete root.dataset.winter;
+      delete root.dataset.winterScene;
+      return;
+    }
+    if (root.dataset.winter !== motion()) root.dataset.winter = motion();
+    if (root.dataset.winterScene !== key) root.dataset.winterScene = key;
+    if (motion() === 'Off' || quiet() || key === 'stats' || key === 'shootout') {
+      clearEffects();
+      return;
+    }
+    if (document.body.classList.contains('sq-tv-mode-on') && !overlay) {
+      // A scorer repaint must not erase a cue awaiting the TV snapshot.
+      if (pool) clearEffects();
+      return;
+    }
+    if (key === 'match' || key === 'game') {
+      const shell = overlay.querySelector('.gc-arcade-shell');
+      if (shell) mount(key,shell);
+    } else if (key === 'live' || key === 'bull') {
+      const bar = presentationBar();
+      if (bar && !state.finished) mount('cabinet',bar);
+      else clearEffects();
+    } else {
+      mount(overlay ? 'menu' : 'setup',overlay || document.body);
+      if (entering) illuminate('enter',560);
+    }
+  }
+
+  function route() {
+    overlay = Array.from(document.body.children).reverse().find(el=>
+      el.matches(overlaySelector) && !el.hidden && !el.classList.contains('hidden') && el.style.display !== 'none');
+    if (overlay) observer.observe(overlay,{attributes:true,attributeFilter:['hidden','class','data-sq-stats-mode']});
+    decorate();
+  }
+
+  // Never infer a new result from a repaint or the creation of a hidden
+  // match stage. Only the postgame controller knows which screen was shown.
+  function stage(step, winner) {
+    if (!enabled() || !live() || !state.finished || !classicMatch()) return;
+    route();
+    clearPulse();
+    if (!Array.isArray(state.history)) return;
+    const valid = Number.isInteger(winner) && winner >= 0 && !!state.players[winner];
+    if (step === 3 && valid) confirmedMatch.set(state.history, winner);
+    else confirmedMatch.delete(state.history);
+    sync();
+    if ((step !== 0 && step !== 3) || !valid) return;
+    const bit = step === 3 ? 2 : 1;
+    const previous = celebrated.get(state.history) || 0;
+    celebrated.set(state.history, previous | bit);
+    if (previous & bit || !freshHistory.has(state.history) || overlay?.querySelector('.sq-season-result')) return;
+    if (step === 3) illuminate('match',3200);
+    else illuminate('game',1950);
+  }
+
+  function onDart(player,round,slot,dart,entry) {
+    if (!enabled() || !live() || !classicMatch() || mode === 'Off' || document.hidden ||
+        window.__sqSkipInProgress || state.__sqCatchUp?.active || scene) return;
+    if (corrections.get(state.history)?.has(player+':'+round)) return;
+    const last = state.history.at(-1);
+    pendingDart = last;
+    // Finish the synchronous throw first. Bulk entry, correction and
+    // navigation invalidate older cues instead of queuing them.
+    queueMicrotask(()=>{
+      try {
+        if (pendingDart !== last || last !== state.history?.at(-1) || last.throw !== dart ||
+            !live() || state.finished || overlay || !classicMatch() || quiet() || !enabled()) return;
+        pendingDart = null;
+        const changed = state.currentPlayer !== player;
+        const nextRound = state.currentRound !== round;
+        if (!dart.points) {
+          if (changed) illuminate('turn',300);
+          return;
+        }
+        // Reuse the current live combo classifier for visual intensity only.
+        const combo = slot === 2 && window.__sqV3RoundCombo?.(entry)?.code;
+        if (['the_180','treble_trouble','double_down','shanghai'].includes(combo)) illuminate('major',1000);
+        else if (nextRound) illuminate('round',450);
+        else if (changed) illuminate('visit',430);
+        else illuminate('hit',210);
+      } catch {} // A presentation failure must never interfere with the next throw.
+    });
+  }
+
   function registered(player) {
     if (!player || typeof player.id !== 'string' || !uuid.test(player.id) ||
         player.deleted_at || player.isGuest || player.guest || player.is_guest ||
@@ -88,6 +343,9 @@
   }
   function cancel() {
     opening = null;
+    clearPulse();
+    pendingDart = null;
+    if (zone === 'cabinet' && live() && window.__sqFinalBullReturnTimerActive?.(state.currentPlayer)) clearEffects();
     if (!scene) return;
     clearTimeout(timeout);
     scene = null;
@@ -113,7 +371,8 @@
     }
     bar.append(message);
     const current = scene = {kind,title,line,until:Math.min(Date.now()+duration,config.end)};
-    timeout = setTimeout(()=>{ if (scene === current) cancel(); }, duration);
+    clearEffects();
+    timeout = setTimeout(()=>{ if (scene === current) { cancel(); decorate(); } }, duration);
     sync();
   }
   // Only observe games started here. A restored board has no reliable undo
@@ -123,13 +382,19 @@
   const correctedSlots = new Set();
   function corrected(last) {
     // Corrections can precede a local selection or happen while it is cleared.
-    if (!last?.throw || !freshHistory.has(state.history)) return;
+    if (!last?.throw || !Array.isArray(state.history)) return;
+    if (enabled() && live() && classicMatch()) {
+      if (!corrections.has(state.history)) corrections.set(state.history,new Set());
+      corrections.get(state.history).add(last.player+':'+last.round);
+    }
+    if (!freshHistory.has(state.history)) return;
     const id = registered(state.players?.[last.player]);
     if (!id) return;
     correctedVisits.add(id+':'+last.round);
     correctedSlots.add(id+':'+last.round+':'+last.dartIndex);
   }
   function accepted(player, round, slot, dart, entry, isBull) {
+    onDart(player,round,slot,dart,entry);
     if (!config || !revealed || !freshHistory.has(state.history) || participant() !== player) return;
     const bull = isBull && !correctedSlots.has(config.id+':'+round+':'+slot) && dart.kind === 'B' &&
       ((dart.bull === 'Outer' && dart.points === 25) || (dart.bull === 'Inner' && dart.points === 50));
@@ -178,6 +443,12 @@
     if (manual || first) present('intro',config.title,config.line,3000);
   }
   function refresh() {
+    if (enabled() && live()) {
+      // The router owns structural changes. During scoring only the Bull,
+      // safety and player transitions can change the cabinet.
+      if (lastPage !== 'game' || overlay?.isConnected === false) route();
+      else if (root.hasAttribute('data-winter') || classicMatch()) decorate();
+    }
     if (!config) return;
     if (scene && (!safe(true) || Date.now() >= scene.until)) cancel();
     marker();
@@ -189,7 +460,11 @@
     const active = index >= 0 && !blocked();
     // Keep the display identity contract unchanged. Send only the registered
     // thrower's identifier during an eligible occasion, never a roster lookup.
-    return {revision,finish,motion:motion(),
+    const winter = live() && classicMatch() && (!overlay || !!root.dataset.winter);
+    const muted = !winter || quiet() || !!(overlay && !overlay.matches('.sq-gamecomplete-backdrop'));
+    return {revision,finish,motion:motion(),winter,quiet:muted,
+      matchWinner:winter && state.finished && root.dataset.winterScene === 'match' ? confirmedMatch.get(state.history) ?? null : null,
+      cue:!muted && cue && cue.until > Date.now() ? cue : null,
       registeredId:active ? registered(state.players[state.currentPlayer]) : null,
       badge:active ?
       {id:config.id,label:config.label,icon:config.icon,until:config.end} : null,
@@ -278,6 +553,7 @@
       if (setting) body.insertBefore(button,setting);
     }
     if (safe()) addReplay();
+    if (!classicMatch() && !config) { localPicker(body,addReplay); return; }
     const setting = document.createElement('label');
     setting.className = 'sq-season-motion';
     setting.textContent = 'Seasonal motion';
@@ -300,8 +576,8 @@
     const replay = document.querySelector('.sq-season-replay');
     if (replay && !safe()) replay.remove();
     if (!enabled()) {
-      delete root.dataset.winter;
-      document.querySelectorAll('.sq-season-file,#sqSeasonIdentity,.sq-season-motion,.sq-season-result,#sqSeasonMarker,.sq-winter-trim').forEach(n=>n.remove());
+      decorate();
+      document.querySelectorAll('.sq-season-file,#sqSeasonIdentity,.sq-season-motion,.sq-season-result,#sqSeasonMarker').forEach(n=>n.remove());
       selection++;
       config = null;
       freshHistory = new WeakSet();
@@ -310,15 +586,7 @@
       sync();
       return;
     }
-    root.dataset.winter = motion();
-    if (!mounted) {
-      const trim = document.createElement('div');
-      trim.className = 'sq-winter-trim';
-      trim.setAttribute('aria-hidden','true');
-      trim.innerHTML = '<span>❄　CHRISTMAS EDITION　❄</span>';
-      document.querySelector('.home-arcade-hero')?.append(trim);
-      mounted = true;
-    }
+    route();
     refresh();
     if (config && Date.now() >= config.end) {
       selection++;
@@ -343,6 +611,11 @@
     opening = inWindow() && !revealed ? state.history : null;
   }
   const observer = new MutationObserver(records=>{
+    if (!enabled()) { update(); return; }
+    // Listen to route + modal boundaries only. No subtree observer over the
+    // changing dart feed, tables or animation frames.
+    if (records.some(r=>r.target !== document.body || r.type === 'attributes' ||
+        [...r.addedNodes,...r.removedNodes].some(n=>n.matches?.(overlaySelector+',#sqSecurityStatus')))) route();
     if (records.some(r=>r.target.id==='gameLoadOverlay') &&
         document.getElementById('gameLoadOverlay')?.classList.contains('sq-hide') && config) {
       const fresh = opening === state.history;
@@ -362,12 +635,16 @@
   });
   const loader = document.getElementById('gameLoadOverlay');
   if (loader) observer.observe(loader,{attributes:true,attributeFilter:['class']});
-  observer.observe(document.body,{childList:true});
+  observer.observe(document.body,{childList:true,attributes:true,attributeFilter:['data-page','class']});
+  const start = byId('startGameModalBody');
+  if (start) observer.observe(start,{childList:true});
+  document.querySelectorAll('body > .modal-backdrop').forEach(el=>
+    observer.observe(el,{attributes:true,attributeFilter:['hidden','class','data-sq-stats-mode']}));
   document.addEventListener('visibilitychange',update,options);
   window.addEventListener('pageshow',update,options);
-  window.addEventListener('pagehide',cancel,options);
+  window.addEventListener('pagehide',()=>{ cancel(); clearEffects(); },options);
   media.addEventListener('change',update,options);
-  window.SQSeason = Object.freeze({frame,cancel,refresh,menu,result,accepted,corrected,opened,
+  window.SQSeason = Object.freeze({frame,cancel,refresh,menu,result,stage,accepted,corrected,opened,
     disable(){ disabled = true; update(); }});
   update();
 })();

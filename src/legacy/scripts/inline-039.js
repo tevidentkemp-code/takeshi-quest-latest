@@ -88,6 +88,7 @@
     function t5Count(el, target, dur){ if (reduced || !Number.isFinite(target)){ el.textContent = String(Math.round(target || 0)); return; } var t0 = performance.now(); (function step(t){ var p = Math.min(1, (t - t0) / dur); el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(step); })(t0); }
     function setTabs(){ Array.prototype.slice.call(tabs.querySelectorAll('button[data-mode]')).forEach(function(b){ b.classList.toggle('active', b.dataset.mode === mode); }); }
     async function render(){
+      overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       setTabs();
       arena.innerHTML = '<div class="sq-modal-loading"><div class="sq-loadbar"><span class="sq-loadbar-fill"></span></div></div>';
       var result;

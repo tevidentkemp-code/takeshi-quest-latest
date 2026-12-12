@@ -58,6 +58,7 @@ rows.forEach(function(r,i){
   row.append(rk,main,side);
   arena.appendChild(row);
 });}
+bd.dataset.sqStatsMode = 'official';
 render();}
 window.openPremierLeagueDialog=openPremier;window.openPremierLeaguePopup=openPremier;
 document.addEventListener('click',function(e){var b=e.target&&e.target.closest?e.target.closest('#leaguePremierLeagueBtn'):null;if(!b)return;try{e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}catch(_){}openPremier();},true);

@@ -1,0 +1,125 @@
+/* Clip snow to the empty surround. The live canopy is 22px deep and
+   sits strictly between the amber display and the player cards. */
+.sq-winter-fx, .sq-winter-fx > *, .sq-winter-lamps, .sq-winter-lamps > * {
+  position:absolute;
+  display:block;
+  pointer-events:none;
+  user-select:none;
+}
+.sq-winter-fx {
+  inset:0;
+  overflow:hidden;
+  contain:strict;
+  border-radius:inherit;
+  z-index:5;
+  color:#fff9e9;
+}
+.sq-winter-fx[data-zone="setup"] {
+  position:fixed;
+  z-index:50;
+  clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 15px) 100%,calc(100% - 15px) 42px,15px 42px,15px 100%,0 100%);
+}
+.sq-winter-fx[data-zone="menu"] {
+  clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 10px) 100%,calc(100% - 10px) 10px,10px 10px,10px 100%,0 100%);
+}
+.sq-winter-fx[data-zone="cabinet"] {
+  inset:calc(100% - 5px) 0 auto;
+  height:21px;
+  border-radius:0;
+  z-index:1;
+}
+.sq-winter-fx:is([data-zone="game"],[data-zone="match"]) {
+  clip-path:polygon(0 0,100% 0,100% 85%,calc(100% - 12px) 85%,calc(100% - 12px) 18px,14px 18px,14px 85%,0 85%);
+}
+.sq-winter-fx i {
+  top:var(--y);
+  left:var(--x);
+  width:3px;
+  height:3px;
+  background:currentColor;
+  opacity:.88;
+  border-radius:50%;
+  box-shadow:0 0 4px #c4ecff;
+}
+.sq-winter-fx i:nth-child(3n) { width:5px; height:5px; color:#c0eaff }
+.sq-winter-fx:is([data-zone="setup"],[data-zone="menu"]) i:nth-child(6n+2) {
+  width:8px; height:8px;
+  background:linear-gradient(#fff,#fff) center / 1px 100% no-repeat,
+    linear-gradient(#fff,#fff) center / 100% 1px no-repeat,
+    radial-gradient(#e6faff,transparent 65%);
+}
+.sq-winter-fx i:nth-child(4n+1) { width:2px; height:2px; opacity:.64 }
+.sq-winter-fx:not([data-zone="cabinet"]) i:nth-child(odd) { left:calc(1px + var(--x) * .017) }
+.sq-winter-fx:not([data-zone="cabinet"]) i:nth-child(even) { left:auto; right:calc(1px + var(--x) * .017) }
+.sq-winter-fx[data-zone="cabinet"] i:nth-child(n+9) { display:none }
+.v3-topbar .sq-winter-fx[data-zone="cabinet"] { inset:0 0 auto; height:7px; }
+.sq-winter-lamps {
+  inset:0 0 auto;
+  height:21px;
+  overflow:hidden;
+  z-index:2;
+}
+html[data-winter] .modal:has(> .sq-winter-lamps) { position:relative }
+.modal > .sq-winter-lamps { height:var(--sq-swag-height,12px) }
+.ms-intake-heading > .sq-winter-lamps { height:28px }
+.sq-winter-fx > .sq-winter-lamps:is([data-zone="setup"],[data-zone="menu"]) { display:none }
+.sq-winter-lamps b {
+  width:24px;
+  height:18px;
+  top:calc(58% - 9px);
+  transform:translateX(-50%);
+  border-radius:50%;
+  opacity:0;
+  background:radial-gradient(ellipse,#fffbd8 0 6%,#ffbe58b0 19%,#ffa73335 50%,transparent 70%);
+}
+.sq-winter-lamps em {
+  width:38%;
+  height:100%;
+  transform:translateX(-50%);
+  opacity:0;
+  top:0;
+  background:radial-gradient(ellipse,#fff4c0cc,#ffd17e66 44%,transparent 71%);
+}
+.sq-winter-fx:is([data-zone="match"],[data-zone="game"]) i {
+  top:0;
+  color:#ffefb2;
+  opacity:0;
+  background:transparent;
+  box-shadow:none;
+  font:13px/1 system-ui,sans-serif;
+  width:auto;
+  height:auto;
+}
+.sq-winter-fx:is([data-zone="match"],[data-zone="game"]) i::before { content:"❄" }
+.sq-winter-fx:is([data-zone="match"],[data-zone="game"]) i:nth-child(3n)::before { content:"✦"; color:#e6faff }
+.sq-winter-fx[data-zone="match"] em { width:86% }
+@media (prefers-reduced-motion:no-preference) {
+  [data-winter="Standard"] .sq-winter-fx:is([data-zone="setup"],[data-zone="menu"]) i {
+    top:0;
+    animation:sq-flake var(--fall) linear var(--offset) infinite;
+  }
+  [data-winter="Standard"] .sq-winter-lamps:is([data-zone="setup"],[data-zone="menu"]) b {
+    animation-name:sq-twinkle;
+    animation-duration:4.6s;
+    animation-iteration-count:infinite;
+  }
+  [data-winter="Standard"] .sq-winter-fx[data-zone="cabinet"] i {
+    animation:sq-short-drift 2.8s ease-out both;
+  }
+}
+@keyframes sq-twinkle {
+  0%,56%,100% { opacity:.04 }
+  24% { opacity:.94 }
+}
+@keyframes sq-flake {
+  from { transform:translate(0,-10px); opacity:0 }
+  10%,88% { opacity:1 }
+  35% { transform:translate(var(--drift),35vh) }
+  72% { transform:translate(calc(-.5 * var(--drift)),72vh) }
+  to { transform:translate(var(--drift),101vh); opacity:0 }
+}
+@keyframes sq-short-drift {
+  from { transform:translate(9px,-21px); opacity:.15 }
+  50% { opacity:1 }
+  to { transform:translate(-4px,8px); opacity:.5 }
+}

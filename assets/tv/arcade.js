@@ -123,6 +123,7 @@ function centrePanel(target,finished,effect){
   const winner=finished?(decided?state.deciderWinner:leaders[0].index):null;
   const identity=playerIdentity(state.thrower);
   const heading=finished?(tied?'Tied for first':'Game winner'):state.paused?'Interval':identity.name;
+  const winnerAttr=finished&&!tied?` data-game-winner="${winner}"`:'';
   const sub=finished?(tied?'Shootout required':''):state.paused?'':'To throw';
   const title=finished?(tied?'Level':esc(names[winner])):typeof target==='number'?`${target}<small>s</small>`:target.toUpperCase();
   const timer=state.returnSeconds!==null;
@@ -135,7 +136,7 @@ function centrePanel(target,finished,effect){
     return `<span class="hit-tile ${stamped?'new-hit':''} ${!item?'pending':item.points?'':'miss'}" aria-label="Dart ${index+1}, ${spoken}">${item?`<span class="tile-value"><span class="scored-number">${item.label}</span></span>`:''}</span>`;
   }).join('');
   return `<section class="panel centre ${finished?'finished':''}" aria-label="Dartboard and current thrower">
-    <header class="centre-head">${!finished&&!state.paused?`<div class="name-slot"><div class="thrower-identity"><h2>${esc(heading)}</h2>${identity.nickname?`<p class="nickname" title="${esc(identity.nickname)}">${esc(identity.nickname)}</p>`:''}</div></div>`:`<h2>${esc(heading)}</h2>`}${sub?`<p class="sub">${sub}</p>`:''}</header>
+    <header class="centre-head">${!finished&&!state.paused?`<div class="name-slot"><div class="thrower-identity"><h2>${esc(heading)}</h2>${identity.nickname?`<p class="nickname" title="${esc(identity.nickname)}">${esc(identity.nickname)}</p>`:''}</div></div>`:`<h2${winnerAttr}>${esc(heading)}</h2>`}${sub?`<p class="sub">${sub}</p>`:''}</header>
     <div class="board-face ${timer?'timer':''}">
       <canvas id="dartboard" aria-hidden="true"></canvas>
       ${effect?.hit?`<canvas id="hitSpot" data-hit="${effect.hit}" ${effect.misses?`data-misses="${effect.misses}" style="--miss-count:${effect.misses}"`:''} aria-hidden="true"></canvas>`:''}
@@ -517,10 +518,13 @@ function render(focusKey=false,effect=null,handover=false,resetName=false){
   // Replacing the panels on a throw must not restart their background motion.
   screen.style.setProperty('--ambient-phase',`-${document.timeline.currentTime??0}ms`);
   screen.dataset.motion=motion&&!document.hidden?'on':'off';
-  screen.innerHTML=`<div class="tv ${state.returnSeconds!==null?'timer-active':''} ${state.returnSeconds!==null&&state.returnSeconds<=10?'timer-urgent':''}" data-effect="${effectName}" data-handover="${Boolean(handover&&!finished)}">
+  // Keep the perimeter outside the replaced panels. A new score should not
+  // recreate the snow, or replay a cue when the records snapshot arrives.
+  screen.querySelector('.tv')?.remove();
+  screen.insertAdjacentHTML('afterbegin',`<div class="tv ${state.returnSeconds!==null?'timer-active':''} ${state.returnSeconds!==null&&state.returnSeconds<=10?'timer-urgent':''}" data-effect="${effectName}" data-handover="${Boolean(handover&&!finished)}">
     <div class="field">${roundPanel(finished,effect)}${centrePanel(target,finished,effect)}${sidePanel()}</div>
     ${controls?scorePad(target,finished):''}
-  </div>`;
+  </div>`);
   if(motion){
     for(const name of screen.querySelectorAll('.standings [data-player] .name')){
       for(const pulse of name.getAnimations()){
@@ -643,25 +647,101 @@ function animatePad(label){
 
 // A presentation-only update must not reset a visit hold, canvas or focus.
 // An initial frame (including spectator reconnect) restores only the badge.
-let seasonAlarm, activeScene;
+let seasonAlarm, activeScene, trim, lastCue = 0;
+const lights = [];
+function stopLights() {
+  for (const animation of lights) animation.cancel();
+  lights.length = 0;
+  if (trim) delete trim.dataset.cue;
+}
+function clearTrim() {
+  stopLights();
+  if (trim) winnerHeading(null);
+  trim?.remove();
+  trim = null;
+  delete screen.dataset.winter;
+}
+// The game winner is already resolved by centrePanel. The postgame controller
+// alone can confirm when that same identity is being shown as match winner.
+function winnerHeading(index) {
+  const heading = screen.querySelector('.centre-head h2[data-game-winner]');
+  if (!heading) return false;
+  const match = Number.isInteger(index) && index === Number(heading.dataset.gameWinner);
+  const label = match ? 'Match winner' : 'Game winner';
+  if (heading.textContent !== label) heading.textContent = label;
+  return match;
+}
+function illuminate(kind, duration) {
+  const major = ['major','record','game','match'].includes(kind);
+  const result = kind === 'game' || kind === 'match';
+  const reduced = screen.dataset.winter === 'Reduced';
+  trim.dataset.cue = kind;
+  const flare = trim.querySelector('.winter-flare');
+  const path = reduced || kind === 'hit' ? ['100%','100%'] :
+    kind === 'lead' ? ['100%','275%'] : major ? ['-65%','330%'] : ['-50%','130%'];
+  const play = (node, frames) => lights.push(node.animate(frames,{duration,easing:'ease-out'}));
+  play(flare, {opacity:[0,reduced ? .45 : 1,0],transform:path.map(x=>'translateX('+x+')')});
+  if (major || kind === 'lead') {
+    const lamps = trim.querySelectorAll(kind === 'lead' ? '.winter-lane:last-child i' : '.winter-lane i');
+    for (const lamp of lamps) {
+      const frames = {opacity:reduced ? [0,.3,0] : [0,1,.85,0]};
+      if (result && !reduced) frames.transform=['translateY(-10%)','translateY(10%)'];
+      play(lamp,frames);
+    }
+  }
+}
+function paintTrim(previous, next, initial, now, lead) {
+  const season = next.season;
+  if (!season.winter) return clearTrim();
+  if (!trim) {
+    trim = document.createElement('div');
+    trim.className = 'winter-frame';
+    trim.setAttribute('aria-hidden','true');
+    trim.innerHTML = '<div class="winter-flare"></div>' + '<div class="winter-lane"><i></i></div>'.repeat(4);
+    screen.append(trim);
+  }
+  const mode = season.motion === 'Standard' && systemMotion.matches ? 'Reduced' : season.motion;
+  const changed = mode !== screen.dataset.winter;
+  if (changed) screen.dataset.winter = mode;
+  const finished = next.round === next.targets.length;
+  const quiet = season.quiet || season.scene?.until > now || next.returnSeconds != null || next.paused ||
+    (finished && !screen.querySelector('.victor'));
+  const match = finished && winnerHeading(quiet ? null : season.matchWinner);
+  trim.toggleAttribute('data-quiet',Boolean(quiet));
+  trim.toggleAttribute('data-bull',next.targets[next.round] === 'Bull' && !quiet);
+  const cue = season.cue;
+  // Consume even suppressed, expired and reconnect frames. Only the scorer
+  // issues cue IDs. A correction or a refresh can never re-arm a past cue.
+  const fresh = cue && cue.id > lastCue;
+  if (fresh) lastCue = cue.id;
+  const blocked = initial || quiet || changed || mode === 'Off' || !(cue?.until > now) ||
+    next.historyLength < previous.historyLength || (!fresh && next.historyLength !== previous.historyLength);
+  if (blocked || fresh) stopLights();
+  if (blocked || !fresh) return;
+  const result = cue.kind === 'game' || cue.kind === 'match';
+  if (result !== finished || (cue.kind === 'match' && !match)) return;
+  const kind = lead && ['hit','visit','turn','round'].includes(cue.kind) ? 'lead' : cue.kind;
+  illuminate(kind, cue.until-now);
+}
 function clearSeason() {
   clearTimeout(seasonAlarm);
   activeScene = null;
   screen.querySelector('.season-note')?.remove();
   screen.querySelector('.season-badge')?.remove();
-  delete screen.dataset.winter;
+  clearTrim();
 }
-function paintSeason(previous, next, initial) {
+function paintSeason(previous, next, initial, lead=false) {
   const season = next?.season;
   const now = Date.now();
   if (!season || document.hidden || now >= season.finish) return clearSeason();
   clearTimeout(seasonAlarm);
-  screen.dataset.winter = season.motion === 'Standard' && systemMotion.matches ? 'Reduced' : season.motion;
+  paintTrim(previous,next,initial,now,lead);
   const badge = season.badge;
   const centre = screen.querySelector('.centre');
   const active = season.motion !== 'Off' && centre && badge && now < badge.until && !next.paused &&
     next.returnSeconds == null && next.round < next.targets.length;
   let due = season.finish;
+  if (lights.length) due = Math.min(due,season.cue.until);
   screen.querySelector('.season-badge')?.remove();
   if (active) {
     due = Math.min(due,badge.until);
@@ -673,7 +753,7 @@ function paintSeason(previous, next, initial) {
     }
   }
   if (!active || initial || !season.scene || now >= season.scene.until) activeScene = null;
-  else if (previous?.season?.revision !== season.revision) {
+  else if (previous?.season?.scene?.until !== season.scene.until) {
     activeScene = season.scene;
     screen.querySelector('.season-note')?.remove();
   }
@@ -704,11 +784,16 @@ window.showTvFrame = function(next) {
   state=next; names=next.names.map((name,index)=>next.identities?.[index]?.name||name); targets=next.targets;
   document.querySelector('#connection').hidden=true;
   screen.hidden=false;
-  if (old && old.season?.revision !== next.season?.revision) {
+  if (old && old.historyLength===next.historyLength &&
+      (old.season?.revision !== next.season?.revision || old.season?.cue?.id !== next.season?.cue?.id ||
+       old.season?.quiet !== next.season?.quiet || old.season?.winter !== next.season?.winter ||
+       old.season?.matchWinner !== next.season?.matchWinner)) {
     const {season:before,...a} = old;
     const {season:after,...b} = next;
     if (JSON.stringify(a) === JSON.stringify(b)) {
-      paintSeason(old,next,false);
+      // The embedded pad can deliver the accepted score synchronously, then
+      // its visual cue on the next frame. Reuse the native lead decision.
+      paintSeason(old,next,false,!!screen.querySelector('.feedback.lead'));
       return;
     }
   }
@@ -725,7 +810,8 @@ window.showTvFrame = function(next) {
   const handover=Boolean(motion&&!document.hidden&&old&&delta>=0&&next.thrower!==old.thrower&&
     old.round<old.targets.length&&next.round<targets.length&&!old.paused&&!next.paused);
   render(true,effect,handover,!old||!motion||document.hidden||delta<0);
-  paintSeason(old,next,!old);
+  const lead=effect && soleLeader(state.totals)===last.player && soleLeader(old.totals)!==last.player;
+  paintSeason(old,next,!old,lead);
   const miss=screen.querySelector('[data-dart="Miss"]');
   if(miss && controls) controls.bindMiss(miss);
   if(effect){
@@ -733,7 +819,7 @@ window.showTvFrame = function(next) {
     if(typeof targets[last.round]==='number')key=({S:'Single',D:'Double',T:'Treble'})[key[0]]||key;
     animatePad(key==='BO'?'Bounce-out':key);
     if(effect.committed)holdCompletedVisit(effect.misses);
-    if(soleLeader(state.totals)===last.player && soleLeader(old.totals)!==last.player)showFeedback('lead',last.player);
+    if(lead)showFeedback('lead',last.player);
     else if(effect.committed && last.visit.every(d=>!d.points))showFeedback('scratch',last.player);
   }else if(delta<0)animatePad('Undo');
 };
@@ -766,6 +852,7 @@ if(window===window.top && /^[a-f\d-]{36}$/i.test(location.hash.slice(1)) && type
     else if(event.data?.closed){
       stopPresentation();
       clearSeason();
+      lastCue=0;
       screen.hidden=true;
       const status=document.querySelector('#connection');
       status.textContent='Waiting for the scorer to reopen TV mode';status.hidden=false;

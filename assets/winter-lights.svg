@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="24" viewBox="0 0 300 24" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="glow">
+   <stop stop-color="#fff8b4"/><stop offset=".28" stop-color="#ffbe58" stop-opacity=".77"/><stop offset="1" stop-color="#ff9a26" stop-opacity="0"/>
+  </radialGradient>
+  <g id="lamp" fill="currentColor" color="inherit">
+   <path d="M-3-1h6v5h-6Z" fill="#0b3834" stroke="#c0935b"/>
+   <circle cy="8" r="13" fill="url(#glow)"/>
+   <path d="M-3 3C-6 7-2 15 0 15S6 7 3 3Z"/>
+   <ellipse cy="7.5" rx="1.9" ry="3.4" fill="#fffbe4"/>
+  </g>
+  <g id="wire">
+   <path d="M0 2q75 12 150 0" fill="none" stroke="#163c2d" stroke-width="3"/>
+   <path d="M0 1q75 12 150 0" fill="none" stroke="#d6bb83"/>
+   <use href="#lamp" transform="translate(12 4) rotate(14)"/>
+   <use href="#lamp" transform="translate(37 6) rotate(9)" color="#ff5767"/>
+   <use href="#lamp" transform="translate(62 8) rotate(4)"/>
+   <use href="#lamp" transform="translate(88 8) rotate(-5)"/>
+   <use href="#lamp" transform="translate(113 6) rotate(-8)" color="#7ee7ff"/>
+   <use href="#lamp" transform="translate(138 4) rotate(-14)"/>
+  </g>
+ </defs>
+ <g color="#ffbd57"><use href="#wire"/><use href="#wire" x="150"/></g>
+</svg>

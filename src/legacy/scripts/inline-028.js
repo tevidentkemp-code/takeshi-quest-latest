@@ -246,6 +246,7 @@
 
     async function render(){
       var epoch=++renderEpoch,selectedMode=mode;
+      ui.overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       setTabs(ui.tabs,mode);
       arena.innerHTML='<div class="sq-modal-loading"><div class="sq-loadbar"><span class="sq-loadbar-fill"></span></div></div>';
       var rows=[];

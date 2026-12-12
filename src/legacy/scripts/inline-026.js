@@ -365,6 +365,7 @@
       return out+(mode==='turbo'?' - TURBO':'');
     }
     async function render(){
+      overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       setBtnStates(tabs,mode); feed.innerHTML='<div class="sq-modal-loading"><div class="sq-loadbar"><span class="sq-loadbar-fill"></span></div></div>';
       if(mode==='turbo'){
         var rows=[];
@@ -426,6 +427,7 @@
     var titleLabel = key === 'D' ? 'Doubles Round' : key === 'T' ? 'Trebles Round' : key === 'B' ? 'Bull Round' : ('Target ' + key);
 
     var overlay = document.createElement('div'); overlay.className = 'modal-backdrop sq-rhs-fix97-backdrop sq-rt-leaderboard';
+    overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
     var modal = document.createElement('div'); modal.className = 'modal sq-wide-modal';
     var head = document.createElement('div'); head.className = 'sq-fix97-head';
     head.innerHTML = '<div class="sq-fix97-title"><h3>' + esc(titleLabel) + '</h3></div>';
@@ -637,6 +639,7 @@
       return board;
     }
     async function render(){
+      overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       setBtnStates(tabs,mode); body.innerHTML='<div class="sq-modal-loading"><div class="sq-loadbar"><span class="sq-loadbar-fill"></span></div></div>';
       if(mode==='turbo'){
         var rows=[];
