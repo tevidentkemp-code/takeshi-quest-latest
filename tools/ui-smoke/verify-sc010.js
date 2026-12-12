@@ -154,7 +154,7 @@ async function scenario(mode){
   const path = require('path');
   const corePre = fs.readFileSync(path.join(__dirname, '../../src/legacy/quarantine/core-pre-modals.js'), 'utf8');
   check('match metadata uses canonical target_wins without a known-failing targetWins probe',
-    corePre.includes("select('id,created_at,players,wins,history,total_games,target_wins')") &&
+    corePre.includes("select('id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)')") &&
     !corePre.includes('targetWins,target_wins'));
 
   console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');

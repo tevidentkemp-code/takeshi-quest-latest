@@ -7564,19 +7564,26 @@ function mapCloudMatchRowToLocal(row){
   const history = Array.isArray(row.history) ? row.history : [];
   const orders = new Map((row.game_orders || []).map(game => [game.id, game.players]));
   const matchTotals = [];
+  let completeOrder = true;
   for (const game of history) {
     const order = orders.get(game?.game_id);
     // Only legacy history without a game reference used match-relative indexes.
     // Missing or ambiguous identities must never transfer points to another player.
-    if (game?.game_id && !Array.isArray(order)) continue;
+    if (game?.game_id && (!Array.isArray(order) || order.length !== game.totals?.length)) {
+      completeOrder = false;
+      continue;
+    }
     (game?.totals || []).forEach((value, i) => {
       const index = order ? indexes.get(identity(order[i])) : i;
-      if (index == null || index >= players.length) return;
+      if (index == null || index >= players.length) {
+        completeOrder = false;
+        return;
+      }
       matchTotals[index] = (matchTotals[index] || 0) + (Number(value) || 0);
     });
   }
   return {id:row.id, ts:row.created_at || null, players, wins:row.wins || [],
-    targetWins:row.target_wins ?? null, games:row.total_games || history.length, matchTotals};
+    targetWins:row.target_wins ?? null, games:row.total_games || history.length, matchTotals:completeOrder ? matchTotals : null};
 }
 async function cloudFetchAllMatchesAsLocal(){
   const { data, error } = await sb
@@ -25293,7 +25300,7 @@ if(hsBody){
           try {
             const res = await window.sb
               .from(table)
-              .select('id,created_at,players,wins,history,total_games,target_wins')
+              .select('id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)')
               .in('id', ids);
             rows = (res && !res.error && Array.isArray(res.data)) ? res.data.slice() : [];
           } catch(_e) {
@@ -25391,10 +25398,15 @@ if(hsBody){
               skip(matchId, 'missing_players', { players_count: names.filter(Boolean).length });
               return;
             }
-            const matchTotals = Array.from({ length: names.length }, (_, idx) => {
-              if (Array.isArray(meta.matchTotals) && Number.isFinite(Number(meta.matchTotals[idx]))) return Number(meta.matchTotals[idx]);
-              return history.reduce((sum, h) => sum + Number((h && Array.isArray(h.totals)) ? (h.totals[idx] || 0) : 0), 0);
-            });
+            // Match history uses each game's throw order. Use the same identity
+            // mapping as Stats before breaking a tie for second or third place.
+            const matchTotals = history.some(game => game?.game_id)
+              ? mapCloudMatchRowToLocal({...meta, players:playersRaw, game_orders:meta.game_orders || group}).matchTotals
+              : meta.matchTotals || mapCloudMatchRowToLocal({...meta, players:playersRaw}).matchTotals;
+            if (!matchTotals) {
+              skip(matchId, 'unverified_player_order');
+              return;
+            }
             const order = names.map((name, idx) => ({ name: name || '?', idx, wins: wins[idx] || 0, total: matchTotals[idx] || 0 }))
               .sort((a,b) => (b.wins - a.wins) || (b.total - a.total) || String(a.name).localeCompare(String(b.name)));
             if (!order.length || order[0].wins < targetWins) {

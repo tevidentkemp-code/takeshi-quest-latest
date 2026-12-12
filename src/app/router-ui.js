@@ -1284,19 +1284,26 @@ function mapCloudMatchRowToLocal(row){
   const history = Array.isArray(row.history) ? row.history : [];
   const orders = new Map((row.game_orders || []).map(game => [game.id, game.players]));
   const matchTotals = [];
+  let completeOrder = true;
   for (const game of history) {
     const order = orders.get(game?.game_id);
     // Only legacy history without a game reference used match-relative indexes.
     // Missing or ambiguous identities must never transfer points to another player.
-    if (game?.game_id && !Array.isArray(order)) continue;
+    if (game?.game_id && (!Array.isArray(order) || order.length !== game.totals?.length)) {
+      completeOrder = false;
+      continue;
+    }
     (game?.totals || []).forEach((value, i) => {
       const index = order ? indexes.get(identity(order[i])) : i;
-      if (index == null || index >= players.length) return;
+      if (index == null || index >= players.length) {
+        completeOrder = false;
+        return;
+      }
       matchTotals[index] = (matchTotals[index] || 0) + (Number(value) || 0);
     });
   }
   return {id:row.id, ts:row.created_at || null, players, wins:row.wins || [],
-    targetWins:row.target_wins ?? null, games:row.total_games || history.length, matchTotals};
+    targetWins:row.target_wins ?? null, games:row.total_games || history.length, matchTotals:completeOrder ? matchTotals : null};
 }
 async function cloudFetchAllMatchesAsLocal(){
   const { data, error } = await sb

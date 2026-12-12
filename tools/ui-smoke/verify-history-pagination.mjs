@@ -29,6 +29,19 @@ const plain = value => JSON.parse(JSON.stringify(value));
   assert.equal(match.targetWins, 2);
   const legacy = scope.mapCloudMatchRowToLocal({players:['B','A'], history:[{totals:[6,4]}]});
   assert.deepEqual(plain(legacy.matchTotals), [6,4]);
+
+  const core = fs.readFileSync(new URL('../../src/legacy/quarantine/core-pre-modals.js', import.meta.url),'utf8');
+  const ticker = core.match(/^      const lpBuildCompletedMatchResultItems = [\s\S]*?^      };/m)[0];
+  scope.window = scope;
+  scope.lpIsTurboGame = () => false;
+  vm.runInNewContext(ticker + '\nthis.results = lpBuildCompletedMatchResultItems;',scope);
+  const recent = [{id:'two',match_id:'m',ts:'2026-12-12T11:30:00Z'}];
+  const row = {id:'m',players:[guest,a,b],wins:[0,2,0],target_wins:2,
+    history:[{game_id:'one',totals:[80,60,10]}, {game_id:'two',totals:[10,80,30]}],
+    game_orders:[{id:'one',players:[a,b,guest]}, {id:'two',players:[guest,a,b]}]};
+  assert.match(scope.results(recent,[row])[0].line_text,/A .*Gold.*B .*SILV.*C .*BRNZ/);
+  row.game_orders.shift();
+  assert.equal(scope.results(recent,[row]).length,0, 'never publish placements using incomplete orders');
 }
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 function deferred() {
