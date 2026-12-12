@@ -392,6 +392,7 @@ function resumePresentation(){
   if(!state||screen.hidden||document.hidden)return;
   // Restore a settled board even when the scorer has not sent a new frame yet.
   render(false,null,false,true);
+  paintSeason(null,state,true);
   const miss=screen.querySelector('[data-dart="Miss"]');
   if(miss&&controls)controls.bindMiss(miss);
 }
@@ -640,6 +641,61 @@ function animatePad(label){
   }
 }
 
+// A presentation-only update must not reset a visit hold, canvas or focus.
+// An initial frame (including spectator reconnect) restores only the badge.
+let seasonAlarm, activeScene;
+function clearSeason() {
+  clearTimeout(seasonAlarm);
+  activeScene = null;
+  screen.querySelector('.season-note')?.remove();
+  screen.querySelector('.season-badge')?.remove();
+  delete screen.dataset.winter;
+}
+function paintSeason(previous, next, initial) {
+  const season = next?.season;
+  const now = Date.now();
+  if (!season || document.hidden || now >= season.finish) return clearSeason();
+  clearTimeout(seasonAlarm);
+  screen.dataset.winter = season.motion === 'Standard' && systemMotion.matches ? 'Reduced' : season.motion;
+  const badge = season.badge;
+  const centre = screen.querySelector('.centre');
+  const active = season.motion !== 'Off' && centre && badge && now < badge.until && !next.paused &&
+    next.returnSeconds == null && next.round < next.targets.length;
+  let due = season.finish;
+  screen.querySelector('.season-badge')?.remove();
+  if (active) {
+    due = Math.min(due,badge.until);
+    if (season.registeredId === badge.id) {
+      const tag = document.createElement('span');
+      tag.className = 'season-badge';
+      tag.textContent = badge.icon + ' ' + badge.label;
+      centre.append(tag);
+    }
+  }
+  if (!active || initial || !season.scene || now >= season.scene.until) activeScene = null;
+  else if (previous?.season?.revision !== season.revision) {
+    activeScene = season.scene;
+    screen.querySelector('.season-note')?.remove();
+  }
+  const note = screen.querySelector('.season-note');
+  if (!activeScene) note?.remove();
+  else {
+    due = Math.min(due,activeScene.until);
+    if (!note) {
+      const el = document.createElement('div');
+      el.className = 'season-note';
+      el.dataset.scene = activeScene.kind;
+      const title = document.createElement('strong');
+      title.textContent = (activeScene.kind === 'visit' ? '✦ VISIT ' : badge.icon + ' ') + activeScene.title;
+      const sub = document.createElement('span');
+      sub.textContent = activeScene.line;
+      el.append(title,sub);
+      centre.append(el);
+    }
+  }
+  seasonAlarm = setTimeout(()=>paintSeason(state,state,false),Math.min(due-now,2147483647));
+}
+
 let controls=null;
 window.setTvControls = handlers=>{controls=handlers;};
 window.showTvFrame = function(next) {
@@ -648,6 +704,14 @@ window.showTvFrame = function(next) {
   state=next; names=next.names.map((name,index)=>next.identities?.[index]?.name||name); targets=next.targets;
   document.querySelector('#connection').hidden=true;
   screen.hidden=false;
+  if (old && old.season?.revision !== next.season?.revision) {
+    const {season:before,...a} = old;
+    const {season:after,...b} = next;
+    if (JSON.stringify(a) === JSON.stringify(b)) {
+      paintSeason(old,next,false);
+      return;
+    }
+  }
   const last=next.last;
   const delta=old?next.historyLength-old.historyLength:0;
   let effect=null;
@@ -661,6 +725,7 @@ window.showTvFrame = function(next) {
   const handover=Boolean(motion&&!document.hidden&&old&&delta>=0&&next.thrower!==old.thrower&&
     old.round<old.targets.length&&next.round<targets.length&&!old.paused&&!next.paused);
   render(true,effect,handover,!old||!motion||document.hidden||delta<0);
+  paintSeason(old,next,!old);
   const miss=screen.querySelector('[data-dart="Miss"]');
   if(miss && controls) controls.bindMiss(miss);
   if(effect){
@@ -683,11 +748,11 @@ systemMotion.addEventListener('change',()=>{motion=!systemMotion.matches;if(stat
 document.fonts.ready.then(()=>{if(state)drawGraphics();});
 document.addEventListener('visibilitychange',()=>{
   screen.dataset.motion=motion&&!document.hidden?'on':'off';
-  if(document.hidden){presentationInterrupted=true;stopPresentation();settleThrower();}
+  if(document.hidden){clearSeason();presentationInterrupted=true;stopPresentation();settleThrower();}
   else resumePresentation();
 });
 window.addEventListener('pagehide',()=>{
-  presentationInterrupted=true;stopPresentation();if(state)settleThrower();screen.dataset.motion='off';
+  clearSeason();presentationInterrupted=true;stopPresentation();if(state)settleThrower();screen.dataset.motion='off';
 });
 window.addEventListener('pageshow',()=>{
   screen.dataset.motion=motion&&!document.hidden?'on':'off';
@@ -700,6 +765,7 @@ if(window===window.top && /^[a-f\d-]{36}$/i.test(location.hash.slice(1)) && type
     if(event.data?.frame)window.showTvFrame(event.data.frame);
     else if(event.data?.closed){
       stopPresentation();
+      clearSeason();
       screen.hidden=true;
       const status=document.querySelector('#connection');
       status.textContent='Waiting for the scorer to reopen TV mode';status.hidden=false;

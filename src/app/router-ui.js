@@ -22,6 +22,7 @@ function __sqSyncTurboVisualState(page){
   }catch(_){ }
 }
 function show(id){
+  try { window.SQSeason?.cancel(); } catch {}
   if (id !== 'game') { try{ __sqCancelMissBounceFeedback(); }catch(_){} }
   try{
     if (id !== 'game' && typeof __sqCancelV2WallMotion === 'function') __sqCancelV2WallMotion();
@@ -3738,6 +3739,7 @@ function __sqUndoVsShadowCompletedAutoTurn(){
     try{ __sqClearVsShadowTimers('undo-completed-shadow-turn'); }catch(_){ }
     history.pop();
     const realThrow = history.splice(realHistoryIndex, 1)[0];
+    try { window.SQSeason?.corrected(realThrow); } catch {}
 
     const shadowEntry = state.score && state.score[shadowIndex] && state.score[shadowIndex][round];
     if (shadowEntry) {

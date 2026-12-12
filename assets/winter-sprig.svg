@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 98">
+ <defs>
+  <radialGradient id="glow"><stop stop-color="#ffecab"/><stop offset=".28" stop-color="#ffb854" stop-opacity=".64"/><stop offset="1" stop-color="#ff8000" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glass" cx=".33" cy=".25" r=".78"><stop stop-color="#ffd3a8"/><stop offset=".22" stop-color="#d53944"/><stop offset=".68" stop-color="#a83745"/><stop offset="1" stop-color="#490f22"/></radialGradient>
+  <g id="twig">
+   <path d="M0 0Q28 3 70 0" stroke="#785530" fill="none"/>
+   <path fill="#174c3c" d="M2 0L22-19 15-5 35-18 26-5 48-15 37-4 61-10 50-3 77-1 51 3 61 10 38 4 49 16 26 5 36 18 14 5 24 19Z"/>
+   <path stroke="#558668" fill="none" d="M8 0L24-11M12 1L30 11M20 0L40-10M25 1L42 10M34 0L56-6M40 1L60 6M47 0L68 0"/>
+   <path fill="#ddebF2" d="M34-7L48-15 41-9 38-10ZM51-6L61-10 56-6Z"/>
+  </g>
+  <g id="bulb"><circle r="10" fill="url(#glow)"/><circle r="2.1" fill="#fff6ce"/></g>
+ </defs>
+ <use href="#twig" transform="translate(-6 0) rotate(74) scale(1.15)"/>
+ <use href="#twig" transform="translate(-4 2) rotate(47)"/>
+ <use href="#twig" transform="translate(0 0) rotate(21) scale(1.14)"/>
+ <use href="#twig" transform="translate(42 -5) rotate(7)"/>
+ <path d="M24 19v17M0 53Q27-9 75 9T136 0" fill="none" stroke="#a07a47"/>
+ <circle cx="24" cy="41" r="7" fill="url(#glass)"/>
+ <path d="M22 34h4" stroke="#ffcb77" stroke-width="3"/>
+ <use href="#bulb" x="8" y="38"/><use href="#bulb" x="38" y="10"/><use href="#bulb" x="72" y="8"/><use href="#bulb" x="106" y="15"/><use href="#bulb" x="129" y="6"/>
+</svg>

@@ -1,0 +1,152 @@
+/* Static cabinet decoration. Keep the existing action, plot and timer palette. */
+html[data-winter] {
+  --sq-pine: #174c3c;
+  --sq-berry: #a83745;
+  --sq-snow: #ddebf2;
+}
+.sq-winter-trim, .sq-winter-trim::before, .sq-winter-trim::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sq-winter-trim {
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  background: linear-gradient(transparent 70%, #08081088);
+  box-shadow: inset 0 2px 0 #ddebF29c;
+}
+.sq-winter-trim::before, .sq-winter-trim::after {
+  content: "";
+  background: url(../../../assets/winter-sprig.svg) left top / 37% auto no-repeat;
+}
+.sq-winter-trim::after { transform: scaleX(-1); }
+.sq-winter-trim span {
+  margin-bottom: 2.4%;
+  background: linear-gradient(var(--sq-berry), #741b2b);
+  box-shadow: 0 3px 10px #000b;
+  color: white;
+  font-size: clamp(10px, 2.8vw, 13px);
+  font-weight: 900;
+  letter-spacing: .14em;
+  padding: .28em 1em;
+  border-block: 1px solid #ffd9a3;
+  border-radius: 4px;
+}
+html[data-winter] :is(.home-live-printer, .modal, .sq-player-stats-hub, .sq-player-stats-content,
+  .sq132-modal, .lb-box, .tr-overlay, #startGameModal .modal, #gameLoadOverlay, #bootSplash) {
+  outline: 1px solid #478267;
+  outline-offset: -2px;
+}
+html[data-winter] :is(.modal-header,.modal-head,.sq132-head,.sq-menu106-head,.lp-head,
+  .ms2-header,.tr-header,.sg-header,.modal-title-bar,.sq-pg-nav) {
+  border-block-start: 2px solid var(--sq-pine);
+  border-image: linear-gradient(90deg,var(--sq-berry),var(--sq-pine) 18%,var(--sq-snow) 50%,var(--sq-pine) 82%,var(--sq-berry)) 1;
+}
+html[data-winter] #sqDmdWrap, html[data-winter] .v3-topbar {
+  outline: 1px solid #558f79;
+  outline-offset: -1px;
+}
+html[data-winter] body.sq-mode-turbo #sqDmdWrap { outline-color: #96d7fb; }
+html[data-winter] .v3-topbar { position:relative; }
+#sqSeasonMarker, #sqSeasonMessage, .sq-season-result { pointer-events:none; }
+#sqSeasonMarker {
+  position:absolute;
+  top:0;
+  left:3px;
+  font-size:10px;
+  line-height:1;
+  z-index:1;
+}
+#sqSeasonMessage {
+  position:absolute;
+  z-index:2;
+  inset:calc(100% - 5px) auto auto 50%;
+  transform:translateX(-50%);
+  white-space:nowrap;
+  font:bold 11px/16px monospace;
+  color:#fff3cc;
+  background:#681d2b;
+  padding:0 12px;
+  border-radius:6px;
+  box-shadow:0 0 6px #ffb44355;
+}
+[data-winter] .sq-gc-arcade .gc-arcade-shell {
+  outline:2px solid #dbad72;
+  outline-offset:-3px;
+}
+.sq-season-result {
+  display:block;
+  font:bold 12px/1.25 monospace;
+  color:#ffdb92;
+  letter-spacing:.05em;
+  white-space:normal;
+  text-align:center;
+  margin:.35em auto;
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-winter="Standard"] :is(#sqSeasonMessage,.sq-season-result) { animation:sq-warm-in .22s ease-out; }
+  [data-winter="Standard"] .sq-pg-match-win:not([hidden]) .sq-season-result { animation:sq-warm-in .55s ease-out; }
+}
+@keyframes sq-warm-in { from { opacity:.35; } }
+.sq-season-motion {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:6px;
+  color:var(--sq-snow);
+  font-weight:700;
+}
+.sq-season-motion select {
+  min-height:44px;
+  border-radius:8px;
+  border:1px solid #89b6aa;
+  padding:4px 8px;
+  color:white;
+  background:#122b27;
+  font:inherit;
+}
+#sqSeasonMessage[data-scene="visit"] {
+  background:#103c32;
+  border-inline:3px dotted #ffd496;
+  box-shadow:0 0 8px #ffb34777;
+}
+#sqSeasonMessage[data-scene="bull"] { background:#732131; color:white; }
+html[data-winter] .sq-menu106-head, html[data-winter] .sq-menu106-row { flex-shrink:0; }
+html[data-winter] .sq-menu106-sub {color:#cbd7e6}
+html[data-winter] :is(.ms-intake-heading,.tr-head,.sq-player-stats-header) {
+  box-shadow:inset 0 2px var(--sq-pine);
+}
+html[data-winter] .modal-gamecomplete.sq-gc-arcade .sq-pg-match-copy {
+  width: min(75%,330px);
+  padding: 16px 12px;
+  margin: 16px 0;
+  border-radius: 0 12px 12px 0;
+  overflow-wrap:anywhere;
+  background:#090e1bf2;
+  border-left:3px solid #ff7a00;
+}
+html[data-winter] .sq-gc-arcade .sq-season-result {
+  width:fit-content;
+  max-width:100%;
+  margin:.45em 0;
+  padding:4px 7px;
+  background:#471424;
+  color:#fff1ce;
+  border-radius:5px;
+  line-height:1.3;
+  text-align:left;
+  text-shadow:none;
+}
+
+#sqSeasonMessage[data-scene="intro"] {
+  text-align:center;
+  font:800 12px/12px system-ui,sans-serif;
+  color:#ffdf96;
+  max-width:calc(100vw - 24px);
+  padding-inline:8px;
+}
+#sqSeasonMessage span { display:block; color:white; font-size:11px; letter-spacing:.04em }
+html[data-winter] #players .ms-intake-kicker { min-height:25px; }

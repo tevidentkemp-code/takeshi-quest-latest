@@ -548,6 +548,7 @@ function updateHero(modal, st) {
 
   const kicker = modal.querySelector('.gc-arcade-kicker');
   if (kicker) kicker.textContent = 'GAME WINNER';
+  try { window.SQSeason?.result(winnerEl, winnerIndex, false); } catch {}
 
   const best = bestRoundSummary(st.score?.[winnerIndex] || []);
   const statRows = Array.from(modal.querySelectorAll('.gc-statRow'));
@@ -680,6 +681,7 @@ function buildMatchWinScreen(st, matchState) {
     + '</div>';
 
   const stage = screen.querySelector('.sq-pg-match-stage');
+  try { window.SQSeason?.result(stage.querySelector('.sq-pg-match-copy'), winnerIndex, true); } catch {}
   const matchNick = screen.querySelector('.sq-pg-match-nick');
   if (typeof window.__sqSetHalloweenText === 'function' && typeof window.__sqHalloweenEpithet === 'function') {
     window.__sqSetHalloweenText(matchNick, parts.nickname ? '“' + parts.nickname + '”' : '', window.__sqHalloweenEpithet(player));
