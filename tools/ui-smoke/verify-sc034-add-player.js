@@ -9,7 +9,17 @@ function assert(cond, msg) {
   try {
     await H.boot(page);
     await H.toMatchCard(page);
-    await H.addGuests(page, ['ALPHA', 'BETA', 'CAP THREE', 'CAP FOUR', 'CAP FIVE']);
+    await H.addGuests(page, ['ALPHA', ' alpha ']);
+    const inputs = page.locator('#msPlayersList .ms-player-input');
+    assert(await page.isDisabled('#startMatchBtn'), 'case and whitespace variants must be blocked');
+    assert(await page.locator('#msPlayersList [aria-invalid="true"]').count() === 2, 'both names flagged');
+    assert(/same name/i.test(await page.textContent('#msMinHint')), 'duplicate name guidance');
+    await inputs.nth(1).fill('Vs Shadow');
+    assert(await page.isDisabled('#startMatchBtn'), 'reserved guest name blocked');
+    await inputs.nth(1).fill('BETA');
+    assert(await page.isEnabled('#startMatchBtn'), 'correction enables start without reloading');
+    assert(!await page.$('#sqSecurityStatus, #sqStartStatus'), 'no save warning during setup');
+    await H.addGuests(page, ['CAP THREE', 'CAP FOUR', 'CAP FIVE']);
     const setupCap = await page.evaluate(() => {
       const before=__msPlayers.length;
       __msAddGuest();
@@ -250,7 +260,7 @@ function assert(cond, msg) {
     });
     await page.evaluate(()=>SQ_GAMEPLAY.prepareNewGame());
     const turboAdded = await page.evaluate(() =>
-      window.__sqAppendLatePlayer({id:'tc',name:'TURBO C',initials:'TC'}, 'registered')
+      window.__sqAppendLatePlayer({id:'00000000-0000-4000-8000-000000000003',name:'TURBO C',initials:'TC'}, 'registered')
     );
     assert(turboAdded === true, 'Turbo late player should be addable before first 17s dart');
     const turboState = await page.evaluate(() => ({

@@ -170,16 +170,18 @@ function createSc004Client({
   }
 
   return Object.freeze({
-    async createMatch(body, initiationKey) {
+    async createMatch(body, initiationKey, checkpoint) {
       if (!object(body) || ['match_id', 'game_id', 'id'].some(key => key in body)) {
         throw new Sc004Error('historical_claim_denied');
       }
       const {key,queued}=await enqueue(START_KEY,current=>initiationKey||Object.keys(current).find(k=>!k.startsWith('training:')&&!k.startsWith('legacy:')&&identical(current[k].body,body))||newRequestId(),body,null,'pending_start_conflict');
       const result = await send('create_match',queued.body,{requestId:queued.request_id});
       const recovery = await remember(result, result.match_id);
+      const receipt = { ...publicReceipt(result), recovery };
+      // Persist the issued match on the board before retiring its retry key.
+      if (checkpoint) checkpoint(receipt);
       await forget(START_KEY,key,queued.request_id);
-      // The caller must surface memory_only: refresh would lose this authority.
-      return { ...publicReceipt(result), recovery };
+      return receipt;
     },
     async recoverLegacyMatch(matchId,settings={}) {
       if(!UUID.test(matchId||'')||!object(settings)||Object.keys(settings).some(k=>!['target_wins','match_format','mode','rules'].includes(k)))throw new Sc004Error('invalid_recovery');
@@ -217,7 +219,7 @@ function createSc004Client({
       }
       return publicReceipt(result);
     },
-    async completeGame(matchId, body, visits = []) {
+    async completeGame(matchId, body, visits = [], prepareRoster = false) {
       if (!object(body) || !UUID.test(body.game_id || '') ||
           ('match_id' in body && body.match_id !== matchId) || authorityFields(body)) {
         throw new Sc004Error('invalid_completion');
@@ -229,7 +231,22 @@ function createSc004Client({
         const key = [body.game_id,visit.player_id,visit.round_number,visit.go_number].join(':');
         visitQueue[key] = {request_id:newRequestId(), body:{...visit, game_id:body.game_id, match_id:matchId}};
       }
-      const {queued}=await enqueue(PENDING_KEY,body.game_id,payload,null,'pending_payload_conflict',{visitQueue});
+      const {queued} = await enqueue(PENDING_KEY, body.game_id, payload, null,
+        'pending_payload_conflict', {visitQueue, prepareRoster});
+      if (queued.prepareRoster) {
+        await this.command('renew', matchId);
+        const roster = queued.body.state.players;
+        const result = await this.command('update_roster', matchId, {roster});
+        if (!identical(result.roster, roster)) throw new Sc004Error('roster_conflict');
+        // A lost completion response must replay the exact body, without
+        // subsequently rolling a newer game's roster back to the old order.
+        await changeCache(PENDING_KEY, current => {
+          const entry = current[body.game_id];
+          if (entry?.request_id !== queued.request_id) throw new Sc004Error('pending_payload_conflict');
+          entry.prepareRoster = false;
+          return {next:current};
+        });
+      }
       const result = await send('complete_game', queued.body, {
         matchId, requestId: queued.request_id,
       });

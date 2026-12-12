@@ -22,6 +22,7 @@ function __sqSyncTurboVisualState(page){
   }catch(_){ }
 }
 function show(id){
+  window.SQ_GAMEPLAY?.clearStartNotice?.();
   try { window.SQSeason?.cancel(); } catch {}
   if (id !== 'game') { try{ __sqCancelMissBounceFeedback(); }catch(_){} }
   try{
@@ -1268,22 +1269,42 @@ async function cloudFetchVisibleGamesSinceAsLocal(sinceIso, limit = 50, opts = n
 // <<< PATCH:MOT_TICKER_VISIBLE_GAMES_V2 END
 
 function mapCloudMatchRowToLocal(row){
-  const playersArr = Array.isArray(row?.players) ? row.players : [];
-  const players = playersArr.map(p => (typeof p === 'string') ? { name: p } : { name: p?.name });
-  const wins = Array.isArray(row?.wins) ? row.wins.slice() : [];
-  const games = row?.total_games || (Array.isArray(row?.history) ? row.history.length : 0);
+  const identity = player => {
+    const id = player?.id || player?.player_id || player?.playerId;
+    const name = typeof player === 'string' ? player : player?.name;
+    return id ? 'id:' + id : 'name:' + String(name || '').trim().toLowerCase();
+  };
+  const roster = Array.isArray(row.players) ? row.players : [];
+  const players = roster.map(p => ({name:typeof p === 'string' ? p : p?.name}));
+  const indexes = new Map();
+  roster.forEach((player, i) => {
+    const key = identity(player);
+    indexes.set(key, indexes.has(key) || key === 'name:' ? null : i);
+  });
+  const history = Array.isArray(row.history) ? row.history : [];
+  const orders = new Map((row.game_orders || []).map(game => [game.id, game.players]));
   const matchTotals = [];
-  if (Array.isArray(row?.history)) {
-    row.history.forEach(g => {
-      (g?.totals || []).forEach((v,i) => { matchTotals[i] = (matchTotals[i] || 0) + (Number(v)||0); });
+  for (const game of history) {
+    const order = orders.get(game?.game_id);
+    // Only legacy history without a game reference used match-relative indexes.
+    // Missing or ambiguous identities must never transfer points to another player.
+    if (game?.game_id && !Array.isArray(order)) continue;
+    (game?.totals || []).forEach((value, i) => {
+      const index = order ? indexes.get(identity(order[i])) : i;
+      if (index == null || index >= players.length) return;
+      matchTotals[index] = (matchTotals[index] || 0) + (Number(value) || 0);
     });
   }
-  return { id: row?.id, ts: row?.created_at || null, players, wins, targetWins: null, games, matchTotals };
+  return {id:row.id, ts:row.created_at || null, players, wins:row.wins || [],
+    targetWins:row.target_wins ?? null, games:row.total_games || history.length, matchTotals};
 }
 async function cloudFetchAllMatchesAsLocal(){
   const { data, error } = await sb
     .from(TABLE_MATCHES)
-    .select('id,created_at,players,wins,history,total_games')
+    .select('id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)')
+    // Both consumers use this feed for Official matches. Keep pre-mode history.
+    .eq('is_practice', false)
+    .or('mode.is.null,mode.eq.official')
     .order('created_at', { ascending: true });
   if (error) throw error;
   return (data || []).map(mapCloudMatchRowToLocal);
@@ -1587,6 +1608,17 @@ if (hasSaved){
         try{
           state = Object.assign(JSON.parse(JSON.stringify(baseState)), saved);
           delete state.__sqAwardInFlight;delete state.__sqSecurityPreparing;
+          // Interrupted setup has no playable board. Continue the confirmed order
+          // with its original initiation key or reservation, never as a legacy game.
+          const emptyBoard = !saved.score?.length || saved.score.every(rows => !rows?.length);
+          if (saved.__sqStartPending || (emptyBoard && !saved.finished)) {
+            if (!saved.__sqStartPending && !saved.__sqGameControl && !saved.match?.__sqInitiationKey) {
+              showPlayerOrderDialog();
+              return;
+            }
+            await startNewGame(true);
+            return;
+          }
           await window.SQ_GAMEPLAY.resume();
           try{ if (typeof __sqNormalizeVsShadowRuntimeState === 'function') __sqNormalizeVsShadowRuntimeState('resume-after-load'); }catch(_){ }
           // Older recovery caches can already be beyond Round 1 without the
@@ -1996,6 +2028,7 @@ function __ms2RankLine(name){
 }
 
 function __msRenderPlayers(){
+  window.SQ_GAMEPLAY?.clearStartNotice?.();
   if (!msPlayersList) return;
   msPlayersList.innerHTML = '';
 
@@ -2019,6 +2052,7 @@ function __msRenderPlayers(){
       inp.placeholder = 'Guest player name';
       inp.value = p.name || '';
       inp.addEventListener('input', () => {
+        window.SQ_GAMEPLAY?.clearStartNotice?.();
         __msPlayers[i].name = inp.value;
         const alias = __sqHalloweenNickname(p);
         __sqSetHalloweenText(tag, 'Guest · not saved', alias ? 'Guest · ' + alias : 'Guest · not saved');
@@ -2089,6 +2123,34 @@ function __msRenderPlayers(){
   __msUpdateStartEnabled();
 }
 
+function __msRosterProblem(){
+  const seen = new Map();
+  const invalid = new Set();
+  let message = '';
+  for (const [index, player] of __msPlayers.entries()) {
+    const name = __msNormalizeName(player.name, '');
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      invalid.add(seen.get(key));
+      invalid.add(index);
+      message = 'Two players have the same name. Add an initial or use a different guest name.';
+    } else if (player.type === 'guest' && (['shadow','vs shadow'].includes(key) || [...name].length > 80)) {
+      invalid.add(index);
+      message = 'Use a guest name of up to 80 characters. Shadow and Vs Shadow are reserved.';
+    }
+    seen.set(key, index);
+  }
+  for (const input of msPlayersList.querySelectorAll('.ms-player-input')) {
+    const index = Number(input.closest('[data-index]').dataset.index);
+    const bad = invalid.has(index);
+    input.setAttribute('aria-invalid', String(bad));
+    input.setAttribute('aria-describedby', 'msMinHint');
+    input.style.outline = bad ? '2px solid var(--warning, #ffcc66)' : '';
+  }
+  return message;
+}
+
 function __msValidPlayerCount(){
   const nonEmpty = __msPlayers.filter(p => __msNormalizeName(p.name,'') !== '');
   return nonEmpty.length;
@@ -2125,7 +2187,8 @@ function __msUpdateStartEnabled(){
   const vsShadowOk = !vsShadow || __sqVsShadowHasExactlyOneRealPlayer();
   const cap = vsShadow ? 1 : MS2_MAX_PLAYERS;
   const overCap = __msPlayers.length > cap;
-  const ready = n >= minP && vsShadowOk && !overCap;
+  const problem = __msRosterProblem();
+  const ready = n >= minP && vsShadowOk && !overCap && !problem;
   if (startBtn) startBtn.disabled = !ready;
 
   const full = __msPlayers.length >= cap;
@@ -2154,6 +2217,7 @@ function __msUpdateStartEnabled(){
     if (ready && unnamed) needTxt += ` ${unnamed} unnamed guest${unnamed === 1 ? '' : 's'} will be left out.`;
     if (full) needTxt += ` ${fullReason}`;
     if (overCap) needTxt = `Remove ${__msPlayers.length - cap} player${__msPlayers.length - cap === 1 ? '' : 's'} to continue. Maximum ${cap}.`;
+    if (problem) needTxt = problem;
     if (msMinHint.textContent !== needTxt) msMinHint.textContent = needTxt;
     msMinHint.dataset.ready = String(ready);
   }
@@ -2314,6 +2378,12 @@ if (mlBackBtn) mlBackBtn.onclick = __mlClose;
 const psStartMatchBtn = byId('startMatchBtn');
 if (psStartMatchBtn) {
   psStartMatchBtn.addEventListener('click', () => {
+    if (__msRosterProblem() || window.__sqSecurityInputBlocked) return;
+    // A second tap on the unchanged card retries the confirmed order.
+    if (state.__sqStartPending && window.SQ_GAMEPLAY.canRetryStart()) {
+      startNewGame(true);
+      return;
+    }
     const minP = __msMinPlayersRequired();
     if (__msPlayers.length > MS2_MAX_PLAYERS) {
       toast(`Match card is full (max ${MS2_MAX_PLAYERS} players)`);
@@ -2334,6 +2404,7 @@ if (psStartMatchBtn) {
 // Match Length -> Start Match -> Throwing Order -> Game
 if (mlStartBtn) {
   mlStartBtn.addEventListener('click', () => {
+    if (__msRosterProblem() || window.__sqSecurityInputBlocked) return;
     const games = parseInt(__mlSelectedGames, 10) || 1;
 
     // Build players from __msPlayers (trim empties) and carry profile fields through.
@@ -2368,12 +2439,12 @@ if (mlStartBtn) {
       return;
     }
 
-    // Attach full profile (cloud-synced) when available; fallback to name parsing.
+    // A new match must not inherit an earlier reservation or completed board.
+    if (!window.SQ_GAMEPLAY.canDiscard()) return;
+    window.SQ_GAMEPLAY.clearStartNotice();
+    state = JSON.parse(JSON.stringify(baseState));
     state.players = built.map(p => {
-      const meta = (p.type === 'registered')
-        ? (p.first_name || p.last_name || p.nickname || p.initials ? p : (__sqFindSavedPlayerMetaByName(p.name) || p))
-        : (__sqFindSavedPlayerMetaByName(p.name) || p);
-
+      const meta = p;
       const parts = __sqNameParts(p.name);
       const first = String(meta.first_name || '').trim() || parts.first;
       const last  = String(meta.last_name  || '').trim() || parts.last;
@@ -2381,7 +2452,8 @@ if (mlStartBtn) {
       const init  = __sqNormalizeInitials(meta.initials, p.name);
 
       return {
-        id: p.id,
+        type: p.type,
+        id: p.type === 'guest' ? null : p.id,
         name: p.name,
         first_name: first,
         last_name: last,
@@ -2475,7 +2547,6 @@ if (mlStartBtn) {
     // Open throw-order dialog first, then start game on confirm
     startNewGame(false);
     setupStartMenuButtons();
-    save();
   });
 }
 

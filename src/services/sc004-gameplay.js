@@ -22,6 +22,43 @@
     el.textContent=message;el.hidden=!message;
     if(error) console.warn('[SQ] secure persistence',error.code||error.message);
   }
+  let startNotice;
+  function canRetryStart(){ return !!startNotice && startNotice.retryState === current(); }
+  function clearStartNotice(){
+    if (!startNotice) return;
+    startNotice.remove();
+    startNotice = null;
+  }
+  function startFailure(error, st){
+    if (current() !== st) return error;
+    clearStartNotice();
+    const retryable = error.code === 'network_unavailable' || error.status >= 500 ||
+      error.status === 429 || error.code === 'invalid_server_response';
+    const message = retryable ? 'Game could not start. Check your connection and retry.' :
+      error.code === 'controller_required' || error.status === 401 || error.status === 403 ?
+        'Game could not start. Match control needs recovery.' :
+      error.code === 'invalid_guest' ? 'Choose a different guest name.' :
+      error.code === 'missing_player_id' ? 'Select the saved player again to confirm their identity.' :
+      'Game could not start. Check the player names and match settings.';
+    const el = document.createElement('div');
+    startNotice = el;
+    el.id = 'sqStartStatus';
+    el.setAttribute('role','alert');
+    el.style.cssText = 'position:fixed;top:8px;left:8px;right:8px;z-index:900000;background:var(--card,#171a2b);padding:12px;border:1px solid var(--warning,#ffcc66);border-radius:8px';
+    el.textContent = message;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn';
+    if (retryable) el.retryState = st;
+    button.textContent = retryable ? 'Retry Start' : 'Close';
+    button.onclick = () => {
+      clearStartNotice();
+      if (retryable && current() === st && st.__sqStartPending) startNewGame(true);
+    };
+    el.appendChild(button);
+    document.body.appendChild(el);
+    return error;
+  }
   function failure(error){
     const code=String(error?.code||error?.message||'');
     const msg=/controller|required|denied|expired/.test(code)?'Match recovery needs valid control authority. Your board is preserved; retry after reconnecting or contact the owner.':/held/.test(code)?'Saving is temporarily held. Your completed board and pending save are preserved. Retry Finish Game when service resumes.':/cache|pending_payload/.test(code)?'Recovery storage is unavailable or another save is pending. Your board is preserved; retry Finish Game before starting another game.':'Cloud save unavailable. Your board and pending save are preserved. Retry Finish Game when connected.';
@@ -33,11 +70,34 @@
     if(String(st.match?.practiceType||'').toLowerCase()==='vsshadow')return'vs_shadow';
     return typeof __sqComputeGameMode==='function'?__sqComputeGameMode():'practice';
   }
-  function roster(st,display=false){return realIndexes(st).map(i=>{const p=st.players[i];let id=p.id||p.player_id;
-    if(!UUID.test(id||'')&&typeof __sqFindSavedPlayerMetaByName==='function'){const saved=__sqFindSavedPlayerMetaByName(p.name);id=saved?.id||saved?.player_id;}
-    const item=UUID.test(id||'')?{id,name:String(p.name||'').trim()}:{name:String(p.name||'').trim()};
-    if(display)for(const key of ['initials','avatar_id','nickname','display_name'])if(p[key]!==undefined&&p[key]!==null)item[key]=p[key];
-    return item;});}
+  function playerId(player){
+    if (player.type === 'guest') return null;
+    const id = player.id || player.player_id;
+    return UUID.test(id || '') ? id : null;
+  }
+  function roster(st, display=false){
+    return realIndexes(st).map(index => {
+      const player = st.players[index];
+      const id = playerId(player);
+      const name = String(player.name || '').trim();
+      if (!id && player.type === 'registered')
+        throw new window.Sc004Error('missing_player_id');
+      if (!id && (!name || [...name].length > 80 || ['shadow','vs shadow'].includes(name.toLowerCase())))
+        throw new window.Sc004Error('invalid_guest');
+      const item = id ? {id, name} : {name};
+      if (display) {
+        for (const key of ['initials','avatar_id','nickname','display_name']) {
+          if (player[key] != null) item[key] = player[key];
+        }
+      }
+      return item;
+    });
+  }
+  function targetWins(match){
+    const value = Number(match.targetWins ?? 1);
+    if (!Number.isInteger(value) || value < 1 || value > 5) throw new window.Sc004Error('invalid_target');
+    return value;
+  }
   function rules(st){
     const out={};const m=st.match||{};
     for(const k of ['gameFormat','gameVariant','tournament','tournamentType','tournamentRules','strictTimer','throwLimitSeconds','startTarget']){
@@ -67,37 +127,55 @@
     catch(error){throw failure(error);}
     finally{window.__sqSecurityInputBlocked=false;}
   }
-  async function prepareNewGame(){
+  async function prepareNewGame({starting=false}={}){
     const st=current();if(st.__sqSecurityPreparing)throw new window.Sc004Error('preparation_in_flight');
     if((st.__sqCompletionSnapshot&&!st.__sqAcceptedGameReceipt)||client().pendingCompletions().some(x=>x.match_id===st.match?.id))throw failure(new window.Sc004Error('pending_completion_required'));
+    clearStartNotice();
+    if (starting) st.__sqStartPending = true;
     st.__sqSecurityPreparing=true;window.__sqSecurityInputBlocked=true;
     try{
       const gameMode=mode(st);const m=st.match||(st.match={});
       const series=gameMode!=='vs_shadow'&&(m.mode==='match'||m.gameFormat==='match_play'||Number(m.targetWins)>1||m.tournament===true);
       const previous=st.__sqGameControl;
-      const separate=!series&&['practice','vs_shadow'].includes(gameMode)&&previous&&st.__sqAcceptedGameReceipt?.game_id===previous.game_id;
+      const separate=!series&&['practice','vs_shadow'].includes(gameMode)&&previous&&m.id===previous.match_id&&st.__sqAcceptedGameReceipt?.game_id===previous.game_id;
       if(!m.securityVersion||separate){
-        if(!m.__sqInitiationKey||separate)m.__sqInitiationKey=crypto.randomUUID();
-        try{if(typeof save==='function')save();}catch(_){}
-        const issued=await client().createMatch({mode:gameMode,roster:roster(st),target_wins:[1,3,5].includes(Number(m.targetWins))?Number(m.targetWins):1,match_format:series?'series':'single',rules:rules(st)},m.__sqInitiationKey);
-        updateMatchReceipt(st,issued);m.__sqServerSingle=!series;
+        if (!m.__sqInitiationKey || (separate && m.id === previous.match_id && !m.__sqNextInitiation)) {
+          m.__sqInitiationKey = crypto.randomUUID();
+          if (separate) m.__sqNextInitiation = true;
+        }
+        if (typeof save === 'function') save();
+        await client().createMatch({
+          mode:gameMode, roster:roster(st), target_wins:targetWins(m),
+          match_format:series ? 'series' : 'single', rules:rules(st)
+        }, m.__sqInitiationKey, issued => {
+          if (current() !== st || st.match !== m) throw new window.Sc004Error('game_state_changed');
+          updateMatchReceipt(st,issued);
+          m.__sqServerSingle = !series;
+          delete m.__sqNextInitiation;
+          if (typeof save === 'function') save();
+        });
       }else{
+        if (starting && typeof save === 'function') save();
         if(!client().hasController(m.id))throw new window.Sc004Error('controller_required');
         await client().command('renew',m.id);
+        if (current() !== st || st.match !== m) throw new window.Sc004Error('game_state_changed');
         await syncRoster();
       }
       const number=m.__sqServerSingle?1:Math.max(1,(m.history||[]).length+1);
       const slot=await client().command('reserve_game',m.id,{game_number:number});
+      if (current() !== st || st.match !== m) throw new window.Sc004Error('game_state_changed');
       if(slot.status!=='pending')throw new window.Sc004Error('accepted_game_immutable');
       st.__sqGameControl={match_id:m.id,game_id:slot.game_id,game_number:slot.game_number,mode:m.__sqControllerMode,roster:clone(m.__sqRoster)};
       delete st.__sqAcceptedGameReceipt;delete st.__sqCompletionSnapshot;
       try{if(typeof save==='function')save();}catch(_){}
       return slot;
-    }catch(error){throw failure(error);}
+    }catch(error){throw startFailure(error, st);}
     finally{st.__sqSecurityPreparing=false;window.__sqSecurityInputBlocked=false;}
   }
   async function resume(){
     const st=current();const control=st.__sqGameControl;
+    if (st.__sqStartPending || !st.score?.some(rows => rows?.length))
+      throw new window.Sc004Error('start_confirmation_required');
     if(!st.match?.securityVersion){await recoverFreshLegacy();return resume();}
     if(!control||!client().hasController(control.match_id))throw failure(new window.Sc004Error('controller_required'));
     try{
@@ -141,7 +219,7 @@
     const cached=realIndexes(st).map(i=>st.players[i]),issued=receipt.roster||[];
     if(cached.length!==issued.length||cached.some(p=>!issued.some(q=>String(p.name||'').trim().toLowerCase()===String(q.name||'').trim().toLowerCase()&&(!UUID.test(p.id||p.player_id||'')||String(p.id||p.player_id).toLowerCase()===String(q.id||'').toLowerCase()))))throw new window.Sc004Error('legacy_roster_mismatch');
     if(canonical(historyTotals(m.history))!==canonical(historyTotals(receipt.history))||issued.some((p,i)=>{const index=cached.findIndex(q=>String(q.name||'').trim().toLowerCase()===String(p.name||'').trim().toLowerCase());return Number(m.wins?.[index]||0)!==Number(receipt.wins?.[i]||0);}))throw new window.Sc004Error('legacy_history_mismatch');
-    if(Number(receipt.game_number)!==(receipt.history||[]).length+1||!['official','practice','turbo'].includes(receipt.mode)||![1,3,5].includes(Number(receipt.target_wins)))throw new window.Sc004Error('legacy_scope_mismatch');
+    if(Number(receipt.game_number)!==(receipt.history||[]).length+1||!['official','practice','turbo'].includes(receipt.mode)||![1,2,3,4,5].includes(Number(receipt.target_wins)))throw new window.Sc004Error('legacy_scope_mismatch');
     updateMatchReceipt(st,receipt);m.__sqServerSingle=receipt.match_format==='single';m.targetWins=receipt.target_wins;m.gameNumber=receipt.game_number;
     st.__sqGameControl={match_id:receipt.match_id,game_id:receipt.game_id,game_number:receipt.game_number,mode:receipt.mode,roster:clone(receipt.roster)};
     delete st.__sqAcceptedGameReceipt;delete st.__sqCompletionSnapshot;
@@ -154,7 +232,7 @@
     button.onclick=async()=>{
       try{await window.SQ_ADMIN_AUTH.require();}catch(error){failure(error);return;}
       const series=m.mode==='match'||m.gameFormat==='match_play'||Number(m.targetWins)>1||m.tournament===true;
-      const settings={target_wins:[1,3,5].includes(Number(m.targetWins))?Number(m.targetWins):1,match_format:series?'series':'single',mode:mode(st),rules:rules(st)};
+      const settings={target_wins:targetWins(m),match_format:series?'series':'single',mode:mode(st),rules:rules(st)};
       if(!['official','practice','turbo'].includes(settings.mode)){notice('This legacy mode needs owner review. Your board remains preserved.');return;}
       const overlay=document.createElement('div');overlay.className='modal-backdrop';overlay.id='sqLegacyRecovery';
       const modal=document.createElement('div');modal.className='modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.style.maxWidth='420px';
@@ -171,13 +249,13 @@
       body.append(summary,provenance,label,error);footer.append(cancel,recover);modal.append(title,body,footer);overlay.append(modal);document.body.appendChild(overlay);confirm.focus();
     };status.appendChild(button);
   }
-  function canThrow(){const st=current();return !window.__sqSecurityInputBlocked&&!!st.__sqGameControl&&client().hasController(st.__sqGameControl.match_id)&&!st.__sqAcceptedGameReceipt&&!st.__sqCompletionSnapshot;}
-  function canDiscard(){const st=current();if(window.__sqSecurityInputBlocked){notice('Wait for the current match update to finish. Your board is preserved.');return false;}if(st.__sqAwardInFlight||(st.__sqCompletionSnapshot&&!st.__sqAcceptedGameReceipt)||client().pendingCompletions().some(x=>x.match_id===st.match?.id)){notice('A completed game is awaiting acceptance. Retry Finish Game before resetting or ending this match.');return false;}return true;}
+  function canThrow(){const st=current();return !st.__sqStartPending&&!!st.score?.[st.currentPlayer || 0]?.length&&!window.__sqSecurityInputBlocked&&!!st.__sqGameControl&&client().hasController(st.__sqGameControl.match_id)&&!st.__sqAcceptedGameReceipt&&!st.__sqCompletionSnapshot;}
+  function canDiscard(){const st=current();if(window.__sqSecurityInputBlocked || st.__sqSecurityPreparing){notice('Wait for the current match update to finish. Your board is preserved.');return false;}if(st.__sqAwardInFlight||(st.__sqCompletionSnapshot&&!st.__sqAcceptedGameReceipt)||client().pendingCompletions().some(x=>x.match_id===st.match?.id)){notice('A completed game is awaiting acceptance. Retry Finish Game before resetting or ending this match.');return false;}return true;}
   function completedVisits(st, gameId){
     const visits = [];
     for (const index of realIndexes(st)) {
       const player = st.players[index];
-      const id = player.id || player.player_id;
+      const id = playerId(player);
       if (!UUID.test(id || '')) continue;
       for (let round = 0; round < 14; round++) {
         const throws = (st.history || []).filter(entry => entry.player === index && entry.round === round &&
@@ -198,10 +276,17 @@
     if(completions.has(control.game_id))return completions.get(control.game_id);
     const job=(async()=>{
       try{
-        await client().command('renew',control.match_id);
-        await syncRoster();
-        const body=st.__sqCompletionSnapshot||(typeof canonicalPayload==='function'?canonicalPayload():canonicalPayload)||__sqBuildCompletedGamePayload();st.__sqCompletionSnapshot=clone(body);
-        const receipt=await client().completeGame(control.match_id,body,completedVisits(st,control.game_id));
+        // Freeze before the first network call, including renewal. The retry
+        // queue owns the same players, board and visit IDs across a reload.
+        if (!st.__sqCompletionSnapshot) {
+          const body = typeof canonicalPayload === 'function' ? canonicalPayload() : canonicalPayload;
+          const snapshot = clone(body || __sqBuildCompletedGamePayload());
+          snapshot.state.players = roster(st, true).map(player => ({id:null, ...player}));
+          st.__sqCompletionSnapshot = snapshot;
+          if (typeof save === 'function') save();
+        }
+        const receipt = await client().completeGame(control.match_id, st.__sqCompletionSnapshot,
+          completedVisits(st, control.game_id), true);
         st.__sqAcceptedGameReceipt=receipt;
         try{if(typeof save==='function')save();}catch(_){}
         try{window.__sqClearGamesTruthCache?.('secure-completion');}catch(_){}
@@ -211,15 +296,31 @@
       finally{completions.delete(control.game_id);}
     })();completions.set(control.game_id,job);return job;
   }
+  async function endGame(){
+    if (!canDiscard()) return false;
+    const st = current();
+    const control = st.__sqGameControl;
+    if (!control || st.__sqAcceptedGameReceipt) return false;
+    window.__sqSecurityInputBlocked = true;
+    try {
+      // Ending a game keeps the series alive. Only ending a match retires it.
+      const slot = await client().command('reset_game', control.match_id, {game_id:control.game_id});
+      if (current() !== st || slot.game_id !== control.game_id || slot.status !== 'pending')
+        throw new window.Sc004Error('receipt_scope_mismatch');
+      return true;
+    } finally {
+      window.__sqSecurityInputBlocked = false;
+    }
+  }
   async function abandon(){
     const st=current();const control=st.__sqGameControl;if(!control)return;
-    if(client().pendingCompletions().some(x=>x.game_id===control.game_id))throw failure(new window.Sc004Error('pending_completion_required'));
+    if(!canDiscard())throw failure(new window.Sc004Error('pending_completion_required'));
     if(!st.__sqAcceptedGameReceipt){await client().command('cleanup_game',control.match_id,{game_id:control.game_id});
       if(!(st.match?.history||[]).length)await client().command('cleanup_match',control.match_id);}
     delete st.__sqGameControl;
   }
   window.SQ_SECURITY=Object.freeze({ready:async()=>client(),createPlayer:body=>client().createPlayer(body),admin:body=>client().admin(body),recoverLegacyMatch:(...args)=>client().recoverLegacyMatch(...args),command:(...args)=>client().command(...args),completeGame:(...args)=>client().completeGame(...args),pendingCompletions:()=>client().pendingCompletions(),createTraining:(...args)=>client().createTraining(...args),completeTraining:(...args)=>client().completeTraining(...args),retryTraining:id=>client().retryTraining(id),pendingTraining:()=>client().pendingTraining(),visit:body=>client().visit(body),retryCompletion:id=>client().retryCompletion(id)});
-  window.SQ_GAMEPLAY=Object.freeze({prepareNewGame,resume,recoverFreshLegacy,recoverLegacy,offerLegacyRecovery,hasCachedController,canThrow,canDiscard,syncRoster,updateDisplay,completeCurrentGame,abandon,failure,notice});
+  window.SQ_GAMEPLAY=Object.freeze({prepareNewGame,clearStartNotice,canRetryStart,playerId,resume,recoverFreshLegacy,recoverLegacy,offerLegacyRecovery,hasCachedController,canThrow,canDiscard,syncRoster,updateDisplay,completeCurrentGame,endGame,abandon,failure,notice});
   async function retryPending(){
     for(const item of client().pendingCompletions()){
       const receipt=await client().retryCompletion(item.game_id);const st=current();

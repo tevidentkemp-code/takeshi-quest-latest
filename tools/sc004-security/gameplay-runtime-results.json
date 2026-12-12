@@ -1,6 +1,6 @@
 {
   "scope": "Production source runtime recovery/canonical-envelope assertions with an explicit local transport double; not SEC-05 real-platform acceptance",
-  "passed": 7,
+  "passed": 12,
   "failed": 0,
   "tests": [
     {
@@ -29,6 +29,26 @@
     },
     {
       "name": "Vs Shadow issuance and completion contain only the real player",
+      "status": "PASS"
+    },
+    {
+      "name": "guest collisions, cold saved identities and first-to 2 / 4 use explicit setup choices",
+      "status": "PASS"
+    },
+    {
+      "name": "lost reservation restores the same match and slot and blocks a zero-row board",
+      "status": "PASS"
+    },
+    {
+      "name": "End Game keeps the series and its current slot available for Next Game",
+      "status": "PASS"
+    },
+    {
+      "name": "completion survives lost renew before submission",
+      "status": "PASS"
+    },
+    {
+      "name": "completion survives lost update_roster before submission",
       "status": "PASS"
     }
   ]

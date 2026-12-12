@@ -14,6 +14,22 @@ const end = source.indexOf('// Efficient: newest', start);
 assert(start >= 0 && end > start, 'Actual history mapper, cache and loader source anchors');
 const implementation = source.slice(start, end);
 const plain = value => JSON.parse(JSON.stringify(value));
+// Totals in referenced history belong to each game's throw order.
+{
+  const scope = {};
+  vm.runInNewContext(source.slice(source.indexOf('function mapCloudMatchRowToLocal(row){'),
+    source.indexOf('async function cloudFetchAllMatchesAsLocal()')), scope);
+  const a = {id:'a', name:'A'}, b = {id:'b', name:'B'}, guest = {id:null, name:'C'};
+  const match = scope.mapCloudMatchRowToLocal({
+    players:[b,a,guest], wins:[2,0,0], target_wins:2,
+    history:[{game_id:'one',totals:[10,20]}, {game_id:'two',totals:[3,5,4]}],
+    game_orders:[{id:'one',players:[a,b]}, {id:'two',players:[guest,b,a]}]
+  });
+  assert.deepEqual(plain(match.matchTotals), [25,14,3]);
+  assert.equal(match.targetWins, 2);
+  const legacy = scope.mapCloudMatchRowToLocal({players:['B','A'], history:[{totals:[6,4]}]});
+  assert.deepEqual(plain(legacy.matchTotals), [6,4]);
+}
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 function deferred() {
   let resolve, reject;
