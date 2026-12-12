@@ -274,7 +274,10 @@ async function begin(page) {
   if(process.argv.includes('--list-cases')){
     console.log(JSON.stringify({part:qaPart,cases:plannedCases}));return;
   }
-  const {browser,ctx,page,consoleErrs}=await H.launch({width:390,height:844});
+  // Start the late-round job at its first phone size. Avoid racing the
+  // first native Start click against a WebKit viewport resize after boot.
+  const phoneSize=width=>({width,height:width===320?568:844});
+  const {browser,ctx,page,consoleErrs}=await H.launch(phoneSize(qaPart==='late'?widths[0]:390));
   try{
     const fixtureHeaders=new Map();
     let fixturePhase='before-reload';
@@ -305,7 +308,7 @@ async function begin(page) {
     await H.boot(page,{settle:800});
     if(qaPart==='all' || qaPart==='late'){
     for(const width of widths){
-      await page.setViewportSize({width,height:width===320?568:844});
+      if(page.viewportSize().width!==width) await page.setViewportSize(phoneSize(width));
       for(const count of counts){
         progress('START','late '+width+'px/'+count+' players');
         await seed(page,count); contained(await wall(page),width+'px/'+count+' players late round');

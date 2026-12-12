@@ -169,13 +169,14 @@ async function read(page,key,numeric=false){
   console.log('PASS '+key);cases++;return r;
 }
 (async()=>{
-  const{browser,ctx,page,consoleErrs}=await H.launch({width:390,height:844});page.__sc070ConsoleErrors=consoleErrs;
+  const{browser,ctx,page,consoleErrs}=await H.launch({width:widths[0],height:844});page.__sc070ConsoleErrors=consoleErrs;
   try{
     await ctx.route('**.supabase.co/rest/v1/**',r=>{const method=r.request().method(),headers={'access-control-allow-origin':'*','access-control-expose-headers':'content-range','content-range':'*/0'};if(method==='GET')return r.fulfill({status:200,headers,contentType:'application/json',body:'[]'});if(method==='HEAD')return r.fulfill({status:200,headers,body:''});if(method==='OPTIONS')return r.fulfill({status:204,headers:{...headers,'access-control-allow-methods':'GET,HEAD,OPTIONS','access-control-allow-headers':r.request().headers()['access-control-request-headers']||'apikey,authorization,content-type,x-client-info'},body:''});return r.abort('failed');});
     await H.boot(page,{settle:800});
     if(inPart('identity')){
     for(const mode of identityModes)for(const width of widths)for(const long of [false,true]){
-      await page.setViewportSize({width,height:844});await seed(page,5,mode);await advance(page,mode==='turbo'?9:8);await identity(page,long,true,mode==='match'&&long);
+      if(page.viewportSize().width!==width)await page.setViewportSize({width,height:844});
+      await seed(page,5,mode);await advance(page,mode==='turbo'?9:8);await identity(page,long,true,mode==='match'&&long);
       await page.evaluate(()=>{for(const kind of ['S','D','T','Miss','S','D','T','Miss','S','T','D','Miss','S'])recordThrow({kind,number:ROUNDS[state.currentRound].target});});await settled(page,mode==='turbo'?9:8);
       const r=await read(page,mode+'-'+width+'-'+(long?'long':'ordinary'));if(mode==='match')assert.equal(r.headers[0].truth,1080,'Actual canonical1080 fixture changed');
     }
@@ -183,23 +184,27 @@ async function read(page,key,numeric=false){
     if(inPart('numerical')){
     for(const mode of numericalModes)for(const round of [11,12,13])for(const width of widths){
       if(qaPart.startsWith('numeric-')&&numericRoundPart!==numericRoundParts[round])continue;
-      await page.setViewportSize({width,height:844});await seed(page,5,mode);await advance(page,round);await identity(page,true,true);
+      if(page.viewportSize().width!==width)await page.setViewportSize({width,height:844});
+      await seed(page,5,mode);await advance(page,round);await identity(page,true,true);
       await page.evaluate(r=>{[20,10,17,0,20,10,17,0,20,17,10,0,20,10].forEach((v,i)=>recordThrow(!v?{kind:'Miss'}:r===13?{kind:'B',bull:i%2?'Outer':'Inner'}:{kind:r===11?'D':'T',sector:v}));},round);await settled(page,round);
       const r=await read(page,mode+'-numeric-'+round+'-'+width,true),tokens=r.cells.flatMap(c=>c.dots.map(d=>d.text));for(const token of round===11?['D20','D10','D17','X']:round===12?['T20','T10','T17','X']:['50','25','X'])assert(tokens.includes(token),'Real canonical token missing: '+token);
     }
     }
     if(inPart('records')){
     for(const width of widths){
-      await page.setViewportSize({width,height:844});await seed(page);await advance(page,13);await identity(page,true,true);await page.evaluate(()=>{for(let i=0;i<14;i++)recordThrow({kind:'B',bull:'Inner'});});await settled(page,13);
+      if(page.viewportSize().width!==width)await page.setViewportSize({width,height:844});
+      await seed(page);await advance(page,13);await identity(page,true,true);await page.evaluate(()=>{for(let i=0;i<14;i++)recordThrow({kind:'B',bull:'Inner'});});await settled(page,13);
       const r=await read(page,'canonical-1935-'+width,true);assert.equal(r.headers[0].truth,1935,'Canonical maximum must be fully visible');
     }
     await page.evaluate(()=>{window.__sc070ReferenceNative=__sqBuildRaceReferenceSeriesForCurrentMode;__sqBuildRaceReferenceSeriesForCurrentMode=async()=>{let sum=0;return{label:'High Score',color:'rgba(255,214,110,.9)',data:Array.from({length:14},(_,r)=>{sum+=r<11?(10+r)*9:r===11?120:r===12?180:150;return sum;})};};});
     for(const width of widths){
-      await page.setViewportSize({width,height:844});await seed(page);await advance(page,8);await identity(page,true);const r=await read(page,'high-score-'+width);const hs=r.legend.find(l=>l.text==='High Score');assert(hs&&hs.end+23<=r.canvasWidth-12,'High Score label and gold dash must fit');assert.equal(r.packet.record.data.at(-1),1935,'Reference values changed');
+      if(page.viewportSize().width!==width)await page.setViewportSize({width,height:844});
+      await seed(page);await advance(page,8);await identity(page,true);const r=await read(page,'high-score-'+width);const hs=r.legend.find(l=>l.text==='High Score');assert(hs&&hs.end+23<=r.canvasWidth-12,'High Score label and gold dash must fit');assert.equal(r.packet.record.data.at(-1),1935,'Reference values changed');
     }
     await page.evaluate(()=>__sqBuildRaceReferenceSeriesForCurrentMode=window.__sc070ReferenceNative);
     for(const count of [1,2,3,4,6])for(const width of count===1||count===6?[320,390]:[390]){
-      await page.setViewportSize({width,height:844});await seed(page,count===6?5:count,count===1?'practice':'match');await advance(page,8);
+      if(page.viewportSize().width!==width)await page.setViewportSize({width,height:844});
+      await seed(page,count===6?5:count,count===1?'practice':'match');await advance(page,8);
       if(count===6){await page.evaluate(()=>{state.players.push({id:'sc070-historic-6',name:'HISTORIC SIX',initials:'H6',color:'#abcdef'});state.score.push(JSON.parse(JSON.stringify(state.score[0])));state.match.wins.push(0);ensureMatchAgg();updateUI();});await settled(page,8);}
       await identity(page,true);await observer(page);const r=await measure(page);assert.equal(r.count,count);assert(r.headers.every(h=>h.digits===undefined),'Other count gained total fitting marker');assert(r.legend.every(l=>l.y===3),'Other count gained wrapped legend');assert.equal(await page.locator('#liveV2Panel').getAttribute('data-pcount'),String(count));if(count===1||count===6)assert.equal(await page.locator('.v2RowsWrap').evaluate(e=>getComputedStyle(e).maxHeight),width===320?'206px':count===1?'230px':'175px');console.log('PASS protected-count-'+count+'-'+width);cases++;
     }

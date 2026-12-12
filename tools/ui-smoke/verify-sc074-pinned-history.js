@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const H = require('./harness');
 
 async function ready(page,count,width,mode='match'){
-  await page.setViewportSize({width,height:width===320?568:844});
+  if(page.viewportSize().width!==width)await page.setViewportSize({width,height:width===320?568:844});
   const token=await page.evaluate(({n,mode})=>{
     const previous=Number(state.__gameToken||0);
     state=JSON.parse(JSON.stringify(baseState));

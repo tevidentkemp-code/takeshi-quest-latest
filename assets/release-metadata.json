@@ -20,6 +20,16 @@
       ]
     },
     {
+      "version": "0.20.2",
+      "releaseId": "RACE-THROWER",
+      "date": "2026-12-12",
+      "title": "Follow the current thrower",
+      "changes": [
+        "The current thrower’s Game Race orb keeps its usual pulse. The other orbs pulse four times more slowly.",
+        "Orange outlines mark the current thrower’s previous scores and fade with each older score."
+      ]
+    },
+    {
       "version": "0.20.1",
       "releaseId": "FMS-20261020-ALL",
       "date": "2026-12-12",

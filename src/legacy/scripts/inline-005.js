@@ -13349,6 +13349,15 @@ function liveV2Render(){
         }
       }
     }
+    // Rank actual scores, so a blank or skipped visit never gets an edge.
+    const historyRank = [];
+    let rank = 0;
+    for(let r = activeCr - 1; r >= __sqTurboWallStart; r--){
+      const darts = state.score?.[turn]?.[r]?.darts;
+      if(darts?.length === 3 && darts.every(d => d && d.kind !== 'Scratch') && !__sqSkippedRoundState(turn, r)){
+        historyRank[r] = ++rank;
+      }
+    }
     for(let r = 0; r <= renderEnd; r++){
 
       const rowSmall = (r !== tableCr);
@@ -13460,7 +13469,11 @@ const __inlineTargets = (r === tableCr)
 const __cellContents = (r === tableCr)
   ? `<div class="v2CellScore">${__inlineScore}</div>${__inlineTargets}`
   : __inlineScore;
-out.push(`<div class="v2Cell${rowClass} ${(isActiveCell ? "active":"")} ${(isHi ? "hi":"")} ${(isPB ? "pb":"")} ${(isWR ? "wr":"")}${__soloScoreBorderClass}" data-p="${i}" data-round="${r}">` +
+const previousScore = i === turn && historyRank[r];
+const historyEdge = previousScore
+  ? ` style="--sq-history-strength:${(72 * 0.64 ** (previousScore - 1)).toFixed(2)}%"`
+  : '';
+out.push(`<div class="v2Cell${rowClass} ${(isActiveCell ? "active":"")} ${(isHi ? "hi":"")} ${(isPB ? "pb":"")} ${(isWR ? "wr":"")}${__soloScoreBorderClass}${previousScore ? " thrower-history" : ""}" data-p="${i}" data-round="${r}"${historyEdge}>` +
          __cellContents +
          `</div>`);
 
@@ -16918,6 +16931,11 @@ function __sqDrawArcadeRace(canvas, packet, st, now){
     }
     // player lines (same colours as each player's NAME on their pill)
     const colors = Array.from({ length: NP }, (_, i) => packet ? packet.series[i].color || __sqV3PlayerColor(i) : __sqV3PlayerColor(i));
+    // Keep each orb in phase with its halo and avoid a jump when turns change.
+    const elapsed = now - (st.pulseAt ?? now);
+    st.pulseAt = now;
+    st.pulsePhase ??= [];
+    const thrower = Number(state.currentPlayer ?? state.currentPlayerIndex ?? state.turnIndex ?? 0);
     series.forEach((pts, pi) => {
       const P = []; for (let i = 0; i < pts.length; i++) if (pts[i] != null) P.push([perThrowRace ? XStep(i) : X(i), Y(pts[i])]);
       if (!P.length) return;
@@ -16968,11 +16986,14 @@ function __sqDrawArcadeRace(canvas, packet, st, now){
         ctx.restore();
       }
       // pulsing leading dot + halo
-      const pr = (3.6 + 1.5 * Math.sin(now/240 + pi)) * (1 + 0.5 * charge * (1 - charge) * 4);
+      const periodScale = pi === thrower ? 240 : 960;
+      st.pulsePhase[pi] = (st.pulsePhase[pi] ?? pi) + elapsed / periodScale;
+      const pulse = Math.sin(st.pulsePhase[pi]);
+      const pr = (3.6 + 1.5 * pulse) * (1 + 0.5 * charge * (1 - charge) * 4);
       ctx.fillStyle = colors[pi]; ctx.shadowColor = colors[pi]; ctx.shadowBlur = 14 + 16 * charge;
       ctx.beginPath(); ctx.arc(lx, ly, pr, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
       ctx.strokeStyle = colors[pi]; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(lx, ly, pr + 3 + 2*Math.sin(now/240 + pi), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(lx, ly, pr + 3 + 2*pulse, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       // Burst ring on a landed combo — an expanding shockwave that fades out.
       const bu = st.burst[pi];
       if (bu){
