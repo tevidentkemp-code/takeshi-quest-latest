@@ -47,7 +47,7 @@ const read=createClient(api,key,{auth:{persistSession:false,autoRefreshToken:fal
 const must=({data,error})=>{if(error)throw new Error(error.code||'Supabase read failed');return data;};
 const browser=await chromium.launch();
 const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,...(prior?{storageState:prior.storageState}:{})});
-await ctx.addInitScript(({api,key})=>{window.SQ_SECURITY_CONFIG={supabaseUrl:api,publicKey:key,allowLocalFixture:true};},{api,key});
+await ctx.addInitScript(({api,key})=>{sessionStorage.setItem("sq.opening.entered","1");window.SQ_SECURITY_CONFIG={supabaseUrl:api,publicKey:key,allowLocalFixture:true};},{api,key});
 const umd=fs.readFileSync(path.resolve('tools/ui-smoke/node_modules/@supabase/supabase-js/dist/umd/supabase.js'),'utf8');
 await ctx.route('**/*',route=>{
   const url=route.request().url();

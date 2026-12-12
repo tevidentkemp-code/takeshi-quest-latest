@@ -31,7 +31,7 @@ const browser=await chromium.launch();
 const must=({data,error})=>{if(error)throw error;return data;};
 async function context(){
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-  await ctx.addInitScript(({api,key})=>{window.SQ_SECURITY_CONFIG={supabaseUrl:api,publicKey:key,allowLocalFixture:true};},{api,key});
+  await ctx.addInitScript(({api,key})=>{sessionStorage.setItem("sq.opening.entered","1");window.SQ_SECURITY_CONFIG={supabaseUrl:api,publicKey:key,allowLocalFixture:true};},{api,key});
   await ctx.route('**/*',route=>{
     const url=route.request().url();
     if(url.includes('cdn.jsdelivr.net')&&url.includes('supabase'))return route.fulfill({status:200,contentType:'application/javascript',body:umd});

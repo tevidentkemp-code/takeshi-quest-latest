@@ -25,7 +25,7 @@ async function launch(viewport, opts = {}) {
     hasTouch: true,
     deviceScaleFactor: 2,
   });
-  await installSecurityFixture(ctx);
+  await installSecurityFixture(ctx, {firstVisit: opts.firstVisit});
   if (opts.seedPlayers) {
     await ctx.addInitScript(() => {
       const iso = new Date().toISOString();
