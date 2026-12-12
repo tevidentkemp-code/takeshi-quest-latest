@@ -308,6 +308,16 @@ async function hide(page, hidden) {
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
 }
+// Resolve both controls before sending either touch. Locator.tap() can wait
+// for two different animation frames and turn a race into successive darts.
+async function simultaneous({owner, phone}, primary, secondary) {
+  const inputs = [[owner,primary], [phone,button(secondary)]];
+  const points = await Promise.all(inputs.map(async ([page, selector]) => {
+    const b = await page.locator(selector).boundingBox();
+    return () => page.touchscreen.tap(b.x + b.width/2, b.y + b.height/2);
+  }));
+  await Promise.all(points.map(tap => tap()));
+}
 async function interleavings(test) {
   const {owner, phone} = test;
   const single = '#pad [data-score-label="Single"]';
@@ -343,7 +353,7 @@ async function interleavings(test) {
   assert.equal(replayed.ack.id, test.lastCommand.p_body.command.id);
   assert.equal(replayed.ack.ok, true);
   // Both generated events are against the same confirmed position.
-  await Promise.all([phone.tap(button('T')), owner.tap(single)]);
+  await simultaneous(test, single, 'T');
   await owner.waitForFunction(() => state.history.length === 7);
   await phone.waitForTimeout(500);
   await synced(test);
@@ -441,7 +451,7 @@ async function overlapAndCatchUp(test) {
     await phone.waitForTimeout(450);
     assert.equal((await cursor(owner)).n, n, 'stale hold committed');
   }
-  await Promise.all([owner.tap('#pad .dtX3'), phone.tap(button('S'))]);
+  await simultaneous(test, '#pad .dtX3', 'S');
   await phone.waitForTimeout(800);
   const result = await synced(test);
   assert.ok((result.n === n + 3 && result.p === 1 && result.d === 0) ||
