@@ -107,8 +107,21 @@ const H = require('./harness');
       await startNewGame(true);
     });
     await page.waitForFunction(()=>SQ_GAMEPLAY.canThrow() && document.querySelector('#gameLoadOverlay')?.getAttribute('aria-hidden')==='true');
+    // Keep the TV document pending to verify that a slow network never
+    // replaces the score display with an empty panel.
+    let resume;
+    const gate = new Promise(resolve=>{resume=resolve;});
+    await ctx.route('**/assets/tv/arcade.html?*', async route=>{await gate;await route.fallback();},{times:1});
     await page.evaluate(()=>window.__sqTvModeToggle(true));
+    const opening=page.locator('#sqTvModeOverlay .sq-tv-opening');
+    try {
+      assert.equal(await opening.isVisible(),true);
+      assert.match(await opening.innerText(),/Alpha/i);
+      assert.match(await opening.innerText(),/Beta/i);
+      assert.equal(await page.locator('#sqTvExit').isEnabled(),true);
+    } finally { resume(); }
     await page.frameLocator('#sqTvModeOverlay iframe').locator('.winter-frame').waitFor();
+    assert.equal(await opening.count(),0);
     const viewer = page.frames().find(f=>f.url().includes('/assets/tv/arcade.html'));
     await viewer.evaluate(()=>{
       window.pulses = [];

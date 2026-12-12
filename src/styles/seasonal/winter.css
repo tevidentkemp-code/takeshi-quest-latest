@@ -2,12 +2,12 @@
 
 /* Winter Arcade. SQSeason owns admission, scene and teardown. All materials
    are static, including Reduced and Off. Keep the artwork off input layers. */
-html[data-winter], html[data-winter-entry] #matchClassicBtn {
+html[data-winter] {
   --sq-snow: #ddebf2;
   --sq-gilt: #e5bd76;
   --sq-pine: #174c3c;
-  --sq-swag: url(../../../assets/winter-garland.svg);
-  --sq-lamps: url(../../../assets/winter-lights.svg);
+  --sq-swag: url(../../../assets/winter-garland.webp);
+  --sq-lamps: url(../../../assets/winter-lights.webp);
   /* Single 900 × 360 export of winter-village.svg for repeated scorecard and TV paints. */
   --sq-village: url(../../../assets/winter-village.webp);
   --sq-stage: url(../../../assets/winter-stage.svg);
@@ -18,37 +18,92 @@ html[data-winter], html[data-winter-entry] #matchClassicBtn {
   --sq-winter-edge: inset 0 1px #f5fcff99, inset 0 -2px #0006, 0 9px 20px #02081494;
 }
 
-/* The unselected mode chooser only paints the Classic tile. */
-html[data-winter-entry] #matchClassicBtn {
+/* Keep the original wordmark and buttons. Surround them with the same
+   scenery as the scoreboard without changing the Home layout. */
+html[data-winter] #details .home-arcade-hero {
+  border-color: #e4bc76;
   background:
-    var(--sq-swag) center top / 100% 24px no-repeat,
-    linear-gradient(90deg, #071321c9, #071321e6 52%, #07132124),
-    var(--sq-village) center / 100% 100% no-repeat, #071321;
-  padding-block: 28px 13px;
-  border-color: #c4a065;
-  box-shadow: var(--sq-winter-edge), 0 0 14px #ffd28e21;
+    var(--sq-swag) center top / 100% 19% no-repeat,
+    linear-gradient(180deg, #03162100 48%, #07132166 75%, #071321b3),
+    var(--sq-village) center / cover no-repeat, #071321;
+  box-shadow: var(--sq-winter-edge), 0 8px 34px #122c42bb;
 }
-html[data-winter-entry] #matchClassicBtn .sg-ico {
-  background: linear-gradient(#85273a, #451324);
-  border-color: #f6cf91ad;
+html[data-winter] #details .home-arcade-hero::before {
+  background: radial-gradient(ellipse at center,#04101ff5 11%,#03132399 44%,transparent 74%);
+  mix-blend-mode: normal;
+  opacity: 1;
 }
-html[data-winter-entry] #matchClassicBtn .sg-ico svg { color: #ffdeb1; }
-html[data-winter-entry] #matchClassicBtn .sg-opt-top {
-  align-items: start;
+html[data-winter] #details .home-arcade-hero::after {
+  content: "CHRISTMAS EDITION";
+  bottom: 7%;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  height: auto;
+  padding: 3px 12px;
+  background: linear-gradient(#ad3947,#69172a);
+  border-block: 1px solid #ffcf83;
+  box-shadow: 0 3px 9px #020913b0;
+  font: 900 clamp(9px,2.5vw,12px)/1.3 system-ui,sans-serif;
+  letter-spacing: .17em;
+  color: #fff4d5;
+}
+html[data-winter] #details .home-arcade-hero #appTitle {
+  opacity: 1;
+  z-index: 2;
+  top: 47%;
+  transform: translate(-50%,-50%) skewX(-6deg);
   flex-direction: column;
+  align-items: center;
+  line-height: 1;
   gap: 4px;
 }
-html[data-winter-entry] #matchClassicBtn .sg-opt-title {
-  font-size: 20px;
-  letter-spacing: .12em;
-  text-shadow: 0 2px 4px #000;
+html[data-winter] #details #appTitle .titleMain {
+  font: 1000 clamp(29px,9.8vw,45px)/1 system-ui,sans-serif;
+  letter-spacing: .075em;
+  color: #fff8e2;
+  text-shadow: 0 2px #cf995d,0 4px #713920,0 6px 12px #000;
 }
-html[data-winter-entry] #matchClassicBtn .sg-opt-desc {
-  color: var(--sq-snow);
-  text-shadow: 0 1px 3px #000, 0 1px 5px #000;
-  max-width: 18ch;
+html[data-winter] #details #appTitle .titleSub {
+  font: 950 clamp(13px,4vw,19px)/1 system-ui,sans-serif;
+  letter-spacing: .22em;
+  color: #ffd075;
+  text-shadow: 0 2px 4px #140e1c;
 }
-html[data-winter-entry] #matchClassicBtn .sq-winter-edition,
+html[data-winter] #details .home-arcade-hero .sq-winter-lamps { height: 19% }
+html[data-winter] #details :is(.home-live-printer,.home-mini-printer) {
+  border-color: #937955;
+  background: var(--sq-lamps) center bottom / 100% 12px no-repeat, var(--sq-cabinet);
+}
+html[data-winter] #startGameModal.modal-backdrop,
+html[data-winter] .modal-backdrop:has(> .modal-throworder) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-winter] #startGameModal .sg-modal {
+  --sq-swag-height: 21px;
+  background: var(--sq-swag) top center / 100% 21px no-repeat, var(--sq-cabinet);
+  border-color: #bd9a60;
+  box-shadow: var(--sq-winter-edge);
+  max-height: 94dvh;
+  overflow-y: auto;
+}
+html[data-winter] #startGameModal .sg-head { padding-top: 26px }
+html[data-winter] #startGameModal .sg-opt {
+  background:
+    linear-gradient(90deg,#081729f5 12%,#071626e6 56%,#08172935),
+    var(--sq-village) right center / cover no-repeat;
+  border-color: #9e845a;
+}
+html[data-winter] #startGameModal .sg-opt:not(.sg-opt--turbo) .sg-opt-desc { color:#d8e5f3; text-shadow:0 1px 3px #000 }
+html[data-winter] .tr-overlay {
+  background: var(--sq-swag) center top / min(100%,520px) 15px repeat-x,
+    linear-gradient(#07132115 68%,#07132188),var(--sq-village) center bottom / 100% auto no-repeat,
+    var(--sq-cabinet);
+}
+html[data-winter] .tr-overlay .tr-mode { color: var(--sq-gilt) }
+
 html[data-winter] #players .sq-winter-edition {
   pointer-events: none;
   background: linear-gradient(#a83745, #711629);
@@ -76,6 +131,8 @@ html[data-winter]:not(.sq-halloween)::before {
 }
 
 /* Setup. A full-width illustrated cabinet crown over the same intake form. */
+html[data-winter] body[data-page="details"],
+html[data-winter] #startGameModal.modal-backdrop,
 html[data-winter] body[data-page="players"],
 html[data-winter] body[data-page="leaderboard"],
 html[data-winter] #matchLengthModal.modal-backdrop,
@@ -177,7 +234,7 @@ html[data-winter]:is([data-winter-scene="bull"],[data-winter-scene="shootout"]) 
 html[data-winter] body.livev2-on[data-page="game"] #game #floatHead {
   background: transparent !important;
 }
-html[data-winter] body[data-page="game"] #sqDmdWrap {
+html[data-winter] body[data-page="game"]:not(.sq-mode-turbo) #sqDmdWrap {
   border-color: var(--sq-live-light) !important;
   box-shadow: 0 0 0 2px #183e3b, 0 0 0 3px #b7e8ff70, 0 0 12px #ffc96344 !important;
 }

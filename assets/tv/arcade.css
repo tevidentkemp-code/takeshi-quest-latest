@@ -593,7 +593,7 @@ body{margin:0;background:#090e23}
 .screen[data-winter] .centre-head{background:linear-gradient(#07132112,transparent)}
 .screen[data-winter] .centre-head::before{
   content:"";position:absolute;inset:auto 0 0;height:25%;pointer-events:none;
-  background:url("../winter-lights.svg") center top/50% 100% repeat-x;
+  background:url("../winter-lights.webp") center top/50% 100% repeat-x;
   mask-image:linear-gradient(90deg,#000 25%,transparent 35% 65%,#000 75%);
 }
 .screen[data-winter] .centre:has(.season-badge) .centre-head::before{mask-image:linear-gradient(90deg,transparent 65%,#000 75%)}
@@ -621,9 +621,9 @@ body{margin:0;background:#090e23}
 }
 .winter-frame::before,.winter-frame::after{
   content:"";position:absolute;inset:0 0 auto;height:var(--swag);
-  background:url("../winter-garland.svg") center top/25% 100% repeat-x;
+  background:url("../winter-garland.webp") center top/25% 100% repeat-x;
 }
-.winter-frame::after{inset:auto 0 0;height:1.5cqw;background-image:url("../winter-lights.svg");background-size:20% 100%}
+.winter-frame::after{inset:auto 0 0;height:1.5cqw;background-image:url("../winter-lights.webp");background-size:20% 100%}
 .winter-flare{
   position:absolute;top:0;width:30%;height:var(--swag);opacity:0;z-index:1;
   background:radial-gradient(ellipse,#fffbd3d9 0%,#ffc56387 29%,transparent 71%);

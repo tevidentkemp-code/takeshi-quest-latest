@@ -880,3 +880,7 @@ if(window===window.top && /^[a-f\d-]{36}$/i.test(location.hash.slice(1)) && type
   window.addEventListener('pageshow',connect);
   window.addEventListener('pagehide',disconnect);
 }
+
+// This deferred script has the complete DOM. Do not wait for fonts or other
+// subresources before connecting to the embedded scorer.
+window.frameElement?.dispatchEvent(new Event('sq-tv-ready'));
