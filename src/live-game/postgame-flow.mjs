@@ -795,6 +795,7 @@ function upgradePostGameOverlay(overlay) {
     if (visual) visual.style.display = n === 0 ? '' : 'none';
     if (confetti) confetti.style.display = (n === 0 || (isMatchComplete && n === 3)) ? '' : 'none';
     back.textContent = n === 0 ? '◀ GAME' : '◀ BACK';
+    try { window.SQSeason?.stage(n, n === 3 ? matchState.winnerIndex : matchState.gameWinnerIndex); } catch (_) {}
   };
 
   const returnToFinishedGame = () => {

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="sky" cx=".5" cy=".82" r=".78">
+   <stop stop-color="#375458"/><stop offset=".42" stop-color="#102735"/><stop offset=".75" stop-color="#071321"/><stop offset="1" stop-color="#04101b"/>
+  </radialGradient>
+  <linearGradient id="velvet">
+   <stop stop-color="#3b0b20"/><stop offset=".23" stop-color="#a83745"/><stop offset=".38" stop-color="#590f20"/><stop offset=".58" stop-color="#300e1c"/><stop offset=".86" stop-color="#931b36"/><stop offset="1" stop-color="#411126"/>
+  </linearGradient>
+  <linearGradient id="beam" x2="0" y2="1">
+   <stop stop-color="#ffd668" stop-opacity="0"/><stop offset=".6" stop-color="#ffb955" stop-opacity=".17"/><stop offset=".9" stop-color="#ffcf71" stop-opacity=".55"/><stop offset="1" stop-color="#fffce0"/>
+  </linearGradient>
+  <linearGradient id="brass">
+   <stop stop-color="#663311"/><stop offset=".05" stop-color="#ebac49"/><stop offset=".16" stop-color="#fff6bb"/><stop offset=".32" stop-color="#c88637"/><stop offset=".5" stop-color="#fff4b2"/><stop offset=".71" stop-color="#c98a39"/><stop offset=".86" stop-color="#fff6bb"/><stop offset=".96" stop-color="#ebac49"/><stop offset="1" stop-color="#663311"/>
+  </linearGradient>
+  <radialGradient id="deck">
+   <stop stop-color="#ffe8a3"/><stop offset=".58" stop-color="#bb8038"/><stop offset=".92" stop-color="#683215"/><stop offset="1" stop-color="#f3b647"/>
+  </radialGradient>
+  <linearGradient id="floor" x2="0" y2="1">
+   <stop stop-color="#6e5037"/><stop offset=".12" stop-color="#282537"/><stop offset="1" stop-color="#080a16"/>
+  </linearGradient>
+  <radialGradient id="shine">
+   <stop stop-color="#fff8b0"/><stop offset=".26" stop-color="#ffb837" stop-opacity=".52"/><stop offset="1" stop-color="#ff6900" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="snow" x2=".12" y2="1">
+   <stop stop-color="#fffde5"/><stop offset=".3" stop-color="#dceff7"/><stop offset="1" stop-color="#799eb4"/>
+  </linearGradient>
+  <linearGradient id="pine">
+   <stop stop-color="#19644b"/><stop offset=".65" stop-color="#0b3834"/><stop offset="1" stop-color="#041d27"/>
+  </linearGradient>
+  <radialGradient id="ruby" cx=".34" cy=".27" r=".76">
+   <stop stop-color="#ffd9b7"/><stop offset=".3" stop-color="#ff4554"/><stop offset=".8" stop-color="#ac1436"/><stop offset="1" stop-color="#731328"/>
+  </radialGradient>
+  <path id="star" fill="#ffefb2" d="M0-14 2-2 10 0 2 2 0 14-2 2-10 0-2-2Z"/>
+  <g id="bulb">
+   <circle r="19" fill="url(#shine)"/>
+   <circle r="4.2" fill="#fff8ce" stroke="#ffd365" stroke-width="1.5"/>
+  </g>
+  <g id="tip" stroke="#d5f4ff" stroke-width="1.8" stroke-linecap="round">
+   <path d="M0-17V17M-4-13 0-9 4-13M-4 13 0 9 4 13" fill="none"/>
+  </g>
+  <g id="crystal"><use href="#tip"/><use href="#tip" transform="rotate(60)"/><use href="#tip" transform="rotate(-60)"/></g>
+  <g id="bough">
+   <path fill="url(#pine)" d="M0 0Q-22 42-57 59L-45 57-82 81-58 77-67 86-30 76-37 84-7 75 13 82 9 76 47 85 41 77 81 85 63 73 80 76Q26 47 0 0Z"/>
+   <path fill="#296a58" d="M0 9-16 53-7 43-18 64-9 59-17 70-48 78-41 68-65 77Z"/>
+   <path fill="url(#snow)" d="M0 3Q-25 40-55 54Q-70 62-55 64L-39 59-42 66Q-37 67-30 61L-10 40-13 48 0 39 13 54 11 46Q30 67 47 64L40 57Q67 69 63 60Q22 36 0 3Z"/>
+   <path fill="#fff" d="M0 1Q-18 24-35 37L-60 55Q-43 52-31 43L-32 48-7 29 1 16 13 32 9 22Q22 37 40 44Z"/>
+  </g>
+  <g id="ornament">
+   <circle r="8.7" fill="url(#ruby)"/>
+   <path d="M-8 0Q0 5 8 0" fill="none" stroke="#ffd479" stroke-width="1.6"/>
+  </g>
+  <g id="tree">
+   <path d="M-7-58H7V0H-7Z" fill="#35252e"/>
+   <use href="#bough" y="-106"/>
+   <use href="#bough" transform="translate(0 -144) scale(.84)"/>
+   <use href="#bough" transform="translate(0 -181) scale(.68)"/>
+   <use href="#bough" transform="translate(0 -207) scale(.46 .62)"/>
+   <use href="#bough" transform="translate(0 -237) scale(.32 .55)"/>
+   <path d="M-26-169Q4-137 32-152M-46-107Q2-93 45-125M-67-50Q5-23 63-75" fill="none" stroke="url(#brass)" stroke-width="3"/>
+   <use href="#bulb" x="-24" y="-167"/><use href="#bulb" x="-8" y="-155"/><use href="#bulb" x="12" y="-149"/><use href="#bulb" x="32" y="-152"/>
+   <use href="#bulb" x="-46" y="-107"/><use href="#bulb" x="-22" y="-103"/><use href="#bulb" x="2" y="-104"/><use href="#bulb" x="24" y="-111"/><use href="#bulb" x="44" y="-124"/>
+   <use href="#bulb" x="-65" y="-49"/><use href="#bulb" x="-42" y="-43"/><use href="#bulb" x="-15" y="-41"/><use href="#bulb" x="10" y="-44"/><use href="#bulb" x="36" y="-55"/><use href="#bulb" x="62" y="-74"/>
+   <use href="#ornament" y="-196"/><use href="#ornament" x="-22" y="-132"/><use href="#ornament" x="22" y="-131"/>
+   <use href="#ornament" x="-40" y="-74"/><use href="#ornament" x="-4" y="-72"/><use href="#ornament" x="28" y="-81"/>
+   <circle cy="-238" r="58" fill="url(#shine)"/>
+   <path fill="url(#brass)" stroke="#fff7c7" stroke-width="1.5" d="M0-261 6-245 23-245 9-234 14-217 0-227-14-217-9-234-23-245-6-245Z"/>
+   <use href="#star" y="-239"/>
+  </g>
+  <g id="wing">
+   <path fill="url(#velvet)" d="M0 0H236Q74 58 42 180L85 410H0Z"/>
+   <path fill="none" stroke="url(#brass)" stroke-width="5" d="M233 0Q74 58 42 180L85 410"/>
+   <path fill="none" stroke="#ce8740" stroke-width="2" d="M191 0Q61 68 35 164L62 410"/>
+   <path fill="url(#beam)" d="M150 0H319L209 411H176Z"/>
+   <path fill="url(#beam)" opacity=".6" d="M312 0H470L207 411H192Z"/>
+   <path fill="url(#beam)" opacity=".7" d="M49 0H108L195 410H179Z"/>
+   <ellipse cx="192" cy="405" rx="55" ry="28" fill="url(#shine)"/>
+   <ellipse cx="192" cy="407" rx="21" ry="5" fill="#fffeda"/>
+   <path fill="none" stroke="#d4a058" stroke-width="2.4" d="M34 0Q121 80 253 0"/>
+   <use href="#bulb" x="53" y="15"/><use href="#bulb" x="77" y="29"/><use href="#bulb" x="105" y="38"/><use href="#bulb" x="136" y="40"/><use href="#bulb" x="166" y="37"/><use href="#bulb" x="192" y="30"/><use href="#bulb" x="221" y="18"/>
+   <use href="#tree" transform="translate(93 444) scale(1.25 1.39)"/>
+   <use href="#star" x="158" y="163"/><use href="#star" x="203" y="99"/><use href="#star" x="223" y="300"/><use href="#star" x="142" y="67"/>
+   <use href="#crystal" x="179" y="228"/><use href="#crystal" transform="translate(264 44) scale(.64)"/>
+   <path stroke="#fcebba" stroke-width="3.5" stroke-linecap="round" d="M69 83h.1M171 81h.1M139 135h.1M218 183h.1M193 288h.1M175 321h.1M105 119h.1M289 73h.1M239 151h.1M68 133h.1M204 348h.1"/>
+   <path fill="url(#snow)" d="M0 418Q41 406 86 420T165 423Q194 422 214 437L266 450Q211 457 165 446Q93 440 58 457L0 454Z"/>
+   <use href="#tree" transform="translate(4 470) scale(.7 .74)"/>
+   <path fill="url(#snow)" d="M0 455Q55 442 96 462L153 473Q112 482 54 471L0 477Z"/>
+  </g>
+  <g id="footlights">
+   <use href="#bulb" x="220" y="454"/><use href="#bulb" x="248" y="460"/><use href="#bulb" x="284" y="465"/><use href="#bulb" x="324" y="469"/><use href="#bulb" x="366" y="472"/><use href="#bulb" x="410" y="474"/><use href="#bulb" x="455" y="475"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H1000V500H0Z"/>
+ <path fill="url(#floor)" d="M0 410H1000V500H0Z"/>
+ <use href="#wing"/><use href="#wing" transform="translate(1000) scale(-1 1)"/>
+ <ellipse cx="500" cy="470" rx="363" ry="30" fill="#080a12"/>
+ <path fill="url(#brass)" d="M189 428H811V453C811 503 189 503 189 453Z"/>
+ <path fill="url(#velvet)" d="M193 431H807V449C807 495 193 495 193 449Z"/>
+ <ellipse cx="500" cy="428" rx="311" ry="34" fill="url(#deck)" stroke="url(#brass)" stroke-width="8"/>
+ <ellipse cx="500" cy="427" rx="282" ry="26" fill="none" stroke="#fff2b5" stroke-width="2"/>
+ <ellipse cx="500" cy="426" rx="195" ry="24" fill="url(#shine)" opacity=".8"/>
+ <use href="#footlights"/><use href="#footlights" transform="translate(1000) scale(-1 1)"/><use href="#bulb" x="500" y="476"/>
+</svg>

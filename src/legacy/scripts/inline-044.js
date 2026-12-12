@@ -220,6 +220,7 @@
       }catch(_){ return []; }
     }
     async function render(){
+      bd.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       syncTabs();
       body.innerHTML = '<div class="sq132-note">'+esc(note(mode))+'</div><div class="pw-arena"><div class="sq-modal-loading"><div class="sq-loadbar"><span class="sq-loadbar-fill"></span></div></div></div>';
       var arena = body.querySelector('.pw-arena');

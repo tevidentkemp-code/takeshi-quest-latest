@@ -396,6 +396,7 @@
     var playerAKey = String((row && row.playerAKey) || '').trim().toLowerCase();
     var playerBKey = String((row && row.playerBKey) || '').trim().toLowerCase();
     var ov = document.createElement('div'); ov.className = 'modal-backdrop';
+    ov.dataset.sqStatsMode = 'official';
     var md = document.createElement('div'); md.className = 'modal sq-wide-modal';
     md.style.maxWidth = '860px';
     var head = document.createElement('div');
@@ -640,6 +641,7 @@
 	    });
 
     var overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+    overlay.dataset.sqStatsMode = 'official';
     var modal = document.createElement('div'); modal.className = 'modal sq-wide-modal';
     var title = document.createElement('h3'); title.textContent = 'Head-to-Head — ' + playerName;
     var body = document.createElement('div'); body.className = 'modal-body';

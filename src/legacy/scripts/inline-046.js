@@ -451,6 +451,7 @@
     var sb = getSb();
     var name = String(playerName || '').trim();
     var overlay = el('div','modal-backdrop');
+    overlay.dataset.sqStatsMode = 'other';
     overlay.style.zIndex = '600000'; // sit above the training overlay (z 500000) when opened from the summary
     var modal = el('div','modal'); modal.style.cssText = 'max-width:560px;width:94vw;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;';
     var body = el('div','modal-body'); body.style.cssText = 'overflow-y:auto;';

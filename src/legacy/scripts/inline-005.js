@@ -23546,7 +23546,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.19.1';
+  const RUNNING_VERSION = '0.20.0';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -27114,6 +27114,7 @@ window.openLeagueRankingsDialog = async function openLeagueRankingsDialog(){
   try{ if (typeof window.__sqCleanupLeagueRankingsOverlays === 'function') window.__sqCleanupLeagueRankingsOverlays(); }catch(_){}
   const overlay = document.createElement('div');
   overlay.className = 'modal-backdrop sq-league-rankings-backdrop';
+  overlay.dataset.sqStatsMode = 'other';
   try { window.__sqLeagueOverlay = overlay; } catch(_) {}
 
   const modal = document.createElement('div');
@@ -27459,6 +27460,8 @@ window.openStreakLeagueDialog = async function openStreakLeagueDialog(initialMet
   };
   function labelFor(list, key){ const row = list.find(x => x.key === key); return row ? row.label : key; }
   function setActive(){
+    // Streak League uses 'classic' for Practice. Only the explicit Official key qualifies.
+    overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
     metricTabs.querySelectorAll('button[data-metric]').forEach(b => b.classList.toggle('active', b.dataset.metric === metric));
     modeTabs.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   }
@@ -30001,6 +30004,7 @@ async function __sqTrophyDetail(code, earnedMap){
   const a = SQ_ACH.meta(code); const s = SQ_ACH.tierStyle(a.tier);
   const got = (earnedMap && earnedMap[code]) || { cnt: 0 };
   const overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+  overlay.dataset.sqStatsMode = 'official';
   const modal = document.createElement('div'); modal.className = 'modal pp-trophy-detail';
   modal.style.cssText = 'max-width:460px;width:92vw;max-height:86vh;overflow:hidden;';
   const body = document.createElement('div'); body.className = 'modal-body'; body.style.cssText = 'overflow-y:auto;max-height:82vh;';
@@ -30262,6 +30266,7 @@ async function __sqMisfireDetail(code, misfireMap){
   const got = (misfireMap && misfireMap[code]) || { cnt:0 };
   const cnt = Math.max(0, Number(got.cnt) || 0);
   const overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+  overlay.dataset.sqStatsMode = 'official';
   const modal = document.createElement('div'); modal.className = 'modal pp-misfire-detail';
   modal.style.cssText = 'max-width:460px;width:92vw;max-height:86vh;overflow:hidden;';
   const body = document.createElement('div'); body.className = 'modal-body'; body.style.cssText = 'overflow-y:auto;max-height:82vh;';
@@ -30510,6 +30515,7 @@ window.openPlayerStatsDialog = async function openPlayerStatsDialog(playerName, 
   if (!name) { try{ toast('Pick a player'); }catch(_){ } return; }
   const opts = options || {};
   const overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+  overlay.dataset.sqStatsMode = 'official';
   const modal = document.createElement('div'); modal.className = 'modal sq-player-stats-content';
   modal.style.cssText = 'max-width:980px;width:94vw;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;';
   const body = document.createElement('div'); body.className = 'modal-body pp-anim';
@@ -31603,6 +31609,7 @@ function __sqPlayerStatsNickname(name, players){
 // XP / Level ladder — ranks every player by total XP (base + trophies).
 window.openXpLeaderboard = async function openXpLeaderboard(){
   const overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+  overlay.dataset.sqStatsMode = 'official';
   const modal = document.createElement('div'); modal.className = 'modal';
   modal.style.cssText = 'max-width:560px;width:94vw;max-height:88vh;overflow:hidden;';
   const body = document.createElement('div'); body.className = 'modal-body';
@@ -31679,6 +31686,7 @@ window.openPlayerStatsSelect = function openPlayerStatsSelect(){
   try{ if (typeof cloudListPlayers === 'function') cloudListPlayers().catch?.(function(){}); }catch(_){ }
 
   var overlay = document.createElement('div'); overlay.className = 'modal-backdrop';
+  overlay.dataset.sqStatsMode = 'other';
   var modal = document.createElement('div'); modal.className = 'modal menu-modal sq-player-stats-directory';
   var header = document.createElement('div'); header.className = 'menu-modal-header';
   var backBtn = document.createElement('button'); backBtn.className = 'icon-btn'; backBtn.type = 'button'; backBtn.setAttribute('aria-label', 'Back');
@@ -31870,6 +31878,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
   const overlay = document.createElement('div');
   overlay.className = 'modal-backdrop';
 
+  overlay.dataset.sqStatsMode = 'other';
   const modal = document.createElement('div');
   modal.className = 'modal menu-modal sq-player-stats-hub';
 
@@ -31949,6 +31958,8 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
   const syncPlayerHeader = async () => {
     const n = String(currentName || playerSelect.value || '').trim();
     if (n && playerSelect.value !== n) playerSelect.value = n;
+    // Profile totals are Standard-Official only (see __sqPlayerStatsGameSummary).
+    overlay.dataset.sqStatsMode = 'official';
     const request = ++profileRequest;
     releaseProfileHistory();
     clearTimeout(profileHydrateTimer);
@@ -32793,6 +32804,7 @@ window.openPlayerLatestMatchesDialog = async function openPlayerLatestMatchesDia
     const rowsEl = modal.querySelector('[data-role="rows"]');
 
     const setActiveModeUI = (mode) => {
+      overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
       segBtns.forEach(btn=>{
         const on = btn.dataset.mode === mode;
         btn.style.borderColor = on ? 'rgba(255,123,26,.85)' : 'rgba(255,255,255,.14)';
@@ -32988,6 +33000,7 @@ window.openPlayerHighScoresDialog = async function openPlayerHighScoresDialog(pl
   if (!name) return;
 
   const overlay = document.createElement('div'); overlay.className='modal-backdrop';
+  overlay.dataset.sqStatsMode = 'official';
   const modal   = document.createElement('div'); modal.className  ='modal';
   modal.style.maxWidth='980px'; modal.style.width='94vw';
   modal.style.maxHeight='90vh'; modal.style.overflow='hidden';
@@ -33288,6 +33301,7 @@ window.openPlayerProgressionDialog = async function openPlayerProgressionDialog(
   __sqStatsArcade(overlay, modal);
 
   function setModeUI(mode){
+    overlay.dataset.sqStatsMode = mode === 'official' ? 'official' : 'other';
     modeButtons.forEach(b=>{
       const on = b.dataset.progressionMode === mode;
       b.classList.toggle('primary', on);

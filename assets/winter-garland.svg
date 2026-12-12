@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="60" viewBox="0 0 600 60" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="pine" x2="0" y2="1">
+   <stop stop-color="#438e6f"/><stop offset=".4" stop-color="#286b50"/><stop offset="1" stop-color="#062d2b"/>
+  </linearGradient>
+  <radialGradient id="ruby" cx=".34" cy=".27" r=".76">
+   <stop stop-color="#ffb79b"/><stop offset=".23" stop-color="#f84952"/><stop offset=".68" stop-color="#ae1232"/><stop offset=".92" stop-color="#640f26"/><stop offset="1" stop-color="#bb4146"/>
+  </radialGradient>
+  <radialGradient id="glow">
+   <stop stop-color="#fff9b7"/><stop offset=".32" stop-color="#ffb030" stop-opacity=".67"/><stop offset="1" stop-color="#ff8000" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="blue">
+   <stop stop-color="#deffff"/><stop offset=".32" stop-color="#59dfff" stop-opacity=".68"/><stop offset="1" stop-color="#30c6ff" stop-opacity="0"/>
+  </radialGradient>
+  <g id="spray">
+   <path fill="url(#pine)" d="M0 0 13-15 9-4 24-18 18-6 34-14 27-5 46-10 36-3 57-1 37 3 46 7 27 5 35 11 19 6 26 16 9 5 14 14Z"/>
+   <path stroke="#80b98c" stroke-width="1.3" fill="none" d="M3 0h43M9 0l8-8M11 0l8 8M19 0l9-9M21 0l9 7M29 0l10-6M33 0l8 4"/>
+   <path fill="#c7ebea" d="m19-12 5-6-4 8-1-1-6 4ZM26-6l8-8-3 5ZM39-7l7-3-5 4Z"/>
+  </g>
+  <g id="bough">
+   <use href="#spray" transform="translate(-10 -4) rotate(30)"/>
+   <use href="#spray" transform="translate(20 6) rotate(21)"/>
+   <use href="#spray" transform="translate(48 17) rotate(13)"/>
+   <use href="#spray" transform="translate(76 21)"/>
+   <use href="#spray" transform="translate(5 9) rotate(-12) scale(.7)"/>
+   <use href="#spray" transform="translate(49 10) rotate(-7) scale(.78)"/>
+   <path fill="#a3c5d8" d="M-1 2Q9 1 17 5T36 7Q44 7 46 12L34 11Q26 15 23 11L21 10Q14 7 8 9L-1 7Z"/>
+   <path fill="#eefbff" d="M-1 1Q11-2 17 3T36 5Q46 6 46 10Q42 7 32 9T19 7Q12 4-1 6Z"/>
+  </g>
+  <g id="bulb">
+   <path fill="#112b27" stroke="#e7c687" d="M-4 0h8l-1 7h-6Z"/>
+   <path fill="currentColor" d="M-3.5 5C-8 8-4 19 0 20S8 9 3.5 5Z"/>
+   <ellipse cy="11" rx="3.3" ry="5.5" fill="#fffce2"/>
+   <path d="M-1 7l2 1" stroke="white" stroke-width="2"/>
+  </g>
+  <g id="candle" color="#ffba4e">
+   <circle cy="11" r="21" fill="url(#glow)"/>
+   <use href="#bulb"/>
+  </g>
+  <g id="ice" color="#67d6ff">
+   <circle cy="11" r="19" fill="url(#blue)"/>
+   <use href="#bulb"/>
+  </g>
+  <g id="bauble">
+   <path d="M0 2v12" stroke="#f1cc80" stroke-width="1.5"/>
+   <path d="M-3 11h6v5h-6Z" fill="#ecb45e"/>
+   <circle cy="25" r="11.5" fill="url(#ruby)"/>
+   <path fill="none" stroke="#ffc373" stroke-width="1.5" d="M-11 23q11 7 22 0"/>
+   <ellipse cx="-4" cy="19" rx="3" ry="1.6" fill="#fff6d5" transform="rotate(-32 -4 19)"/>
+   <path fill="#ffe5ac" d="m0 22 1.5 3L5 26l-3.5 1L0 31l-1.5-4L-5 26l3.5-1Z"/>
+  </g>
+  <g id="swag">
+   <path d="M0-3h200v17Q100 52 0 14Z" fill="#0c332d"/>
+   <use href="#bough"/>
+   <use href="#bough" transform="translate(200) scale(-1 1)"/>
+   <path fill="#dbf4fa" d="M77 9Q83 2 95 6L101 5Q113 1 125 9L111 8Q99 13 88 9Z"/>
+   <path d="M0 7Q100 63 200 7" stroke="#0d241d" stroke-width="4" fill="none"/>
+   <path d="M0 6Q100 62 200 6" stroke="#dbaf65" stroke-width="1.4" fill="none"/>
+   <use href="#candle" transform="translate(19 16) rotate(21)"/>
+   <use href="#ice" transform="translate(46 26) rotate(13)"/>
+   <use href="#candle" transform="translate(73 32) rotate(5)"/>
+   <use href="#candle" transform="translate(127 32) rotate(-9)"/>
+   <use href="#ice" transform="translate(154 26) rotate(-14)"/>
+   <use href="#candle" transform="translate(181 16) rotate(-22)"/>
+   <use href="#bauble" x="100" y="21"/>
+   <circle cx="64" cy="12" r="4" fill="url(#ruby)"/>
+   <circle cx="72" cy="15" r="5" fill="url(#ruby)"/>
+   <circle cx="130" cy="13" r="4.5" fill="url(#ruby)"/>
+   <circle cx="139" cy="9" r="5.5" fill="url(#ruby)"/>
+   <circle cx="138" cy="18" r="4" fill="url(#ruby)"/>
+  </g>
+ </defs>
+ <use href="#swag"/><use href="#swag" x="200"/><use href="#swag" x="400"/>
+ <use href="#bauble"/><use href="#bauble" x="200"/><use href="#bauble" x="400"/><use href="#bauble" x="600"/>
+</svg>

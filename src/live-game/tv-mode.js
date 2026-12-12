@@ -37,7 +37,7 @@
   }
   let root, iframe, channel, receiverUrl, cache, pace, activeGame, frame, lastFrame;
   let pending = 0, tick = 0, trigger, menuObserver;
-  const asset = new URL('assets/tv/arcade.html?v=0.17.2', document.baseURI);
+  const asset = new URL('assets/tv/arcade.html?v=winter-arcade-2', document.baseURI);
 
   function displayDart(dart, round) {
     if (!dart) return null;

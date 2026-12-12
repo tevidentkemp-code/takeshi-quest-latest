@@ -532,12 +532,158 @@ body{margin:0;background:#090e23}
 .tv-settings i{font:normal 1.12em/1 Arial,sans-serif}
 .tv-settings{min-height:44px;min-width:44px}
 
-/* Seasonal decoration stays outside the plots, names and scoring controls. */
-.screen[data-winter] .field { outline:1px solid #478267; outline-offset:.35cqw }
-.screen[data-winter] .field::after {
-  content:"";position:absolute;inset:0 0 auto;height:.5cqw;pointer-events:none;
-  background:radial-gradient(circle,#fff4d5 0 .08cqw,#ffbb67 .1cqw,transparent .23cqw) center/3cqw 100%;
+/* Winter Arcade broadcast. Keep the existing grid, canvases and row states.
+   Preload a single pixel behind the opaque TV so the winning dart needs
+   neither a new request nor a full-screen stage painted behind play. */
+.screen[data-winter]{
+  position:relative;background:#071321 url("../winter-stage.svg") center/1px 1px no-repeat;
 }
+.screen[data-winter] .tv{
+  --line:#8c9d95;--soft-line:#294855;
+  background:
+    radial-gradient(ellipse at 50% 0,#684327,transparent 48%),
+    linear-gradient(90deg,#071321,#133d37 26%,#091a26 43%,#103431 62%,#071321);
+}
+.screen[data-winter] .panel{
+  outline-color:#332a1c;
+  box-shadow:0 0 0 .13cqw #163634,0 0 0 .2cqw #ba965b,inset 0 0 1.6cqw #010b1880;
+}
+.screen[data-winter] :is(.round-card,.leaderboard,.race-card){
+  background:linear-gradient(125deg,#103b39,#091e2f 54%,#071321);
+}
+.screen[data-winter] .panel-head{
+  background:linear-gradient(112deg,#104036 3%,#23614b 52%,#092b2e 84%);
+  border-bottom-color:#d6ac69;
+}
+.screen[data-winter] .round-card .panel-head{
+  background:linear-gradient(112deg,#6e1833,#9f3041 55%,#451528);
+}
+.screen[data-winter] .panel-head h2{text-shadow:0 .09cqw .23cqw #040b19}
+.screen[data-winter] .panel-head::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 21% 17% at 92% 0,#efffff 24%,#b7e8ff 58%,transparent 66%),
+    radial-gradient(ellipse 15% 16% at 77% -4%,#ddebff 50%,transparent 59%),
+    radial-gradient(ellipse 28% 32% at 100% -5%,#b1dce9 44%,transparent 50%),
+    linear-gradient(109deg,transparent 53%,#031a242b 53% 56%,transparent 56% 69%,#04101945 69%);
+}
+.screen[data-winter] .panel-head::after{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-26 -26 52 52' fill='none' stroke='%23ddebF2' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath id='a' d='M0-24V24M-7-19L0-12 7-19M-7 19L0 12 7 19'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(-60)'/%3E%3C/svg%3E") center/contain no-repeat;
+  opacity:.45;
+  inset:12% 26% auto auto;height:76%;width:18%;animation:none;
+}
+.screen[data-winter] .round-card .panel-head::after{right:2%;width:22%}
+.screen[data-winter] .round-card .turn-highlight,
+.screen[data-winter] .leaderboard .turn-highlight{
+  --turn-background:linear-gradient(107deg,#452537 0%,#272945 55%,#132c40);
+  background-image:var(--turn-background);
+}
+.screen[data-winter] .centre{
+  background:
+    linear-gradient(180deg,#071321 0%,transparent 24%,transparent 79%,#081728 90%),
+    url("../winter-village.webp") center 81%/100% 43% no-repeat,
+    radial-gradient(ellipse 70% 27% at 50% 29%,#245066,#071321 89%);
+}
+.screen[data-winter] .centre::before{
+  inset:0;background:
+    radial-gradient(circle,#c2ecff3b .055cqw,transparent .08cqw) center/.46cqw .46cqw,
+    linear-gradient(100deg,#236f57,transparent 27% 73%,#236f57);
+  mask-image:linear-gradient(#000,transparent 27%);animation:none;
+}
+.screen[data-winter] .centre-head{background:linear-gradient(#07132112,transparent)}
+.screen[data-winter] .centre-head::before{
+  content:"";position:absolute;inset:auto 0 0;height:25%;pointer-events:none;
+  background:url("../winter-lights.svg") center top/50% 100% repeat-x;
+  mask-image:linear-gradient(90deg,#000 25%,transparent 35% 65%,#000 75%);
+}
+.screen[data-winter] .centre:has(.season-badge) .centre-head::before{mask-image:linear-gradient(90deg,transparent 65%,#000 75%)}
+.screen[data-winter] .hits-area{background:linear-gradient(180deg,#0d3035cb,#071521)}
+.screen[data-winter] .hits-area::before{animation:none;background:none}
+.screen[data-winter] .hit-tile:not(.miss){background:linear-gradient(135deg,#155247,#113141);border-color:#e5bd76}
+.screen[data-winter] .hit-tile.pending{background:#071a24dd;border-color:#769eac}
+.screen[data-winter] .centre:has(.victor){
+  background:#071321 url("../winter-stage.svg") center 70%/100% 72% no-repeat;
+  box-shadow:inset 0 0 2cqw #f294314f,0 0 1.2cqw #ffd77d69;
+}
+.screen[data-winter] .centre:has(.victor) #dartboard{opacity:.18}
+.screen[data-winter] .centre.finished .victor{max-width:94%;white-space:normal;overflow-wrap:anywhere;line-height:.95}
+.screen[data-winter]:has(.winter-frame[data-bull]) .centre{
+  border-color:#ffe2a6;box-shadow:inset 0 0 2cqw #82deff75,0 0 .8cqw #91e1ffa1;
+}
+.screen[data-winter] .timer-urgent .centre{box-shadow:inset 0 .2cqw #ff9d5e,0 0 1.2cqw #fa6f4630}
+
+/* One permanent layer with four clipped gutters, two depths and 32 flakes.
+   The two inner lanes follow the existing 26/36/38 TV grid and stop at the
+   scorepad. No snow, flare or event graphic ever crosses a data surface. */
+.winter-frame{
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;
+  --swag:2.55cqw;--flame:#ffbd59;
+}
+.winter-frame::before,.winter-frame::after{
+  content:"";position:absolute;inset:0 0 auto;height:var(--swag);
+  background:url("../winter-garland.svg") center top/25% 100% repeat-x;
+}
+.winter-frame::after{inset:auto 0 0;height:1.5cqw;background-image:url("../winter-lights.svg");background-size:20% 100%}
+.winter-flare{
+  position:absolute;top:0;width:30%;height:var(--swag);opacity:0;z-index:1;
+  background:radial-gradient(ellipse,#fffbd3d9 0%,#ffc56387 29%,transparent 71%);
+}
+.winter-lane{
+  position:absolute;inset:var(--swag) auto 1.55cqw 0;width:1.83cqw;overflow:hidden;
+  background:linear-gradient(90deg,transparent,#fff2bd14,transparent);
+}
+.winter-lane:last-child{left:auto;right:0}
+.winter-lane:nth-child(3),.winter-lane:nth-child(4){width:.91cqw;left:26.46cqw}
+.winter-lane:nth-child(4){left:61.36cqw}
+.tv:has(.scorepad)+.winter-frame .winter-lane{bottom:10.61cqw}
+.winter-lane i{
+  position:absolute;inset:0;opacity:0;
+  background:radial-gradient(circle closest-side,#fffddd 12%,var(--flame) 34%,transparent 97%) center/100% 12%,
+    linear-gradient(90deg,#ffa01b22,#ffbf6999,#ffa01b22);
+}
+.winter-frame:is([data-cue="game"],[data-cue="match"]) .winter-lane i{
+  inset:-13% 0;
+  background:
+    radial-gradient(circle closest-side,#fff 20%,#ffd063 42%,transparent 94%) center/100% 6%,
+    linear-gradient(90deg,#ffa01b22,#ffbf69ee,#ffa01b22);
+}
+.winter-frame[data-bull] .winter-lane{--flame:#b7e8ff;background-color:#37aff452}
+.winter-lane::before,.winter-lane::after{
+  content:"";position:absolute;inset:-100% 0 0;
+  --flake:clamp(2px,.20cqw,6px);--frost:#f4fdff;
+  background:
+    radial-gradient(circle at 37% 7%,var(--frost) calc(var(--flake) * .75),transparent var(--flake)),
+    radial-gradient(circle at 66% 39%,var(--frost) calc(var(--flake) * .55),transparent var(--flake)),
+    radial-gradient(circle at 28% 57%,var(--frost) calc(var(--flake) * .85),transparent calc(var(--flake) * 1.22)),
+    radial-gradient(circle at 52% 82%,var(--frost) calc(var(--flake) * .43),transparent calc(var(--flake) * .75));
+  background-size:100% 50%;
+}
+.winter-lane::after{--flake:clamp(1px,.13cqw,4px);--frost:#b7e8ffb3;top:-84%;bottom:-16%}
+.winter-lane:nth-child(2){--phase:-5s}
+.winter-lane:nth-child(3){--phase:-8s}
+.winter-lane:nth-child(4){--phase:-2s}
+.winter-lane:last-child{--phase:-11s}
+.screen[data-winter="Standard"] .winter-frame:not([data-quiet]) .winter-lane::before{
+  animation:tv-snow 12s linear var(--phase) infinite;
+}
+.screen[data-winter="Standard"] .winter-frame:not([data-quiet]) .winter-lane::after{
+  animation:tv-snow 21s linear var(--phase) infinite;
+}
+@keyframes tv-snow{
+  0%{transform:translate(0,0)}31%{transform:translate(-15%,15.5%)}
+  76%{transform:translate(14%,38%)}100%{transform:translate(0,50%)}
+}
+@media(max-width:650px) and (orientation:portrait){
+  .winter-frame{--swag:16px}
+  .winter-frame::before{background-size:50% 100%}
+  .winter-frame::after{height:8px;background-size:37% 100%}
+  .winter-lane{width:7px;bottom:8px}
+  .winter-lane:nth-child(3),.winter-lane:nth-child(4){display:none}
+  .screen[data-winter] .centre-head::before{height:15%}
+  .screen[data-winter] .centre{background-position:center,center 64%,top;background-size:100% 100%,100% 56%,100% 44%;background-repeat:no-repeat}
+  .screen[data-winter] .panel-head::after{right:29%;width:15%}
+}
+@media(max-width:370px) and (orientation:portrait){.winter-lane{width:4px}}
 .season-badge,.season-note {
   position:absolute;pointer-events:none;z-index:4;
   color:#fff1cf;background:#791c30;

@@ -51,10 +51,10 @@
     {
       "file": "src/legacy/scripts/inline-026.js",
       "originalSha256": "4f3823a1ec7a8e48af59ec404688c9b0d1b2ab2f47c3c5e34fd116cf058f18fb",
-      "sha256": "2623629780f6fdbd427c7a2a459f5cb8821bc924880d7f9ac696192e53b5ccb1",
-      "bytes": 40757,
-      "task": "SC-042 record and milestone integrity",
-      "reason": "Remove repeat-hit xN suffixes from Official Round Record holder presentation while preserving distinct holder/tie truth and all stored score history.",
+      "sha256": "0d408934ff4f773ceedbdb30b9a4e52b74e273839652e7b8d31aa81e57177ae0",
+      "bytes": 40995,
+      "task": "SC-042 record and milestone integrity + Winter Arcade V2",
+      "reason": "Remove repeat-hit xN suffixes from Official Round Record holder presentation while preserving distinct holder/tie truth and all stored score history. Expose the selected mode on Latest Scores, Round High Scores and the target leaderboard.",
       "protectedBehaviour": "Round scores, darts, tie_count, Turbo records, scoring, modes, Supabase data/schema/RLS, ranking and persistence semantics are unchanged."
     },
     {
@@ -123,10 +123,10 @@
     {
       "file": "src/legacy/scripts/inline-046.js",
       "originalSha256": "f0671114c6540d8705b04b47bb1828cb3572d31b06a80f28b2eb9f1e9b687628",
-      "sha256": "b1ac54ccbc20437232ea9fd5832ea152dc85fe9cb914f93d539faadc2d7ae2ec",
-      "bytes": 29997,
-      "task": "SC-004 security implementation",
-      "reason": "Require authenticated admin authority for retained historical repair and maintenance helpers.",
+      "sha256": "127750d34c0b6d3b4377500860645e0f215f9e5ee7033bbac58f5a7c0d02d076",
+      "bytes": 30040,
+      "task": "SC-004 security implementation + Winter Arcade V2",
+      "reason": "Require authenticated admin authority for retained historical repair and maintenance helpers. Explicitly exclude Training statistics from seasonal game presentation.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {
@@ -159,11 +159,47 @@
     {
       "file": "src/legacy/scripts/inline-028.js",
       "originalSha256": "ed7712c3cf49bac5255dcd7224b8adccbe2c5f8786cd0baa2ea0b48382cde119",
-      "sha256": "4d08c85a438e88ff425c56fc4cdbed71644e564407900d98b4e403e82233d839",
-      "bytes": 26591,
-      "task": "SC-082 High Score League scorecards",
-      "reason": "Expose the exact verified saved game's round scores, dart hits and running totals from existing canonical read-only sources. Preserve scorecard Back through the legacy modal insertion handler; keep ordinary league/admin navigation.",
+      "sha256": "3b1977589229512f0329764c8f9e04fe282f926cc2e2e3f4f247c112773447bd",
+      "bytes": 26674,
+      "task": "SC-082 High Score League scorecards + Winter Arcade V2",
+      "reason": "Expose the exact verified saved game's round scores, dart hits and running totals from existing canonical read-only sources. Preserve scorecard Back through the legacy modal insertion handler; keep ordinary league/admin navigation. Expose the selected mode on High Score League and its saved scorecard.",
       "protectedBehaviour": "League rankings and eligibility, scoring, mode isolation, saved records, persistence, modal owner, and navigation remain unchanged."
+    },
+    {
+      "file": "src/legacy/scripts/inline-009.js",
+      "originalSha256": "f6d2bce635bcc36acb6a32ce669fcf9860bf5cc40f75bd085867facfdf7f2dec",
+      "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
+      "sha256": "1aa92789809a526d6964a07264b1ed93b26b29d2a38b2b5371b0001923ff5ea5",
+      "bytes": 29818,
+      "task": "Winter Arcade V2",
+      "reason": "Mark the Official H2H summary and timeline as eligible statistics surfaces."
+    },
+    {
+      "file": "src/legacy/scripts/inline-035.js",
+      "originalSha256": "96986b83627b79605b6b86de281519ec98d8e18ccc53cfcf5c054030c79370a0",
+      "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
+      "sha256": "ac50a7e6bebf2b972e4ae4711e25515698857db9b560d49087223191b46ad144",
+      "bytes": 11730,
+      "task": "Winter Arcade V2",
+      "reason": "Mark the Official-only Premier League backdrop."
+    },
+    {
+      "file": "src/legacy/scripts/inline-039.js",
+      "originalSha256": "f92176402be299369f6be712a619b5cbff9bab3da9478b8a24531dbdb06d0c0f",
+      "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
+      "sha256": "beaf40ee0967f4f5753df7f8468557d0e456eeccabd9bc3ef5e386ef89f4e5a8",
+      "bytes": 59531,
+      "task": "Winter Arcade V2",
+      "reason": "Expose the current Top 50 mode before rendering rows."
+    },
+    {
+      "file": "src/legacy/scripts/inline-044.js",
+      "originalSha256": "9640d42fb0c31eb1dd53ce6616b874aa03a10febf2ed58a737c3a9b7d39d248c",
+      "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
+      "sha256": "392a3ff165ab795cf2a42a765725ff0824eeb3eb06ea54f6c265ed6a108531b8",
+      "bytes": 18066,
+      "task": "Winter Arcade V2",
+      "reason": "Expose the current Power Rankings mode before loading its data."
     }
   ]
 }
