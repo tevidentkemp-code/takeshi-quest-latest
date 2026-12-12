@@ -34,7 +34,7 @@ async function observeDisplay(display){
     if(!q)throw new Error('Native TV recorder missing in '+location.href);
     if(!q.initialization.beforeTvScript)throw new Error('Native TV recorder was installed after TV runtime initialization');
     if(q.installed)return;
-    q.installed=true;q.captures={};q.targets=new WeakMap();
+    q.installed=true;q.captures={};q.targets=new WeakMap();q.polls={};
     q.recentFrames=[];q.nativeEvents=[];q.visibilityEvents=[];
     const push=(list,value)=>{list.push(value);if(list.length>60)list.shift();};
     const seenNativeEvents=new WeakSet();
@@ -63,7 +63,15 @@ async function observeDisplay(display){
     document.addEventListener('animationend',event=>{
       const owner=q.targets.get(event.target);
       if(owner&&['name-arrive','name-depart'].includes(event.animationName)){
-        owner.ends.push({animation:event.animationName,...describe(event.target)});
+        const sample={animation:event.animationName,nativeAt:q.nativeEvents.at(-1)?.at};
+        (owner.endTiming??=[]).push(sample);
+        sample.beforeDescribe=performance.now();
+        const detail=describe(event.target);
+        sample.afterDescribe=performance.now();
+        sample.beforeAppend=performance.now();
+        owner.ends.push({animation:event.animationName,...detail});
+        sample.afterAppend=performance.now();
+        sample.count=owner.ends.length;
       }
     },true);
     const original=window.showTvFrame;
@@ -407,8 +415,14 @@ async function pulse(display,label){
       if(typeof selector==='function')await selector();else await view.locator(selector).click(nativeClickOptions);
       for(const [index,display] of displays().entries()){
         receipt.activeAction.surface=index?'spectator':'scorer';
-        await display.waitForFunction(label=>window.__tvIdentityQa.captures[label]?.ends.length===2,label,{polling:100});
-        const result=await display.evaluate(label=>window.__tvIdentityQa.captures[label],label);
+        await display.waitForFunction(label=>{
+          const before=performance.now();
+          const ready=window.__tvIdentityQa.captures[label]?.ends.length===2;
+          const after=performance.now();
+          (window.__tvIdentityQa.polls[label]??=[]).push({before,after,ready});
+          return ready;
+        },label,{polling:100});
+        const result=await display.evaluate(label=>({...window.__tvIdentityQa.captures[label],polls:window.__tvIdentityQa.polls[label]}),label);
         receipt.motion.push({surface:index?'spectator':'scorer',...result});
         assert.equal(result.outgoing.name,identities[from].name);assert.equal(result.incoming.name,identities[to].name);
         assert.equal(result.outgoing.nickname,identities[from].nickname);assert.equal(result.incoming.nickname,identities[to].nickname);
@@ -585,7 +599,7 @@ async function pulse(display,label){
           names:frame.names,identities:frame.identities,totals:frame.totals,last:frame.last,darts:frame.darts,visits:frame.visits,turnsTaken:frame.turnsTaken,
           currentPlayer:frame.currentPlayer,currentRound:frame.currentRound,currentDart:frame.currentDart,finished:frame.finished,
           history:frame.history?.slice(-8)}:null,
-        recorder:q?{initialization:q.initialization,arm:q.arm,captures:q.captures,pending:[...q.pending],rafCalls:q.rafCalls,draws:q.draws,
+        recorder:q?{initialization:q.initialization,arm:q.arm,captures:q.captures,polls:q.polls,pending:[...q.pending],rafCalls:q.rafCalls,draws:q.draws,
           recentStrokes:q.strokes.slice(-20),recentFrames:q.recentFrames,nativeEvents:q.nativeEvents,visibilityEvents:q.visibilityEvents}:null,
         slot:element(document.querySelector('.name-slot')),identities:[...document.querySelectorAll('.name-slot .thrower-identity')].map(element),
         slotHtml:document.querySelector('.name-slot')?.outerHTML,animations};

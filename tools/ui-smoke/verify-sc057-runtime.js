@@ -7,7 +7,48 @@ const OUT=process.env.SQ_SCREENSHOTS||path.join(__dirname,'../../output/playwrig
 fs.mkdirSync(OUT,{recursive:true});
 
 (async()=>{
+  // Node receipt times. Keep the request's original generation across later navigations.
+  const events=[],requests=new WeakMap(),begin=process.hrtime.bigint();
+  let doc=0,nextId=0;
+  function stamp(event,fields={}){
+    events.push({us:Number((process.hrtime.bigint()-begin)/1000n),utc:new Date().toISOString(),doc,event,...fields});
+  }
+  process.once('exit',code=>{
+    stamp('exit',{code});
+    fs.writeFileSync(path.join(OUT,'health-timing.json'),JSON.stringify(events,null,2));
+  });
   const {browser,ctx,page,consoleErrs}=await H.launch({width:390,height:844});
+  function info(req){
+    if(!requests.has(req)){
+      const url=new URL(req.url()),nav=req.isNavigationRequest()&&req.url()===H.APP_URL;
+      const health=url.hostname.endsWith('.supabase.co')&&url.pathname==='/rest/v1/players'&&
+        url.searchParams.get('select')==='id'&&url.searchParams.get('limit')==='1';
+      // Only fixed labels, never raw URLs, header values, bodies or error text.
+      if(!nav&&!health)return;
+      requests.set(req,{id:++nextId,generation:nav?doc+1:doc,method:req.method(),
+        path:nav?'/index.html':'/rest/v1/players?select=id&limit=1'});
+    }
+    return requests.get(req);
+  }
+  const failure=text=>({cancelled:/cancel|abort/i.test(text),cors:/access control|cross-origin|cors/i.test(text),
+    blocked:/blocked by web inspector/i.test(text),mentionsHealth:text.includes('players?select=id&limit=1')});
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame()){doc++;stamp('main.commit');}});
+  page.on('domcontentloaded',()=>stamp('domcontentloaded'));
+  page.on('load',()=>stamp('load'));
+  page.on('request',req=>{
+    const entry=info(req);
+    if(entry)stamp('request',{...entry,headerNames:Object.keys(req.headers()).sort()});
+  });
+  page.on('response',res=>{
+    const entry=info(res.request());
+    if(entry)stamp('response',{...entry,status:res.status(),corsNames:Object.keys(res.headers()).filter(k=>k.startsWith('access-control-')).sort()});
+  });
+  page.on('requestfinished',req=>{const entry=info(req);if(entry)stamp('requestfinished',entry);});
+  page.on('requestfailed',req=>{
+    const entry=info(req);
+    if(entry)stamp('requestfailed',{...entry,...failure(req.failure()?.errorText||'')});
+  });
+  page.on('pageerror',err=>stamp('pageerror',failure(String(err))));
   let range=29,denied=false,zero=false,serial=0;
   const writes=[];
   let rows=[{id:'11111111-1111-4111-8111-111111111111',name:'Legacy Twenty Nine',first_name:'Legacy',last_name:'Twenty Nine',initials:'L29',avatar_id:29,deleted_at:null}];
@@ -53,12 +94,22 @@ fs.mkdirSync(OUT,{recursive:true});
       // Keep its exact offline response/preflight readable in Linux WebKit.
       const health=url.searchParams.get('select')==='id'&&url.searchParams.get('limit')==='1';
       const transport=health?{headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET, HEAD, OPTIONS','access-control-allow-headers':'accept-profile, apikey, authorization, cache-control, pragma, x-client-info'}}:{};
-      if(health&&method==='OPTIONS')return route.fulfill({status:204,body:'',...transport});
-      if(health&&method==='HEAD')return route.fulfill({status:503,body:'',...transport});
+      if(health)stamp('fixture.health',info(req));
+      const fulfill=response=>{
+        if(!health)return route.fulfill(response);
+        const entry=info(req);
+        stamp('fulfill.begin',{...entry,status:response.status,corsNames:Object.keys(transport.headers).sort()});
+        return route.fulfill(response).then(
+          value=>{stamp('fulfill.return',entry);return value;},
+          error=>{stamp('fulfill.error',{...entry,...failure(String(error))});throw error;}
+        );
+      };
+      if(health&&method==='OPTIONS')return fulfill({status:204,body:'',...transport});
+      if(health&&method==='HEAD')return fulfill({status:503,body:'',...transport});
       assert(!['POST','PATCH','DELETE'].includes(method),'profile fixture must never permit retired direct REST writes');
       let selected=rows.filter(p=>(!url.searchParams.has('id')||'eq.'+p.id===url.searchParams.get('id'))&&(!url.searchParams.has('name')||'eq.'+p.name===url.searchParams.get('name')));
       const single=(req.headers().accept||'').includes('vnd.pgrst.object');
-      return route.fulfill({status:200,json:single?selected[0]||null:selected,...transport});
+      return fulfill({status:200,json:single?selected[0]||null:selected,...transport});
     }
     // Exact read-only owners warmed by game start/post-game. Empty histories
     // are isolated fixtures; every other production request stays blocked.
@@ -91,7 +142,9 @@ fs.mkdirSync(OUT,{recursive:true});
     await page.waitForSelector('#playerHubEditorOverlay');
   };
   try{
+    stamp('boot1.begin');
     await H.boot(page,{settle:1200});
+    stamp('boot1.return');
     await page.emulateMedia({reducedMotion:'reduce'});
     for(const id of [30,31,32]){
       await page.evaluate(()=>showAddPlayerDialog(0));
@@ -143,7 +196,11 @@ fs.mkdirSync(OUT,{recursive:true});
       await page.locator('#playerHubEditorOverlay').getByRole('button',{name:'Close',exact:true}).click();
       denied=false;zero=false;
     }
-    await page.reload();await H.boot(page,{settle:1200});
+    stamp('reload.begin');
+    await page.reload();
+    stamp('reload.return-boot2.begin');
+    await H.boot(page,{settle:1200});
+    stamp('boot2.return');
     await page.evaluate(()=>syncSavedPlayersFromCloud());
     assert.deepEqual(await page.evaluate(()=>getSavedPlayers().filter(p=>/^Append /.test(p.name)).map(p=>p.avatar_id).sort()),[30,31,32]);
     assert.equal(rows[0].avatar_id,29,'existing explicit identity must remain unchanged');
@@ -217,6 +274,7 @@ fs.mkdirSync(OUT,{recursive:true});
       state._decider={resolved:true,winner:1,gameToken:state.__gameToken||0};delete state.__sqGameCompleteOpen;openGameCompleteDialog();
     });
     await checkArt(page.locator('.sq-gc-celebration-sprite'),31,true);
+    stamp('strict.assert');
     assert.equal(consoleErrs.filter(x=>x.startsWith('pageerror:')).length,0,JSON.stringify(consoleErrs.filter(x=>x.startsWith('pageerror:'))));
     console.log('SC-057 browser PASS: all approved game/match winners, opponent and XP portraits, resolved shootout,320/390/430 full assets and strict pageerrors empty. Production traffic blocked.');
   }finally{await browser.close();}

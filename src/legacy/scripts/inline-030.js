@@ -410,6 +410,7 @@
       if(!__orderGate.ok){try{toast(__orderGate.reason);}catch(_){}return;}
       m.close();showPlayerOrderDialog({amend:true,onBack:window.__sqOpenGameMenu106});
     }});
+    try { window.SQSeason?.menu(m.body,addRow,m.close); } catch {}
     // Destructive group, set apart below a divider.
     try{ m.body.insertAdjacentHTML('beforeend','<div class="sq-menu106-sep" aria-hidden="true"></div>'); }catch(_){ }
     addRow(m.body,{ico:'restart',label:'Restart Game',desc:'Reset this game',cls:'danger',onClick:function(){m.close(); doRestartGame();}});

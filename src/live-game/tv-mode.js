@@ -90,6 +90,7 @@
       // Derive this from the displayed round so Undo/catch-up/reopen stay truthful.
       turnsTaken:visits.map((visit,i)=>visit.length===3||Boolean(__sqSkippedRoundState(i,current))),
       identities:state.players.map(playerIdentity),
+      season:window.SQSeason?.frame() ?? null,
       names:state.players.map(playerName),targets:ROUNDS.map(def=>def.type==='number'?def.target:
         ({doubles:'Doubles',triples:'Triples',bull:'Bull'})[def.type]),
       totals:state.players.map((_,i)=>totalScoreForPlayer(i)), forms:state.players.map((_,i)=>__sqV3FormData(i)),

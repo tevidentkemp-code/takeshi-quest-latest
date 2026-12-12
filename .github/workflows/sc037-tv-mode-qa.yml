@@ -54,7 +54,7 @@ jobs:
           trap 'kill "$source_pid" "$dist_pid" || true' EXIT
           run_acceptance() {
             if [ "$SQ_BROWSER" = webkit ]; then
-              DEBUG=pw:api,pw:protocol,pw:browser DEBUG_COLORS=0 DEBUG_FILE= "$@" 2>&1 |
+              DEBUG=pw:api,pw:browser DEBUG_COLORS=0 DEBUG_FILE= "$@" 2>&1 |
                 node tools/ui-smoke/filter-playwright-protocol.mjs "$SQ_SCREENSHOTS/protocol.log"
             else
               "$@"

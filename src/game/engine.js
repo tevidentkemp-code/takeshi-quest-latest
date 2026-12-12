@@ -315,6 +315,7 @@ function __sqAdvanceAfterFinalBullTimeout(pIdx,rIdx){
   }catch(_){ return false; }
 }
 function __sqExpireFinalBullReturnTimer(pIdx,expectedDeadline){
+  try { window.SQSeason?.cancel(); } catch {}
   try{
     pIdx=Number(pIdx);
     const rIdx=MAX_ROUNDS-1;
@@ -378,6 +379,7 @@ function __sqEnsureFinalBullReturnTimer(){
     __sqApplyFinalBullCutoff(pIdx);
     const job=__sqFinalBullReturnTimerJob(pIdx);
     if(!job) { __sqClearFinalBullReturnRuntime(); return false; }
+    try { window.SQSeason?.cancel(); } catch {}
 
     let deadline=Number(job.bullReturnDeadlineAt||0);
     if(!Number.isFinite(deadline) || deadline<=0){
@@ -613,6 +615,7 @@ function __sqAdvanceAfterAbsenceSkip(pIdx,rIdx){
   }catch(e){ console.warn('[SQ] absence advance failed',e); return false; }
 }
 function __sqSkipAbsentVisit(){
+  try { window.SQSeason?.cancel(); } catch {}
   try{
     if(!__sqIsAbsenceSkipEligible()) return false;
     const pIdx=Number(state.currentPlayer||0);
@@ -757,6 +760,7 @@ try{
 }catch(_){}
 // @CANONICAL:GAMEPLAY_RECORD_THROW_BASE
 function recordThrow(spec){
+  try { window.SQSeason?.cancel(); } catch {}
   if(window.__sqInitialOrderApplying || window.__sqThrowOrderRevealPending) return;
   if(!window.SQ_GAMEPLAY.canThrow()){window.SQ_GAMEPLAY.notice('Game control is being prepared or needs recovery. Your board is preserved.');return;}
   try{ window.__sqDmdStopPreThrow?.(); }catch(_){ }
@@ -1542,6 +1546,9 @@ setTimeout(() => {
     recorded_at: new Date().toISOString()
   });
 
+  // Presentation reads the accepted entry before the cursor advances.
+  try { window.SQSeason?.accepted(pIndex,rIndex,dartIndex,dartObj,entry,roundDef.type === 'bull'); } catch {}
+
   // Match aggregates
   ensureMatchAgg();
 
@@ -1654,6 +1661,7 @@ function recomputeMatchAggHitsForPlayer(pIdx){
 }
 
 function undo(){
+  try { window.SQSeason?.cancel(); } catch {}
   if(state.__sqCompletionSnapshot||state.__sqAcceptedGameReceipt){window.SQ_GAMEPLAY.notice('This completed board is frozen. Retry Finish Game or start the next game.');return;}
   if(window.__sqInitialOrderApplying) return;
   if (!state.history.length) {
@@ -1687,6 +1695,7 @@ function undo(){
     }
   }
 
+  try { window.SQSeason?.corrected(last); } catch {}
   state.history.pop();
   if (last && (last.type === 'absenceSkip' || last.type === 'absenceBullTimeout')) {
     try{
@@ -1754,6 +1763,7 @@ function undo(){
 }
 
 function missGo(){
+  try { window.SQSeason?.cancel(); } catch {}
   if(window.__sqInitialOrderApplying) return;
   if (state.finished || state.suddenDeath.active) return;
   if (typeof __sqVsShadowCurrentPlayerIsShadow === 'function' && __sqVsShadowCurrentPlayerIsShadow()) {
@@ -1944,6 +1954,7 @@ async function awardAndShowLeaderboard(){
     try{__sqVsShadowBlockPhase2C(__SQ_VS_SHADOW_COMPLETION_BLOCK_REASON);}catch(_){}return;
   }
   state.__sqAwardInFlight=true;const awardingState=state;
+  try { window.SQSeason?.refresh(); } catch {}
   const totals=state.players.map((_,i)=>totalScoreForPlayer(i));const max=Math.max(...totals);
   let winners=totals.map((t,i)=>t===max?i:null).filter(x=>x!==null);
   if(state._decider?.resolved&&typeof state._decider.winner==='number')winners=[state._decider.winner];
@@ -3048,6 +3059,7 @@ function __sqAdvanceAmendedInitialRound(pIdx,rIdx){
   return true;
 }
 async function __sqApplyInitialOrderAmendment(order,guard){
+  try { window.SQSeason?.cancel(); } catch {}
   if(window.__sqInitialOrderApplying) return false;
   const gate=__sqInitialOrderAmendEligibility();
   const unchanged=guard && Number(state.__gameToken||0)===guard.token &&
@@ -3404,6 +3416,7 @@ function __sqNewGamePlayerCountAllowed(){
   return false;
 }
 async function startNewGame(setOrder=false){
+  try { window.SQSeason?.cancel(); } catch {}
   if(state.__sqSecurityPreparing)return false;
   if (!__sqNewGamePlayerCountAllowed()) return false;
   try{ __sqClearFinalBullReturnRuntime(); }catch(_){ }
@@ -3466,6 +3479,7 @@ __sqAfterPaint(async ()=>{
     show('game');
     await buildEverythingChunked();
     updateUI();
+    try { window.SQSeason?.opened(); } catch {}
     if (!(typeof __sqIsVsShadowRuntime === 'function' && __sqIsVsShadowRuntime())) save();
   } finally {
     __sqHideGameLoadOverlay();
