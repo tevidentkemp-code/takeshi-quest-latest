@@ -1,4 +1,5 @@
 import '../tv-mode.js';
+import '../secondary-scorer.js';
 import '../postgame-flow.mjs';
 import '../postgame-hotfix.mjs';
 import '../xp-breakdown.mjs';

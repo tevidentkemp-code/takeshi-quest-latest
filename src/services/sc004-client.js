@@ -280,6 +280,26 @@ function createSc004Client({
         game_id: gameId, match_id: entry.body.match_id, request_id: entry.request_id,
       }));
     },
+    // The controller remains private to this closure. Only a single fixed
+    // Supabase RPC may exchange it for a short-lived, match-scoped pair.
+    async inviteScorer(matchId, { invite, owner, state }) {
+      const cached = refreshCredentials()[matchId];
+      if (!UUID.test(matchId) || cached?.match_id !== matchId ||
+          !CAPABILITY.test(cached?.capability || '')) throw new Sc004Error('controller_required');
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 6000);
+      try {
+        const response = await fetchImpl('https://vvfqumgtasuacpggdmxx.supabase.co/rest/v1/rpc/sq_secondary_scorer', {
+          method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
+          referrerPolicy: 'no-referrer', signal: abort.signal,
+          headers: { 'Content-Type': 'application/json', apikey: publicKey },
+          body: JSON.stringify({p_action:'invite',p_match:matchId,p_secret:cached.capability,
+            p_body:{invite,owner,state}})
+        });
+        if (!response.ok) throw new Sc004Error('scorer_unavailable');
+        return await response.json();
+      } finally { clearTimeout(timer); }
+    },
     hasController(matchId) {return UUID.test(matchId||'') && CAPABILITY.test(refreshCredentials()[matchId]?.capability||'');},
     controllerExpiry(matchId) {return refreshCredentials()[matchId]?.expires_at||null;},
     async logGo(matchId, body) {

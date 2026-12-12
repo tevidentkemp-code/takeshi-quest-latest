@@ -2448,6 +2448,7 @@ if (mlStartBtn) {
 
     // A new match must not inherit an earlier reservation or completed board.
     if (!window.SQ_GAMEPLAY.canDiscard()) return;
+    window.SQSecondary?.stop();
     window.SQ_GAMEPLAY.clearStartNotice();
     state = JSON.parse(JSON.stringify(baseState));
     state.players = built.map(p => {

@@ -518,6 +518,7 @@ function openGameCompleteDialog() {
     bdModal.focus();
   };
   const endMatchToClubhouse = () => {
+    window.SQSecondary?.stop();
     try {
       state = JSON.parse(JSON.stringify(baseState));
       save();

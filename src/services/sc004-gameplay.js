@@ -323,6 +323,7 @@
     if(!canDiscard())throw failure(new window.Sc004Error('pending_completion_required'));
     if(!st.__sqAcceptedGameReceipt){await client().command('cleanup_game',control.match_id,{game_id:control.game_id});
       if(!(st.match?.history||[]).length)await client().command('cleanup_match',control.match_id);}
+    window.SQSecondary?.stop();
     delete st.__sqGameControl;
   }
   window.SQ_SECURITY=Object.freeze({ready:async()=>client(),createPlayer:body=>client().createPlayer(body),admin:body=>client().admin(body),recoverLegacyMatch:(...args)=>client().recoverLegacyMatch(...args),command:(...args)=>client().command(...args),completeGame:(...args)=>client().completeGame(...args),pendingCompletions:()=>client().pendingCompletions(),createTraining:(...args)=>client().createTraining(...args),completeTraining:(...args)=>client().completeTraining(...args),retryTraining:id=>client().retryTraining(id),pendingTraining:()=>client().pendingTraining(),visit:body=>client().visit(body),retryCompletion:id=>client().retryCompletion(id)});

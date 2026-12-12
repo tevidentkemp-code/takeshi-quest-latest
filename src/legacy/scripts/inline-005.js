@@ -5360,6 +5360,7 @@ function openGameCompleteDialog() {
     bdModal.focus();
   };
   const endMatchToClubhouse = () => {
+    window.SQSecondary?.stop();
     try {
       state = JSON.parse(JSON.stringify(baseState));
       save();
@@ -8728,6 +8729,7 @@ if (mlStartBtn) {
 
     // A new match must not inherit an earlier reservation or completed board.
     if (!window.SQ_GAMEPLAY.canDiscard()) return;
+    window.SQSecondary?.stop();
     window.SQ_GAMEPLAY.clearStartNotice();
     state = JSON.parse(JSON.stringify(baseState));
     state.players = built.map(p => {
@@ -14200,7 +14202,10 @@ function __sqQuickEntryCommit(spec, count){
   try{
     const requested = Math.max(1, Math.min(3, Number(count || 1)));
     const startPlayer = Number(state.currentPlayer || 0);
-    const startRound = Number(state.currentRound || 0);
+    const scoringRound = () => window.SQSecondary?.paired()
+      ? __sqLiveRoundView(state.currentRound, state.currentPlayer).scoringRound
+      : Number(state.currentRound || 0);
+    const startRound = scoringRound();
     const startDart = Number(state.currentDart || 0);
     const maxFits = Math.max(0, 3 - startDart);
     result.requested = Math.min(requested, maxFits);
@@ -14210,12 +14215,18 @@ function __sqQuickEntryCommit(spec, count){
 
     for (let i=0; i<result.requested; i++){
       if (state.finished || state.suddenDeath?.active) break;
-      if (Number(state.currentPlayer) !== startPlayer || Number(state.currentRound) !== startRound) break;
+      if (Number(state.currentPlayer) !== startPlayer || scoringRound() !== startRound) break;
       const before = Array.isArray(state.history) ? state.history.length : 0;
       try{ window.__sqDmdHardClearQueue?.(); }catch(_){ }
       recordThrow(Object.assign({}, spec || {}));
       const after = Array.isArray(state.history) ? state.history.length : before;
       if (after <= before) break;
+      if (window.SQSecondary?.paired()) {
+        // Expiring an absence timer also appends history, without a dart.
+        const entry = state.history[before];
+        if (!entry?.throw || entry.player !== startPlayer || entry.round !== startRound ||
+            entry.dartIndex !== startDart + i) break;
+      }
       result.committed += 1;
     }
   }catch(_){ }
@@ -14294,7 +14305,7 @@ function __sqBindQuickEntryHold(btn, specFactory){
       if (commit){
         const hit=__sqQuickEntryOptionAt(e?.clientX, e?.clientY);
         const opt=hit ? options.find(o=>o.id===hit.dataset.qe) : null;
-        if (opt) __sqQuickEntryCommit(opt.spec, opt.count);
+        if (opt && (!gesture.scorerRev || gesture.scorerRev === window.SQSecondary?.revision())) __sqQuickEntryCommit(opt.spec, opt.count);
       }
     }
     __sqQuickEntryClose();
@@ -14311,6 +14322,7 @@ function __sqBindQuickEntryHold(btn, specFactory){
       const options=__sqQuickEntryOptions(baseSpec);
       if (!baseSpec || !options.length) return;
       gesture={
+        scorerRev:window.SQSecondary?.revision(),
         pointerId:e.pointerId,
         startX:e.clientX,
         startY:e.clientY,
@@ -14409,6 +14421,7 @@ function __sqBindMissBounceHold(btn){
     cancelled = false;
     pointerId = e.pointerId;
     const game = state;
+    const scorerRev = window.SQSecondary?.revision();
     const history = game.history;
     const token = game.__gameToken;
     const player = game.currentPlayer, round = game.currentRound, dart = game.currentDart;
@@ -14421,7 +14434,7 @@ function __sqBindMissBounceHold(btn){
     const commitHold = ()=>{
       if (commitPendingHold !== commitHold) return;
       clearHold();
-      if (cancelled || document.body?.dataset?.page !== 'game' || state !== game ||
+      if (cancelled || (scorerRev && scorerRev !== window.SQSecondary?.revision()) || document.body?.dataset?.page !== 'game' || state !== game ||
           state.__gameToken !== token || state.history !== history || history?.length !== historyLength ||
           state.currentPlayer !== player || state.currentRound !== round || state.currentDart !== dart ||
           state.players?.[player] !== actor){
@@ -14658,6 +14671,7 @@ function buildPad(){
     }catch(_){ }
   }
 
+  window.SQSecondary?.bindPad(__sqRunUndoActionWithDmd, __sqRunSkipActionWithDmd);
   if (!state.finished) {
     const r = ROUNDS[__sqLiveRoundView(state.currentRound,state.currentPlayer).scoringRound];
     if (!r) return;
@@ -14773,7 +14787,7 @@ function buildPad(){
 
     function __sqBindMissXButton(btn){
       __sqSetMissXLabel(btn);
-      btn.onclick = ()=>{ try{ window.__sqDmdHardClearQueue?.(); }catch(_){ } const n = __sqMissCountForCurrentThrow(); pressMissN(n); };
+      btn.onclick = ()=>{ try{ window.__sqDmdHardClearQueue?.(); }catch(_){ } const n = __sqMissCountForCurrentThrow(); if (window.SQSecondary?.paired()) __sqQuickEntryCommit({ kind:'Miss' }, n); else pressMissN(n); };
     }
 
     // ----- NUMBER ROUNDS (10–20) -----
@@ -14904,7 +14918,7 @@ function buildPad(){
 
       function __sqBindMissXButton(btn){
         __sqSetMissXLabel(btn);
-        btn.onclick = ()=>{ try{ window.__sqDmdHardClearQueue?.(); }catch(_){ } const n = __sqMissCountForCurrentThrow(); pressMissN(n); };
+        btn.onclick = ()=>{ try{ window.__sqDmdHardClearQueue?.(); }catch(_){ } const n = __sqMissCountForCurrentThrow(); if (window.SQSecondary?.paired()) __sqQuickEntryCommit({ kind:'Miss' }, n); else pressMissN(n); };
       }
       __sqBindMissXButton(x3);
 
@@ -17361,6 +17375,7 @@ window.__sqLiveV3Sync = function(){
 };
 
 function updateUI() {
+  window.SQSecondary?.changed();
   window.__sqTvModeSync?.();
   try {
   try{ if (typeof __sqSyncTurboVisualState === 'function') __sqSyncTurboVisualState(document.body?.dataset?.page || ''); }catch(_){}
@@ -19609,6 +19624,7 @@ async function awardAndShowLeaderboard(){
     const targetWins=state.match.targetWins||1;const countPlayed=state.match.history.length;
     const maxWins=state.match.wins.length?Math.max(...state.match.wins):0;
     const done=isVsShadow?countPlayed>=targetWins:maxWins>=targetWins;
+    if(done) window.SQSecondary?.stop();
     if(!isVsShadow&&done&&!state.match.completedLogged){logCompletedMatch();state.match.completedLogged=true;}
     state.gameAwarded=true;state.match.gameNumber=state.match.history.length+1;
     if(state.shadow){state.shadow.saveInFlight=false;state.shadow.saveFailed=false;state.shadow.lastSaveError='';}
@@ -19812,6 +19828,7 @@ function showLeaderboard() {
     newMatchBtn.classList.toggle('hidden', !matchDone);
     newMatchBtn.onclick = () => {
       // reset to the initial start screen, not Match Setup
+      window.SQSecondary?.stop();
       state = JSON.parse(JSON.stringify(baseState));
       save();
       if (typeof navigateToStartScreen === 'function') navigateToStartScreen();
@@ -21175,6 +21192,7 @@ function restartGame() {
   if(!window.SQ_GAMEPLAY.canDiscard())return;
   if (!__sqNewGamePlayerCountAllowed()) return;
   if (!confirm('Are you sure you want to restart this game? All progress will be lost.')) return;
+  window.SQSecondary?.stop();
   try{ if (typeof __sqClearVsShadowTimers === 'function') __sqClearVsShadowTimers('restartGame'); }catch(_){ }
   state.finished = false;
   state.suddenDeath = {active:false, participants:[], turnIndex:0, throws:[], round:1};
@@ -23615,7 +23633,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.22.0';
+  const RUNNING_VERSION = '0.23.0';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
