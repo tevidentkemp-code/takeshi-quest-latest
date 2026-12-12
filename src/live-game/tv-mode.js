@@ -37,7 +37,37 @@
   }
   let root, iframe, channel, receiverUrl, cache, pace, activeGame, frame, lastFrame;
   let pending = 0, tick = 0, trigger, menuObserver;
-  const asset = new URL('assets/tv/arcade.html?v=winter-arcade-2', document.baseURI);
+  const revision='winter-arcade-3';
+  const asset = new URL('assets/tv/arcade.html?v='+revision, document.baseURI);
+  let receiver;
+
+  // Start both blocking resources alongside the document on first TV use.
+  function warmDisplay() {
+    for (const [as,file] of [['style','arcade.css'],['script','arcade.js']]) {
+      const href=new URL(file+'?v='+revision,asset).href;
+      if (document.head.querySelector('link[rel="preload"][href="'+href+'"]')) continue;
+      const link=document.createElement('link');
+      Object.assign(link,{rel:'preload',as,href});
+      document.head.append(link);
+    }
+  }
+
+  function present() {
+    if (!root || !frame) return;
+    const opening=root.querySelector('.sq-tv-opening');
+    if (opening) {
+      opening.querySelector('strong').textContent=frame.names[frame.thrower]+' · '+frame.targets[frame.round];
+      opening.querySelector('span').textContent=frame.names.map((n,i)=>n+'  '+frame.totals[i]).join('   •   ');
+    }
+    const viewer=iframe.contentWindow;
+    if (!viewer?.showTvFrame || !viewer.setTvControls) return;
+    if (receiver!==viewer.document) {
+      viewer.setTvControls({score,settings:openSettings,bindMiss:__sqBindMissBounceHold,exit:disable});
+      receiver=viewer.document;
+    }
+    viewer.showTvFrame(frame);
+    opening?.remove();
+  }
 
   function displayDart(dart, round) {
     if (!dart) return null;
@@ -110,7 +140,7 @@
     if (signature !== lastFrame) {
       lastFrame = signature;
       frame = next;
-      iframe.contentWindow?.showTvFrame?.(frame);
+      present();
       channel?.postMessage({frame});
     }
     if (state.finished && !root.hidden) {
@@ -171,14 +201,16 @@
     root=document.createElement('section');
     root.id='sqTvModeOverlay';
     root.setAttribute('aria-label','Arcade TV');
-    root.innerHTML='<nav aria-label="TV controls"><button id="sqTvExit">Exit TV mode</button><button id="sqTvWatch">Spectator window</button><button id="sqTvFull">Fullscreen</button></nav><div class="sq-tv-frame"><iframe title="Live arcade scoreboard"></iframe></div>';
+    root.innerHTML='<nav aria-label="TV controls"><button id="sqTvExit">Exit TV mode</button><button id="sqTvWatch">Spectator window</button><button id="sqTvFull">Fullscreen</button></nav><div class="sq-tv-frame"><iframe title="Live arcade scoreboard"></iframe><div class="sq-tv-opening" role="status">Opening TV Mode<strong></strong><span></span></div></div>';
     iframe=root.querySelector('iframe');
-    iframe.src=asset.href;
-    iframe.onload=()=>{
-      if (!root || !iframe.contentWindow?.showTvFrame) return;
-      iframe.contentWindow.setTvControls({score,settings:openSettings,bindMiss:__sqBindMissBounceHold,exit:disable});
-      if (frame) iframe.contentWindow.showTvFrame(frame);
+    const display=iframe;
+    const ready=()=>{
+      if (display===iframe && receiver!==display.contentDocument) present();
     };
+    display.addEventListener('sq-tv-ready',ready);
+    display.onload=ready;
+    warmDisplay();
+    display.src=asset.href;
     root.querySelector('#sqTvExit').onclick=()=>disable();
     root.querySelector('#sqTvFull').onclick=()=>document.fullscreenElement ?
       document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
@@ -220,7 +252,7 @@
     if (!finished) channel?.postMessage({closed:true});
     channel?.close(); channel=null;
     if(document.fullscreenElement===document.documentElement)document.exitFullscreen?.();
-    root.remove(); root=null; iframe=null; lastFrame=null; frame=null; cache=null; pace=null; activeGame=null;
+    root.remove(); root=null; receiver=null; iframe=null; lastFrame=null; frame=null; cache=null; pace=null; activeGame=null;
     document.body.classList.remove('sq-tv-mode-on');
     if (!finished) trigger?.focus?.();
   }

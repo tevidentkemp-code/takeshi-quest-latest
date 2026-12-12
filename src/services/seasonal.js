@@ -49,24 +49,9 @@
   const blocked = () => window.__sqSecurityInputBlocked || state.__sqSecurityPreparing ||
     state.__sqAwardInFlight || (state.__sqCompletionSnapshot && !state.__sqAcceptedGameReceipt) ||
     document.querySelector('#sqSecurityStatus:not([hidden])');
-  // A Classic match can contain guests. Its setup and display variant are
-  // independent of whether the completed game qualifies for ranked records.
-  function classicMatch() {
-    if (typeof state === 'undefined' || !state?.match) return false;
-    const m = state.match;
-    if (state.__sqTournamentActive || state.__sqTournamentDraft || state.shadow?.mode ||
-        window.__sqIsTurboVisualRuntime?.() || window.__sqIsVsShadowRuntime?.()) return false;
-    for (const s of [state,m]) {
-      if (s.tournament || s.tournamentType || s.tournamentMatch || s.tournamentSize ||
-          s.forcePractice || s.isPractice || s.is_practice || s.practice === true || s.practiceType ||
-          s.practiceVsShadow || s.vsShadow || s.vs_shadow || (s.gameFormat && s.gameFormat !== 'match_play') ||
-          (s.gameVariant && s.gameVariant !== 'classic')) return false;
-      for (const value of [s.mode,s.gameMode,s.game_mode]) {
-        if (value && !['official','match','classic'].includes(value)) return false;
-      }
-    }
-    return m.mode === 'match' || m.mode === 'official' || m.mode === 'classic' || m.gameFormat === 'match_play';
-  }
+  // Presentation follows the visible game, independently of scoring eligibility.
+  const hasBoard = () => typeof state !== 'undefined' && Array.isArray(state?.history) &&
+    Array.isArray(state.players) && state.players.length > 0;
 
   const overlaySelector = '.modal-backdrop,.tr-overlay,.sq136-pl-bd,[data-sq-stats-mode]';
   const byId = id => document.getElementById(id);
@@ -87,16 +72,12 @@
 
   function surface() {
     const page = document.body.dataset.page;
-    if (overlay?.matches('.tr-overlay,#startGameModal,[id*="admin" i]') ||
-        overlay?.querySelector('.admin-menu-modal,.tr-modal')) return '';
-    if (overlay?.dataset.sqStatsMode === 'other') return '';
-    if (page === 'players') {
-      return window.__sqSelectedMode === 'match' && window.__sqSelectedMatchVariant === 'classic' ? 'setup' : '';
-    }
-    const playing = page === 'game' || page === 'leaderboard';
-    if (playing && !classicMatch()) return '';
-    if (overlay?.hasAttribute('data-sq-stats-mode')) return overlay.dataset.sqStatsMode === 'official' ? 'stats' : '';
-    if (!playing) return '';
+    if (overlay?.matches('[id*="admin" i]') || overlay?.querySelector('.admin-menu-modal')) return '';
+    if (overlay?.matches('.tr-overlay') || overlay?.querySelector('.tr-modal')) return 'training';
+    if (overlay?.hasAttribute('data-sq-stats-mode')) return 'stats';
+    if (page === 'players') return 'setup';
+    if (page === 'details') return overlay ? 'menu' : 'home';
+    if (page !== 'leaderboard' && (page !== 'game' || !hasBoard())) return '';
     if (overlay?.matches('.sq-decider-backdrop,.sq-shootoutcomplete-backdrop')) return 'shootout';
     if (overlay?.matches('.sq-gamecomplete-backdrop')) {
       if (overlay.querySelector('.sq-pg-match-win:not([hidden])')) return 'match';
@@ -125,7 +106,11 @@
   // One decorative pool, reparented only on a surface change. The scorer gets
   // a clipped strip below the DMD, not a moving layer over its data or buttons.
   function mount(next, host) {
-    const header = next === 'setup' ? edition?.parentNode : next === 'menu' ? host.querySelector(':scope > .modal') : null;
+    let header;
+    if (next === 'setup') {
+      header = edition?.parentNode;
+      if (!header && document.body.dataset.page === 'details') header = document.querySelector('#details .home-arcade-hero');
+    } else if (next === 'menu') header = host.querySelector(':scope > .modal');
     if (zone === next && pool?.parentNode === host && lamps?.parentNode === (header || pool)) return;
     clearPulse();
     if (!pool) {
@@ -135,7 +120,7 @@
       for (let i = 0; i < 18; i++) {
         const snow = document.createElement('i');
         snow.style.cssText = '--x:' + (3 + (i*41)%94) + '%;--y:' + (5 + (i*57)%90) +
-          '%;--drift:' + (i%2 ? -1 : 1)*(3 + i%7) + 'px;--fall:' + (5 + i%5) + 's;--offset:-' + (i*.71) + 's';
+          '%;--drift:' + (i%2 ? -1 : 1)*(3 + i%7) + 'px;--fall:' + (12 + i%7) + 's;--offset:-' + (i*1.33) + 's';
         pool.append(snow);
       }
       lamps = document.createElement('span');
@@ -203,10 +188,7 @@
     // Fetch static art with the screen, before the first interaction.
     // quiet() suppresses motion throughout the native game loader.
     const key = enabled() ? surface() : '';
-    const entry = enabled() && overlay?.id === 'startGameModal' && byId('matchClassicBtn');
-    root.toggleAttribute('data-winter-entry', !!entry);
-    const labelHost = entry ? entry.querySelector('.sg-opt-top') :
-      key === 'setup' ? document.querySelector('#players .ms-intake-heading') : null;
+    const labelHost = key === 'setup' ? document.querySelector('#players .ms-intake-heading') : null;
     if (edition && edition.parentNode !== labelHost) {
       edition.remove();
       edition = null;
@@ -232,7 +214,10 @@
     }
     if (root.dataset.winter !== motion()) root.dataset.winter = motion();
     if (root.dataset.winterScene !== key) root.dataset.winterScene = key;
-    if (motion() === 'Off' || quiet() || key === 'stats' || key === 'shootout') {
+    // Lists and setup confirmations keep static scenery. Do not composite
+    // animated layers under a blurred dialog or into a scrollable score table.
+    const staticDialog = overlay && !overlay.matches('#startGameModal,.tr-overlay,.sq-gamecomplete-backdrop,.sq-menu106-bd');
+    if (motion() === 'Off' || quiet() || key === 'shootout' || key === 'stats' || staticDialog) {
       clearEffects();
       return;
     }
@@ -259,7 +244,7 @@
   // Never infer a new result from a repaint or the creation of a hidden
   // match stage. Only the postgame controller knows which screen was shown.
   function stage(step, winner) {
-    if (!enabled() || !live() || !state.finished || !classicMatch()) return;
+    if (!enabled() || !live() || !state.finished || !hasBoard()) return;
     route();
     clearPulse();
     if (!Array.isArray(state.history)) return;
@@ -277,7 +262,7 @@
   }
 
   function onDart(player,round,slot,dart,entry) {
-    if (!enabled() || !live() || !classicMatch() || mode === 'Off' || document.hidden ||
+    if (!enabled() || !live() || !hasBoard() || window.__sqIsTurboVisualRuntime?.() || mode === 'Off' || document.hidden ||
         window.__sqSkipInProgress || state.__sqCatchUp?.active || scene) return;
     if (corrections.get(state.history)?.has(player+':'+round)) return;
     const last = state.history.at(-1);
@@ -287,7 +272,7 @@
     queueMicrotask(()=>{
       try {
         if (pendingDart !== last || last !== state.history?.at(-1) || last.throw !== dart ||
-            !live() || state.finished || overlay || !classicMatch() || quiet() || !enabled()) return;
+            !live() || state.finished || overlay || !hasBoard() || quiet() || !enabled()) return;
         pendingDart = null;
         const changed = state.currentPlayer !== player;
         const nextRound = state.currentRound !== round;
@@ -384,7 +369,7 @@
   function corrected(last) {
     // Corrections can precede a local selection or happen while it is cleared.
     if (!last?.throw || !Array.isArray(state.history)) return;
-    if (enabled() && live() && classicMatch()) {
+    if (enabled() && live() && hasBoard()) {
       if (!corrections.has(state.history)) corrections.set(state.history,new Set());
       corrections.get(state.history).add(last.player+':'+last.round);
     }
@@ -448,7 +433,7 @@
       // The router owns structural changes. During scoring only the Bull,
       // safety and player transitions can change the cabinet.
       if (lastPage !== 'game' || overlay?.isConnected === false) route();
-      else if (root.hasAttribute('data-winter') || classicMatch()) decorate();
+      else if (root.hasAttribute('data-winter') || hasBoard()) decorate();
     }
     if (!config) return;
     if (scene && (!safe(true) || Date.now() >= scene.until)) cancel();
@@ -461,7 +446,7 @@
     const active = index >= 0 && !blocked();
     // Keep the display identity contract unchanged. Send only the registered
     // thrower's identifier during an eligible occasion, never a roster lookup.
-    const winter = live() && classicMatch() && (!overlay || !!root.dataset.winter);
+    const winter = live() && hasBoard() && (!overlay || !!root.dataset.winter);
     const muted = !winter || quiet() || !!(overlay && !overlay.matches('.sq-gamecomplete-backdrop'));
     return {revision,finish,motion:motion(),winter,quiet:muted,
       matchWinner:winter && state.finished && root.dataset.winterScene === 'match' ? confirmedMatch.get(state.history) ?? null : null,
@@ -554,7 +539,6 @@
       if (setting) body.insertBefore(button,setting);
     }
     if (safe()) addReplay();
-    if (!classicMatch() && !config) { localPicker(body,addReplay); return; }
     const setting = document.createElement('label');
     setting.className = 'sq-season-motion';
     setting.textContent = 'Seasonal motion';
