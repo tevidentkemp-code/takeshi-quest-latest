@@ -41,6 +41,8 @@ function snapshot(allowMenu = false) {
   if (!st || document.hidden || document.body.dataset.page !== 'game' ||
       st.finished || st.suddenDeath?.active || window.__sqInitialOrderApplying ||
       window.__sqThrowOrderRevealPending || window.__sqSkipInProgress ||
+      document.querySelector('#gameLoadOverlay.isOn, .sq-throw-order-reveal') ||
+      (st.__sqGameControl?.mode === 'turbo' && window.__sqTurboPreStartArmed && !window.__sqTurboPreStartReleased) ||
       Date.now() < Number(window.__sqMissX3BusyUntil || 0) ||
       !window.SQ_GAMEPLAY?.canThrow() ||
       (typeof __sqVsShadowCurrentPlayerIsShadow === 'function' && __sqVsShadowCurrentPlayerIsShadow())) return null;

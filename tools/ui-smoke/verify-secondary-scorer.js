@@ -237,12 +237,16 @@ async function remote(test, code, repeat) {
   const {phone, owner} = test;
   const c = await synced(test);
   const count = code === 'Undo' ? -1 : code === 'all' ? 3 - c.d : repeat || 1;
-  if (repeat || code === 'BounceOut') await gesture(phone, repeat ? code : 'Miss', repeat);
-  else await phone.tap(button(code));
-  const receipt = await owner.waitForFunction(n => state.history.length === n && Date.now(), c.n + count);
+  // Both contexts share the host clock. Arm the frame observer before tapping
+  // so delayed touch compatibility events never inflate the measurement.
+  const [receipt] = await Promise.all([
+    owner.waitForFunction(n => state.history.length === n && Date.now(), c.n + count),
+    repeat || code === 'BounceOut' ? gesture(phone, repeat ? code : 'Miss', repeat) : phone.tap(button(code))
+  ]);
   const at = await receipt.jsonValue();
+  await receipt.dispose();
   const sent = await phone.evaluate(() => window.releaseAt);
-  if (sent && !repeat && !test.drop) samples.push(at - sent);
+  if (sent && !repeat && code !== 'BounceOut') samples.push(at - sent);
   await synced(test);
 }
 async function scoreOnlyOnPhone(test) {
@@ -256,6 +260,7 @@ async function scoreOnlyOnPhone(test) {
   await remote(test, 'Undo');
   await remote(test, 'S');
   await remote(test, 'D');
+  if (evidence) await owner.waitForTimeout(1800); // allow transient DMD feedback to finish
   await screenshot(owner, 'primary');
   await screenshot(phone, 'secondary');
   await remote(test, 'T');
