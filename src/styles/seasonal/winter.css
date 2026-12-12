@@ -150,3 +150,47 @@ html[data-winter] .sq-gc-arcade .sq-season-result {
 }
 #sqSeasonMessage span { display:block; color:white; font-size:11px; letter-spacing:.04em }
 html[data-winter] #players .ms-intake-kicker { min-height:25px; }
+
+/* Share the existing presentation slot. The active scene takes priority. */
+#sqSeasonIdentity {
+  position:absolute;
+  top:calc(100% - 4px);
+  left:50%;
+  transform:translateX(-50%);
+  pointer-events:none;
+  white-space:nowrap;
+  z-index:1;
+  border:1px solid #c59550;
+  background:#471424;
+  color:#ffe8b0;
+  font:800 11px/14px system-ui,sans-serif;
+  letter-spacing:.09em;
+  border-radius:8px;
+  padding:0 9px;
+}
+:has(> #sqSeasonMessage) > #sqSeasonIdentity { display:none; }
+.sq-season-file {
+  flex:none;
+  display:grid;
+  grid-template-columns:3fr 2fr;
+  gap:6px 8px;
+  padding:12px;
+  border-radius:13px;
+  background:#111f29;
+  border:1px solid #36524f;
+  color:var(--sq-snow);
+  font:700 15px/1.25 system-ui,sans-serif;
+}
+.sq-season-file strong, .sq-season-file output { grid-column:1/-1; }
+.sq-season-file output { font:500 12px/1.4 system-ui,sans-serif; color:#c2d6dc; }
+.sq-season-file button {
+  min-height:44px;
+  border-radius:9px;
+  font:inherit;
+  background:#192538;
+  color:white;
+  border:1px solid #577083;
+}
+.sq-season-file .sq-season-load { background:#16503e; border-color:#65b698; }
+.sq-season-file button:disabled { opacity:.55; }
+.sq-season-file button:focus-visible { outline:2px solid #ffdf96; outline-offset:2px; }

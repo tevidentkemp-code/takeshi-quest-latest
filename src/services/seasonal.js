@@ -1,5 +1,5 @@
 // Optional display only. Never read player metadata by name, or store a payload.
-// The public build has no occasion data. The host may supply plain text before boot.
+// The public build has no occasion data. Only accept plain data before boot or from the local file picker.
 (() => {
   'use strict';
   if (window.SQSeason || window.SQ_SEASONAL_DISABLED === true) return;
@@ -13,17 +13,20 @@
   const memory = new Set();
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+  const fields = ['id','start','end','title','line','label','icon','action','game','match','tribute','bull'];
   function validate(input) {
     try {
       if (!input || Object.getPrototypeOf(input) !== Object.prototype) return null;
       const copy = {};
-      for (const key of ['id','start','end','title','line','label','icon','action','game','match','tribute','bull']) {
+      if (Object.keys(input).length !== fields.length) return null;
+      for (const key of fields) {
         const value = Object.getOwnPropertyDescriptor(input, key)?.value;
-        if (typeof value !== 'string' || !value.trim() || value.length > 80 || /[<>\x00-\x1f]/.test(value)) return null;
+        if (typeof value !== 'string' || !value || value.trim() !== value || value.length > 80 ||
+            /[<>\p{Cc}\p{Cs}\u2028-\u202e\u2066-\u2069]/u.test(value) || /(?:https?|data|javascript):/i.test(value)) return null;
         copy[key] = value;
       }
       if (copy.title.length > 28 || copy.line.length > 36 || copy.bull.length > 24) return null;
-      if (!uuid.test(copy.id) || [...copy.icon].length > 4) return null;
+      if (copy.label.length > 20 || !uuid.test(copy.id) || [...copy.icon].length > 4) return null;
       for (const key of ['start','end']) {
         const ms = Date.parse(copy[key]);
         if (new Date(ms).toISOString() !== copy[key]) return null;
@@ -54,14 +57,16 @@
         (player.player_id && player.player_id !== player.id)) return null;
     return player.id;
   }
+  function uniquePlayer(id) {
+    const i = state.players.findIndex(p=>registered(p) === id);
+    return state.players.some((p,j)=>j !== i && registered(p) === id) ? -1 : i;
+  }
   function participant() {
     if (!inWindow() || !live() || typeof state === 'undefined' || !Array.isArray(state.players)) return -1;
     const m = state.match || {};
     if (document.querySelector('.tr-overlay') ||
         [state.mode,state.gameMode,m.mode,m.practiceType,m.gameVariant].some(v=>/training/i.test(v))) return -1;
-    const i = state.players.findIndex(p=>registered(p) === config.id);
-    if (i < 0 || state.players.some((p,j)=>j !== i && registered(p) === config.id)) return -1;
-    return i;
+    return uniquePlayer(config.id);
   }
   function safe(accepted = false) {
     return participant() >= 0 && !state.finished && !state.suddenDeath?.active &&
@@ -89,9 +94,12 @@
     document.getElementById('sqSeasonMessage')?.remove();
     sync();
   }
+  function presentationBar() {
+    return document.body.classList.contains('livev3-on') ? document.querySelector('.v3-topbar') : document.getElementById('floatHead');
+  }
   function present(kind, title, line, duration) {
     cancel();
-    const bar = document.body.classList.contains('livev3-on') ? document.querySelector('.v3-topbar') : document.getElementById('floatHead');
+    const bar = presentationBar();
     if (!bar) return;
     const message = document.createElement('span');
     message.id = 'sqSeasonMessage';
@@ -114,15 +122,18 @@
   const correctedVisits = new Set();
   const correctedSlots = new Set();
   function corrected(last) {
-    if (!config || !last?.throw || registered(state.players?.[last.player]) !== config.id) return;
-    correctedVisits.add(last.round);
-    correctedSlots.add(last.round+':'+last.dartIndex);
+    // Corrections can precede a local selection or happen while it is cleared.
+    if (!last?.throw || !freshHistory.has(state.history)) return;
+    const id = registered(state.players?.[last.player]);
+    if (!id) return;
+    correctedVisits.add(id+':'+last.round);
+    correctedSlots.add(id+':'+last.round+':'+last.dartIndex);
   }
   function accepted(player, round, slot, dart, entry, isBull) {
     if (!config || !revealed || !freshHistory.has(state.history) || participant() !== player) return;
-    const bull = isBull && !correctedSlots.has(round+':'+slot) && dart.kind === 'B' &&
+    const bull = isBull && !correctedSlots.has(config.id+':'+round+':'+slot) && dart.kind === 'B' &&
       ((dart.bull === 'Outer' && dart.points === 25) || (dart.bull === 'Inner' && dart.points === 50));
-    const visit = !correctedVisits.has(round) && slot === 2 && entry.roundTotal > 0 &&
+    const visit = !correctedVisits.has(config.id+':'+round) && slot === 2 && entry.roundTotal > 0 &&
       entry.darts.length === 3 && entry.darts.every(d=>d && d.kind !== 'Scratch');
     // Consume simultaneous milestones together. Never queue a suppressed scene.
     const firstBull = bull && claim('bull');
@@ -135,6 +146,15 @@
     let index = revealed ? participant() : -1;
     if (index >= 0 && (blocked() || window.__sqTurboTimerStatus?.().turbo ||
         window.__sqFinalBullReturnTimerActive?.(state.currentPlayer))) index = -1;
+    const label = document.getElementById('sqSeasonIdentity');
+    const bar = index >= 0 && index === state.currentPlayer && safe(true) ? presentationBar() : null;
+    if (label && label.parentNode !== bar) label.remove();
+    if (bar && !bar.contains(label)) {
+      const name = document.createElement('span');
+      name.id = 'sqSeasonIdentity';
+      name.textContent = config.label;
+      bar.append(name);
+    }
     const mark = document.getElementById('sqSeasonMarker');
     const selector = document.body.classList.contains('livev3-on') ?
       '.v3-side[data-p="'+index+'"] .v3-card' : '.v2ScoreBox[data-p="'+index+'"]';
@@ -183,11 +203,72 @@
     label.textContent = config.icon + ' ' + (winner !== i ? config.tribute : final ? config.match : config.game);
     host.append(label);
   }
+  let selection = 0;
+  function pickerStatus(message) {
+    const box = document.querySelector('.sq-season-file');
+    if (!box) return;
+    box.querySelector('output').textContent = message || (config ? 'Loaded until reload' : 'JSON · Up to 4 KB · Local only');
+    box.querySelector('.sq-season-clear').disabled = !config;
+  }
+  function localPicker(body, refreshReplay) {
+    const box = document.createElement('div');
+    box.className = 'sq-season-file';
+    box.innerHTML = '<strong>Local presentation</strong><output role="status"></output>' +
+      '<button type="button" class="sq-season-load">Load file</button>' +
+      '<button type="button" class="sq-season-clear">Clear</button>' +
+      '<input type="file" accept=".json,application/json" hidden>';
+    body.append(box);
+    const input = box.querySelector('input');
+    const load = box.querySelector('.sq-season-load');
+    function replace(next) {
+      cancel();
+      document.querySelectorAll('#sqSeasonIdentity,#sqSeasonMarker,.sq-season-result,.sq-season-replay').forEach(n=>n.remove());
+      config = next;
+      update();
+      refreshReplay();
+      pickerStatus();
+    }
+    load.onclick = () => { selection++; input.click(); };
+    box.querySelector('.sq-season-clear').onclick = () => {
+      selection++;
+      replace(null);
+      load.focus();
+    };
+    input.oncancel = () => { selection++; pickerStatus(); };
+    input.onchange = async () => {
+      const serial = ++selection;
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      const deadline = config?.end ?? finish;
+      pickerStatus('Reading file…');
+      box.querySelector('.sq-season-clear').disabled = false;
+      let next = null;
+      try {
+        if (file.size && file.size <= 4096 && /\.json$/i.test(file.name)) {
+          const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+          // Count object separators outside strings before JSON.parse collapses duplicate keys.
+          const separators = text.replace(/"(?:\\.|[^"\\])*"/g,'').match(/:/g);
+          if (separators?.length === fields.length) next = validate(JSON.parse(text));
+        }
+      } catch {} // Never surface the file name, parser error or contents.
+      if (serial !== selection || !box.isConnected || !enabled()) return;
+      const now = Date.now();
+      if (now >= deadline) { update(); return; }
+      if (!next || now < next.start || now >= next.end || !live() || !Array.isArray(state.players) || uniquePlayer(next.id) < 0) {
+        pickerStatus(config ? 'File rejected · Current file kept' : 'Check file, date and players');
+        return;
+      }
+      replace(next);
+    };
+    pickerStatus();
+  }
   function menu(body,addRow,close) {
     if (!enabled()) return;
     cancel();
     function addReplay() {
-      const button = addRow(body,{label:config.action,desc:'Replay greeting',onClick(){
+      if (!safe() || body.querySelector('.sq-season-replay')) return;
+      const button = addRow(body,{label:config.action,desc:revealed ? 'Replay greeting' : 'Show greeting',onClick(){
         if (!safe()) { button.remove(); return; }
         close();
         reveal(true);
@@ -207,10 +288,11 @@
       mode = select.value;
       write(preference,mode);
       update();
-      if (safe() && !body.querySelector('.sq-season-replay')) addReplay();
+      addReplay();
     };
     setting.append(select);
     body.append(setting);
+    localPicker(body,addReplay);
   }
   function update() {
     clearTimeout(boundary);
@@ -219,7 +301,8 @@
     if (replay && !safe()) replay.remove();
     if (!enabled()) {
       delete root.dataset.winter;
-      document.querySelectorAll('.sq-season-motion,.sq-season-result,#sqSeasonMarker,.sq-winter-trim').forEach(n=>n.remove());
+      document.querySelectorAll('.sq-season-file,#sqSeasonIdentity,.sq-season-motion,.sq-season-result,#sqSeasonMarker,.sq-winter-trim').forEach(n=>n.remove());
+      selection++;
       config = null;
       freshHistory = new WeakSet();
       observer.disconnect();
@@ -238,8 +321,9 @@
     }
     refresh();
     if (config && Date.now() >= config.end) {
+      selection++;
       config = null;
-      freshHistory = new WeakSet();
+      pickerStatus();
     }
     const now = Date.now();
     const next = [finish,config?.start,config?.end].filter(t=>t>now);
@@ -252,7 +336,7 @@
   // game may auto-open. Resume, tab activation and channel sync never do so.
   let opening = null;
   function opened() {
-    if (!config) return;
+    if (!enabled()) return;
     freshHistory = new WeakSet([state.history]);
     correctedVisits.clear();
     correctedSlots.clear();
@@ -260,14 +344,16 @@
   }
   const observer = new MutationObserver(records=>{
     if (records.some(r=>r.target.id==='gameLoadOverlay') &&
-        document.getElementById('gameLoadOverlay')?.classList.contains('sq-hide') && opening) {
+        document.getElementById('gameLoadOverlay')?.classList.contains('sq-hide') && config) {
       const fresh = opening === state.history;
       opening = null;
       if (fresh) reveal();
+      else if (revealed) marker(); // Restore current identity without replaying an earlier greeting.
     }
     if (scene && document.querySelector('.modal-backdrop:not(.hidden):not([hidden]),.tr-overlay')) cancel();
     const status = document.getElementById('sqSecurityStatus');
     if (status) observer.observe(status,{attributes:true,attributeFilter:['hidden'],childList:true});
+    if (config && records.some(r=>r.target === status)) marker();
     if (status && !status.hidden) {
       cancel();
       document.querySelectorAll('.sq-season-result,.sq-season-replay').forEach(n=>n.remove());
