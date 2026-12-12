@@ -77,7 +77,22 @@ async function lifecycle() {
   page.on('pageerror',e=>errors.push(e.message));
   try {
     await page.clock.setFixedTime(new Date(Date.parse(sample.start)+60000));
-    await page.addInitScript(c=>window.SQ_OCCASION=c,sample);
+    await page.addInitScript(c=>{
+      window.SQ_OCCASION=c;
+      // A fixture reload can interrupt WebKit preflight for these background
+      // reads. Resolve them in memory. All other traffic stays with the harness.
+      const request = window.fetch;
+      window.fetch = function(input, init) {
+        const url = new URL(input instanceof Request ? input.url : input, location.href);
+        const method = (init?.method || input?.method || 'GET').toUpperCase();
+        const scores = method === 'GET' && ['/rest/v1/high_scores','/rest/v1/high_scores_sp'].includes(url.pathname);
+        const rank = method === 'POST' && url.pathname === '/rest/v1/rpc/sq_rank_score';
+        if (url.hostname.endsWith('.supabase.co') && (scores || rank)) {
+          return Promise.resolve(new Response('[]',{headers:{'content-type':'application/json'}}));
+        }
+        return request.apply(this,arguments);
+      };
+    },sample);
     async function begin(late=false) {
       await H.boot(page,{settle:800});
       await page.evaluate(async ({id,late})=>{
