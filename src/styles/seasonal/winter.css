@@ -6,8 +6,8 @@ html[data-winter] {
   --sq-snow: #ddebf2;
   --sq-gilt: #e5bd76;
   --sq-pine: #174c3c;
-  --sq-swag: url(../../../assets/winter-garland.svg);
-  --sq-lamps: url(../../../assets/winter-lights.svg);
+  --sq-swag: url(../../../assets/winter-garland.webp);
+  --sq-lamps: url(../../../assets/winter-lights.webp);
   /* Single 900 × 360 export of winter-village.svg for repeated scorecard and TV paints. */
   --sq-village: url(../../../assets/winter-village.webp);
   --sq-stage: url(../../../assets/winter-stage.svg);
@@ -96,7 +96,7 @@ html[data-winter] #startGameModal .sg-opt {
     var(--sq-village) right center / cover no-repeat;
   border-color: #9e845a;
 }
-html[data-winter] #startGameModal .sg-opt-desc { color:#d8e5f3; text-shadow:0 1px 3px #000 }
+html[data-winter] #startGameModal .sg-opt:not(.sg-opt--turbo) .sg-opt-desc { color:#d8e5f3; text-shadow:0 1px 3px #000 }
 html[data-winter] .tr-overlay {
   background: var(--sq-swag) center top / min(100%,520px) 15px repeat-x,
     linear-gradient(#07132115 68%,#07132188),var(--sq-village) center bottom / 100% auto no-repeat,
