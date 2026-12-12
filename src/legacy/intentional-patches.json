@@ -78,10 +78,10 @@
     {
       "file": "src/legacy/scripts/inline-030.js",
       "originalSha256": "61b73c53decc19c753e284ff1212c031af3017eaf079a2583b2131dafa1d86cf",
-      "sha256": "2204b7219845ecb9dcb83cb85c75743d8b39ac4228de710a6bc0341eaf1b92fb",
-      "bytes": 28651,
-      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls",
-      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler.",
+      "sha256": "4a8529eca50ec14673e08bb60d9865e4740c673d04a11a555e7a3ef8751c5613",
+      "bytes": 28662,
+      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY",
+      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {

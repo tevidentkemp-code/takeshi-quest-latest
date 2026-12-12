@@ -96,7 +96,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.19.0';
+  const RUNNING_VERSION = '0.19.1';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -1850,7 +1850,7 @@ if(hsBody){
           try {
             const res = await window.sb
               .from(table)
-              .select('id,created_at,players,wins,history,total_games,target_wins')
+              .select('id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)')
               .in('id', ids);
             rows = (res && !res.error && Array.isArray(res.data)) ? res.data.slice() : [];
           } catch(_e) {
@@ -1948,10 +1948,15 @@ if(hsBody){
               skip(matchId, 'missing_players', { players_count: names.filter(Boolean).length });
               return;
             }
-            const matchTotals = Array.from({ length: names.length }, (_, idx) => {
-              if (Array.isArray(meta.matchTotals) && Number.isFinite(Number(meta.matchTotals[idx]))) return Number(meta.matchTotals[idx]);
-              return history.reduce((sum, h) => sum + Number((h && Array.isArray(h.totals)) ? (h.totals[idx] || 0) : 0), 0);
-            });
+            // Match history uses each game's throw order. Use the same identity
+            // mapping as Stats before breaking a tie for second or third place.
+            const matchTotals = history.some(game => game?.game_id)
+              ? mapCloudMatchRowToLocal({...meta, players:playersRaw, game_orders:meta.game_orders || group}).matchTotals
+              : meta.matchTotals || mapCloudMatchRowToLocal({...meta, players:playersRaw}).matchTotals;
+            if (!matchTotals) {
+              skip(matchId, 'unverified_player_order');
+              return;
+            }
             const order = names.map((name, idx) => ({ name: name || '?', idx, wins: wins[idx] || 0, total: matchTotals[idx] || 0 }))
               .sort((a,b) => (b.wins - a.wins) || (b.total - a.total) || String(a.name).localeCompare(String(b.name)));
             if (!order.length || order[0].wins < targetWins) {

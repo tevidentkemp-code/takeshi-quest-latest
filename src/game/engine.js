@@ -1883,18 +1883,14 @@ function __sqComputeGameMode(){
     const players = state.players || [];
     if (typeof window.__sqIsTurboRuntimeState === 'function' && window.__sqIsTurboRuntimeState(state)) return 'turbo';
     const forcePractice = !!(state.match && (state.match.forcePractice === true || state.match.mode === 'practice'));
-    let allRegistered = true;
-    try {
-      allRegistered = players.length ? players.every(p => !!__sqFindSavedPlayerMetaByName(p && p.name)) : false;
-    } catch(_) { allRegistered = false; }
-
+    const allRegistered = players.every(player => !!window.SQ_GAMEPLAY.playerId(player));
     if (forcePractice) return 'practice';
     if (players.length === 1) return 'practice';
     if (players.length >= 2 && !allRegistered) return 'practice';
     if (players.length >= 2 && allRegistered) return 'official';
     return 'practice';
   } catch(_) {
-    return ((state.players?.length || 0) >= 2) ? 'official' : 'practice';
+    return 'practice';
   }
 }
 
@@ -2149,7 +2145,8 @@ function showLeaderboard() {
   if (nextGameBtn) {
     nextGameBtn.classList.toggle('hidden', matchDone);
     nextGameBtn.onclick = () => {
-      if (!__sqNewGamePlayerCountAllowed()) return;
+      if (!__sqNewGamePlayerCountAllowed() || state.__sqSecurityPreparing) return;
+      if (state.__sqStartPending) { startNewGame(true); return; }
       if (isVsShadow) {
         const nextIndex = state.match?.history?.length || 0;
         const games = Array.isArray(state.shadow && state.shadow.games) ? state.shadow.games : [];
@@ -3434,7 +3431,7 @@ async function startNewGame(setOrder=false){
 
   const startingState=state;
   __sqShowGameLoadOverlay('Preparing secure game');
-  try{await window.SQ_GAMEPLAY.prepareNewGame();if(state!==startingState){__sqHideGameLoadOverlay();return false;}}catch(error){__sqHideGameLoadOverlay();return false;}
+  try{await window.SQ_GAMEPLAY.prepareNewGame({starting:true});if(state!==startingState){__sqHideGameLoadOverlay();return false;}}catch(error){__sqHideGameLoadOverlay();return false;}
 
   // A completed game pins the DMD to the scrolling GAME OVER scene. A new
   // game owns a fresh DMD lifecycle, so clear that presentation before any
@@ -3472,7 +3469,9 @@ async function startNewGame(setOrder=false){
   state.suddenDeath = {active:false,participants:[],turnIndex:0,throws:[],round:1};
   state.gameAwarded = false;
   ensureMatchAgg();
-  
+  delete state.__sqStartPending;
+  save();
+
 __sqShowGameLoadOverlay('Preparing Live Game');
 __sqAfterPaint(async ()=>{
   try{

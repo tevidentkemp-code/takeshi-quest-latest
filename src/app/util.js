@@ -3380,6 +3380,7 @@ function __sqIsRecoverableGameStateForLocalCache(o){
     if(!players.length) return false;
     // An unfinished Shadow board is recoverable presentation data too. The
     // secure runtime separately verifies or issues authority before any save.
+    if (o.__sqStartPending && !o.match?.completedLogged) return true;
     if(o.gameAwarded || o.__sqCompleted || o.match?.completedLogged) return false;
     if(o.finished || o.__sqGameCompleteOpen) {
       // Keep the reserved board through receipt recovery and local match award.
