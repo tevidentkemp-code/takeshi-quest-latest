@@ -16,10 +16,16 @@
       allowLocalFixture:cfg.allowLocalFixture===true});
     return transport;
   }
+  let noticeTimer;
   function notice(message,error){
+    clearTimeout(noticeTimer);
     let el=document.getElementById('sqSecurityStatus');
-    if(!el){el=document.createElement('div');el.id='sqSecurityStatus';el.className='cloud-status';el.setAttribute('role','status');el.style.cssText='position:fixed;top:auto;bottom:8px;left:8px;right:8px;display:block;pointer-events:auto;z-index:900000;background:var(--card,#171a2b);padding:12px;border:1px solid var(--warning,#ffcc66);border-radius:8px;font-size:13px';document.body.appendChild(el);}
-    el.textContent=message;el.hidden=!message;
+    if(!el){el=document.createElement('div');el.id='sqSecurityStatus';el.className='cloud-status';el.setAttribute('role','status');el.style.cssText='position:fixed;top:8px;bottom:auto;left:8px;right:8px;pointer-events:none;z-index:900000;background:var(--card,#171a2b);padding:12px;border:1px solid var(--warning,#ffcc66);border-radius:8px;font-size:13px';document.body.appendChild(el);}
+    // Keep Finish Game and the throw pad reachable. Only explicit recovery
+    // actions intercept taps, never the surrounding message or an empty bar.
+    el.textContent=message;
+    el.hidden=!message;
+    el.style.display=message ? 'block' : 'none';
     if(error) console.warn('[SQ] secure persistence',error.code||error.message);
   }
   let startNotice;
@@ -228,7 +234,7 @@
   function offerLegacyRecovery(){
     const st=current(),m=st?.match||{};if(m.securityVersion||!UUID.test(m.id||''))return;
     const status=document.getElementById('sqSecurityStatus');if(!status||status.querySelector('[data-sq-owner-recovery]'))return;
-    const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='OWNER RECOVERY';button.dataset.sqOwnerRecovery='1';
+    const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='OWNER RECOVERY';button.dataset.sqOwnerRecovery='1';button.style.pointerEvents='auto';
     button.onclick=async()=>{
       try{await window.SQ_ADMIN_AUTH.require();}catch(error){failure(error);return;}
       const series=m.mode==='match'||m.gameFormat==='match_play'||Number(m.targetWins)>1||m.tournament===true;
@@ -327,10 +333,27 @@
       if(st.__sqGameControl?.game_id===receipt.game_id){st.__sqAcceptedGameReceipt=receipt;if(st.finished&&!st.gameAwarded&&typeof awardAndShowLeaderboard==='function')await awardAndShowLeaderboard();}
     }
     for(const item of client().pendingTraining())await client().retryTraining(item.training_id);
-    await client().retryGoEvents();notice('Pending saves accepted.');
+    await client().retryGoEvents();
+    notice('Pending saves accepted.');
+    noticeTimer = setTimeout(() => notice(''), 2500);
   }
   window.SQ_RETRY_PENDING=()=>retryPending().catch(failure);
-  function pendingNotice(){try{if(client().pendingCompletions().length||client().pendingTraining().length){notice('A completed game or training session is queued for recovery.');const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='RETRY SAVE';button.onclick=window.SQ_RETRY_PENDING;document.getElementById('sqSecurityStatus').appendChild(button);}}catch(_){} }
+  function pendingNotice(){
+    try {
+      if (!client().pendingCompletions().length && !client().pendingTraining().length) return;
+    } catch (error) {
+      notice('Recovery storage is unavailable. Keep this tab open.', error);
+      return;
+    }
+    notice('A completed game or training session is queued for recovery.');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn';
+    button.style.pointerEvents = 'auto';
+    button.textContent = 'RETRY SAVE';
+    button.onclick = window.SQ_RETRY_PENDING;
+    document.getElementById('sqSecurityStatus').appendChild(button);
+  }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pendingNotice,{once:true});else setTimeout(pendingNotice,0);
   let renewing=false;
   async function heartbeat(){
