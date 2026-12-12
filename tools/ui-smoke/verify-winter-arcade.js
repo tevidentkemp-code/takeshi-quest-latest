@@ -32,12 +32,16 @@ const H = require('./harness');
     await ctx.routeWebSocket('**/*', s=>s.close());
     await page.clock.install({time:new Date('2027-01-05T23:55:00Z')});
     await H.boot(page,{settle:850});
-    assert.equal(await root.getAttribute('data-winter'),null);
+    assert.equal(await root.getAttribute('data-winter-scene'),'home');
+    assert.equal(await pool.count(),1);
+    assert.match(await page.locator('.home-arcade-hero').evaluate(el=>getComputedStyle(el,'::after').content),/CHRISTMAS EDITION/);
     await page.click('#startGameBtn');
+    assert.equal(await root.getAttribute('data-winter-scene'),'menu');
     await page.click('#questBtn');
-    await page.locator('#matchClassicBtn .sq-winter-edition').waitFor();
-    assert.equal(await root.getAttribute('data-winter'),null);
-    assert.equal(await pool.count(),0);
+    for (const id of ['matchClassicBtn','matchTurboBtn']) {
+      assert.match(await page.locator('#'+id).evaluate(el=>getComputedStyle(el).backgroundImage),/winter-village/);
+    }
+    assert.equal(await pool.count(),1);
     await page.click('#matchClassicBtn');
     await page.locator('.ms-intake-heading > .sq-winter-lamps').waitFor();
     assert.equal(await root.getAttribute('data-winter-scene'),'setup');
@@ -84,17 +88,17 @@ const H = require('./harness');
     assert.equal(art.length,requests);
     const snapshot = await page.evaluate(()=>{
       const original = state.match;
-      const off = patch=>{
+      const themed = patch=>{
         state.match = {...original,...patch};
         SQSeason.refresh();
-        return !document.documentElement.hasAttribute('data-winter') &&
-          !SQSeason.frame().winter && !document.querySelector('.sq-winter-fx,.sq-winter-lamps');
+        return document.documentElement.hasAttribute('data-winter') &&
+          SQSeason.frame().winter && document.querySelectorAll('.sq-winter-fx').length===1;
       };
-      const excluded = [{gameVariant:'turbo'},{mode:'practice'},{mode:'training'},{game_mode:'practice'},
+      const variants = [{gameVariant:'turbo'},{mode:'practice'},{mode:'training'},{game_mode:'practice'},
         {is_practice:true},{practiceType:'vsshadow'},{tournamentType:'knockout'},{mode:'other'}];
-      if (!excluded.every(off)) throw Error('excluded session was decorated');
+      if (!variants.every(themed)) throw Error('winter missing after game mode change');
       for (let i=0;i<8;i++) {
-        if (!off({forcePractice:true})) throw Error('stale decoration');
+        if (!themed({forcePractice:true})) throw Error('missing Practice artwork');
         state.match=original;
         SQSeason.refresh();
         if (document.querySelectorAll('.sq-winter-fx').length!==1) throw Error('unbounded decoration');
@@ -156,7 +160,7 @@ const H = require('./harness');
     await page.waitForFunction(()=>window.SQ_GAMEPLAY);
     assert.equal(await page.evaluate(()=>typeof window.SQSeason),'undefined');
     assert.deepEqual(errors,[]);
-    console.log('PASS Classic gate, setup, accepted darts, undo, geometry, mode isolation, motion, recovery, resume and expiry');
+    console.log('PASS Home, all modes, setup, accepted darts, undo, geometry, mode isolation, motion, recovery, resume and expiry');
   } finally {
     await browser.close();
   }

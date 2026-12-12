@@ -7,3 +7,12 @@ body.sq-tv-mode-on{overflow:hidden}
 body.sq-tv-mode-on #padBar{visibility:hidden!important}
 #sqTvModeOverlay[hidden]{display:none}
 #sqTvModeOverlay.menu-open{visibility:hidden}
+
+#sqTvModeOverlay .sq-tv-opening {
+  position:absolute; inset:0; pointer-events:none;
+  display:grid; place-content:center; gap:1rem; text-align:center;
+  padding:4vw; background:radial-gradient(ellipse at top,#16453f,#081428 76%);
+  color:#ffcd78; font-size:clamp(14px,1.6vw,24px); letter-spacing:.06em;
+}
+#sqTvModeOverlay .sq-tv-opening strong { font-size:clamp(24px,4vw,72px); color:#fff8de }
+#sqTvModeOverlay .sq-tv-opening span { color:#e0f7ff; white-space:pre-wrap; overflow-wrap:anywhere }

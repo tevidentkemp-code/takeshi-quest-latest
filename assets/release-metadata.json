@@ -5,11 +5,21 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.20.0",
-  "currentReleaseId": "FMS-20261020-V2",
+  "currentVersion": "0.20.1",
+  "currentReleaseId": "FMS-20261020-ALL",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.20.1",
+      "releaseId": "FMS-20261020-ALL",
+      "date": "2026-12-12",
+      "title": "Winter Arcade from the start",
+      "changes": [
+        "The winter village, lights and gentle snow now start on Home. Every game mode shares the festive artwork.",
+        "TV Mode shows the current scores while the full board loads."
+      ]
+    },
     {
       "version": "0.20.0",
       "releaseId": "FMS-20261020-V2",
