@@ -22,6 +22,17 @@
       ]
     },
     {
+      "version": "0.19.1",
+      "releaseId": "MATCH-RECOVERY",
+      "date": "2026-12-12",
+      "title": "Guest setup and match recovery",
+      "changes": [
+        "Spot duplicate names before starting and keep guests separate from saved players.",
+        "Retry interrupted starts and finishes without duplicating a game.",
+        "Continue after End Game, keep first-to settings from 1 to 5 and follow each player's scores when throw order changes."
+      ]
+    },
+    {
       "version": "0.19.0",
       "releaseId": "FMS-20261020",
       "date": "2026-12-12",

@@ -77,7 +77,13 @@ const H = require('./harness');
     await result.waitFor({state:'visible'});
     assert.equal(await page.evaluate(() => state._decider.winner),1);
     await result.getByRole('button',{name:'Close'}).click();
-    await page.getByRole('button',{name:'Finish Game → Leaderboard'}).click();
+    const finish = page.getByRole('button',{name:'Finish Game → Leaderboard'});
+    await page.evaluate(() => SQ_GAMEPLAY.notice('Pending saves accepted.'));
+    assert.equal(await finish.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+    }),true,'a recovery notice must leave Finish Game tappable');
+    await finish.click();
     await page.waitForFunction(() => state.gameAwarded && document.body.dataset.page==='leaderboard');
     const outcome = await page.evaluate(() => ({
       wins:state.match.wins, totals:state.match.history[0].totals, games:state.match.history.length

@@ -44,6 +44,10 @@ async function installSecurityFixture(context) {
       else if(action==='complete_game'){
         const slot=[...match.slots.values()].find(s=>s.game_id===body.game_id);
         if(!slot)deny();else{slot.status='completed';slot.receipt??={ok:true,id:slot.game_id,game_id:slot.game_id,match_id:body.match_id,created_at:now()};result=slot.receipt;}
+      }else if(action==='reset_game'){
+        const slot=[...match.slots.values()].find(s=>s.game_id===body.game_id);
+        if(!slot||slot.status==='completed')deny();
+        else{slot.status='pending';result={ok:true,...slot};}
       }else if(action==='cleanup_game'){const slot=[...match.slots.values()].find(s=>s.game_id===body.game_id);if(!slot||slot.status==='completed')deny();else{slot.status='cleaned';result={ok:true,game_id:slot.game_id};}}
       else if(action==='cleanup_match'){if([...match.slots.values()].some(s=>s.status==='completed'))deny();else{matches.delete(body.match_id);result={ok:true,match_id:body.match_id};}}
       else if(action==='log_go'||action==='revoke_controller')result={ok:true};
