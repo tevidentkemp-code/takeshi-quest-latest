@@ -526,10 +526,13 @@ function render(focusKey=false,effect=null,handover=false,resetName=false){
     ${controls?scorePad(target,finished):''}
   </div>`);
   if(motion){
-    for(const name of screen.querySelectorAll('.standings [data-player] .name')){
-      for(const pulse of name.getAnimations()){
-        if(pulse.animationName==='form-glow')pulse.startTime=Number(name.closest('tr').dataset.player)*-170;
-      }
+    // Read once before writing any start times. Alternating animation reads
+    // and phase writes forces a layout for each player on every dart.
+    const pulses=screen.querySelector('.standings').getAnimations({subtree:true});
+    for(const pulse of pulses){
+      if(pulse.animationName!=='form-glow')continue;
+      const name=pulse.effect?.target;
+      if(name?.matches('.name'))pulse.startTime=Number(name.closest('tr').dataset.player)*-170;
     }
   }
   if(!finished&&!state.paused){

@@ -8,7 +8,8 @@ html[data-winter], html[data-winter-entry] #matchClassicBtn {
   --sq-pine: #174c3c;
   --sq-swag: url(../../../assets/winter-garland.svg);
   --sq-lamps: url(../../../assets/winter-lights.svg);
-  --sq-village: url(../../../assets/winter-village.svg);
+  /* Single 900 × 360 export of winter-village.svg for repeated scorecard and TV paints. */
+  --sq-village: url(../../../assets/winter-village.webp);
   --sq-stage: url(../../../assets/winter-stage.svg);
   --sq-frost: radial-gradient(ellipse 22% 6px at 9% 0%, #f5fcff 22%, #b7e8ffd9 56%, transparent 78%),
     radial-gradient(ellipse 14% 8px at 93% -1px, #f5fcff 24%, #b7e8ffb3 58%, transparent 80%);

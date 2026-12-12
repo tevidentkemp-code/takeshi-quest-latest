@@ -9,7 +9,7 @@ const H = require('./harness');
   page.on('pageerror', e=>errors.push(e.message));
   page.on('response', r=>{
     const url = new URL(r.url());
-    if (url.origin === origin.origin && /winter-.*\.svg/.test(url.pathname)) {
+    if (url.origin === origin.origin && /winter-.*\.(svg|webp)/.test(url.pathname)) {
       art.push(url.pathname);
       if (!r.ok()) errors.push(url.pathname+' '+r.status());
     }

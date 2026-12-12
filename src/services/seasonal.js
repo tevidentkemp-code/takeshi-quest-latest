@@ -200,7 +200,9 @@
 
   function decorate() {
     const page = document.body.dataset.page;
-    const key = enabled() ? surface() : '';
+    // Keep the covered scorer out of the loading and broadcast paint paths.
+    const loading = page === 'game' && byId('gameLoadOverlay')?.classList.contains('isOn');
+    const key = enabled() && !loading ? surface() : '';
     const entry = enabled() && overlay?.id === 'startGameModal' && byId('matchClassicBtn');
     root.toggleAttribute('data-winter-entry', !!entry);
     const labelHost = entry ? entry.querySelector('.sg-opt-top') :
@@ -218,21 +220,20 @@
     }
     const entering = key === 'setup' && lastPage !== page;
     lastPage = page;
-    if (!key) {
-      clearEffects();
-      delete root.dataset.winter;
-      delete root.dataset.winterScene;
+    const tv = key && !overlay && document.body.classList.contains('sq-tv-mode-on');
+    if (!key || tv) {
+      // A hidden scorer repaint must not discard an accepted TV cue.
+      if (!tv || pool || motion() === 'Off' || quiet()) clearEffects();
+      if (root.hasAttribute('data-winter')) {
+        delete root.dataset.winter;
+        delete root.dataset.winterScene;
+      }
       return;
     }
     if (root.dataset.winter !== motion()) root.dataset.winter = motion();
     if (root.dataset.winterScene !== key) root.dataset.winterScene = key;
     if (motion() === 'Off' || quiet() || key === 'stats' || key === 'shootout') {
       clearEffects();
-      return;
-    }
-    if (document.body.classList.contains('sq-tv-mode-on') && !overlay) {
-      // A scorer repaint must not erase a cue awaiting the TV snapshot.
-      if (pool) clearEffects();
       return;
     }
     if (key === 'match' || key === 'game') {

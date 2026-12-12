@@ -533,10 +533,10 @@ body{margin:0;background:#090e23}
 .tv-settings{min-height:44px;min-width:44px}
 
 /* Winter Arcade broadcast. Keep the existing grid, canvases and row states.
-   The opaque TV hides the stage until a winner is confirmed. Load it once on
-   entry so no throw or winning dart has to fetch an image. */
+   Preload a single pixel behind the opaque TV so the winning dart needs
+   neither a new request nor a full-screen stage painted behind play. */
 .screen[data-winter]{
-  position:relative;background:#071321 url("../winter-stage.svg") center/contain no-repeat;
+  position:relative;background:#071321 url("../winter-stage.svg") center/1px 1px no-repeat;
 }
 .screen[data-winter] .tv{
   --line:#8c9d95;--soft-line:#294855;
@@ -581,7 +581,7 @@ body{margin:0;background:#090e23}
 .screen[data-winter] .centre{
   background:
     linear-gradient(180deg,#071321 0%,transparent 24%,transparent 79%,#081728 90%),
-    url("../winter-village.svg") center 81%/100% 43% no-repeat,
+    url("../winter-village.webp") center 81%/100% 43% no-repeat,
     radial-gradient(ellipse 70% 27% at 50% 29%,#245066,#071321 89%);
 }
 .screen[data-winter] .centre::before{
