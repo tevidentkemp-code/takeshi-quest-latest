@@ -102,8 +102,17 @@ async function device(browser, test, primary = false) {
   page.on('dialog', dialog => dialog.accept());
   page.on('pageerror', error => test.errors.push(String(error)));
   page.on('console', message => {
-    if (message.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_RESET/.test(message.text()))
-      test.errors.push(message.text());
+    if (message.type() !== 'error') return;
+    const source = message.location().url;
+    // During setOffline, WebKit also fails the existing background scores
+    // reads. Keep every script error and every failure outside that outage.
+    if (test.offline === page && source.startsWith(project + '/rest/v1/') &&
+        /ERR_INTERNET_DISCONNECTED|Failed to load resource: WebKit encountered an internal error/.test(message.text())) return;
+    if (source === project + rpc && /ERR_CONNECTION_RESET/.test(message.text()) && test.resetExpected) {
+      test.resetExpected = false;
+      return;
+    }
+    test.errors.push(message.text());
   });
   if (primary) await controlBridge(page, test);
   else await page.addInitScript(() => addEventListener('pointerup', () => {window.releaseAt = Date.now();}, true));
@@ -363,10 +372,12 @@ async function interleavings(test) {
   assert.equal((await cursor(owner)).n, 6);
   console.log('PASS dual input, delayed command, rapid taps, duplicate receipt and primary Undo');
 
+  test.offline = phone;
   await phone.context().setOffline(true);
   await paused(phone,'reconnecting');
   await owner.tap(single);
   await phone.context().setOffline(false);
+  test.offline = null;
   await synced(test);
   assert.equal((await cursor(owner)).n, 7);
   await hide(phone, true);
@@ -378,17 +389,20 @@ async function interleavings(test) {
   await paused(phone);
   await hide(owner, false);
   await synced(test);
+  test.offline = owner;
   await owner.context().setOffline(true);
   await paused(phone,'reconnecting');
   await owner.context().setOffline(false);
+  test.offline = null;
   await synced(test);
   // Lose an accepted submission's response. Read back the confirmed position
   // after reconnecting without issuing the command again.
   const sent = test.commands;
-  test.drop = true;
+  test.drop = test.resetExpected = true;
   await phone.tap(button('T'));
   await owner.waitForFunction(() => state.history.length === 9);
   await synced(test);
+  test.resetExpected = false;
   assert.equal(test.commands, sent + 1);
   await phone.reload();
   await synced(test);
