@@ -1,0 +1,138 @@
+@font-face {
+  font-family: SQOpening;
+  src: url('../../assets/tv/font-35b975ab97.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+html:has(#sqOpening[open]) {
+  overflow: hidden;
+}
+#sqOpening,
+#sqOpening::backdrop {
+  background: black;
+}
+#sqOpening {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: white;
+  isolation: isolate;
+  touch-action: manipulation;
+  user-select: none;
+}
+#sqOpening canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#sqOpening .sq-load {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font:
+    700 11px system-ui,
+    sans-serif;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  text-align: center;
+}
+#sqOpening .sq-load::after {
+  content: '';
+  display: block;
+  width: 114px;
+  height: 2px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, #ff681e 0 50%, #292b32 50%) right/200% 100%;
+  animation: sq-load 0.64s cubic-bezier(0.6, 0, 0.35, 1) forwards;
+}
+@keyframes sq-load {
+  to {
+    background-position: left;
+  }
+}
+#sqOpening button {
+  position: absolute;
+  cursor: pointer;
+  border: 0;
+  min-height: 44px;
+  margin: 0;
+  box-shadow: none;
+  border-radius: 0;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+#sqOpening button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 5px;
+}
+#sqOpening .sq-skip {
+  right: max(15px, env(safe-area-inset-right));
+  bottom: max(15px, env(safe-area-inset-bottom));
+  padding: 0 14px;
+  background: transparent;
+  color: white;
+  text-shadow: 0 1px 4px #000;
+  font:
+    800 12px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.15em;
+}
+#sqOpening .sq-play {
+  left: 50%;
+  top: 76%;
+  width: min(78vw, 55vh, 480px);
+  min-width: min(80vw, 225px);
+  height: min(17vw, 11vh, 94px);
+  padding: 0;
+  transform: translate(-50%, -50%) skewX(-12deg);
+  color: #0a0a12;
+  background: linear-gradient(110deg, #ff691b 8%, #ff9934 51%, #ff681b 92%);
+  box-shadow:
+    inset 0 2px #ffcb91,
+    0 4px #9e310b,
+    0 10px 34px #ff590044;
+  font:
+    800 clamp(23px, min(7.4vw, 5.45vh), 46px)/1 SQOpening,
+    Impact,
+    sans-serif;
+  transition: filter 0.15s;
+}
+#sqOpening .sq-play::after {
+  content: '';
+  display: inline-block;
+  margin-left: 0.48em;
+  border: 0.31em solid transparent;
+  border-left: 0.43em solid currentColor;
+  border-right: 0;
+}
+#sqOpening .sq-play:hover {
+  filter: brightness(1.15);
+}
+#sqOpening .sq-play:active {
+  filter: brightness(0.9);
+}
+#sqOpening [hidden] {
+  display: none !important;
+}
+#sqOpening[data-exit],
+#sqOpening[data-exit]::backdrop {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sqOpening .sq-load::after {
+    animation: none;
+  }
+  #sqOpening .sq-play {
+    transition: none;
+  }
+}

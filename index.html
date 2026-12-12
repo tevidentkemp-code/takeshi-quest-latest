@@ -60,6 +60,7 @@
 <script src="./src/legacy/scripts/halloween-effects.js" id="sq-halloween-effects"></script>
 <link rel="stylesheet" href="./src/styles/seasonal/halloween-effects.css" id="sq-halloween-effects-css">
 <link rel="stylesheet" href="./src/styles/seasonal/winter.css">
+<link rel="stylesheet" href="./src/styles/opening.css">
 <script defer src="./src/services/seasonal.js"></script>
 
 <link rel="stylesheet" href="./src/legacy/styles/inline-001.css" id="sq-critical-css">
@@ -130,11 +131,9 @@ TOC (CTRL+F)
 ===================================================================== -->
 
 <!-- >>> PATCH:SQ_BOOT_SPLASH_MARKUP_V2 START -->
-<div id="bootSplash" aria-hidden="false">
+<div id="bootSplash" aria-hidden="false" style="position:fixed;inset:0;background:#000;color:white;display:flex;align-items:center;justify-content:center">
   <div class="bsWrap">
-    <div class="bsLogo">SHATEKI<span>QUEST</span></div>
     <div class="bsSub">LOADING</div>
-    <div class="bsDots" aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
 </div>
 
@@ -762,6 +761,7 @@ TOC (CTRL+F)
 
 </head>
 <body data-page="details">
+<script src="./src/services/opening.js"></script>
 <!-- ===== @HTML:SCREENS ===== -->
 
   <!-- ===== @SEC:HTML:SCREENS ===== -->
