@@ -200,9 +200,9 @@
 
   function decorate() {
     const page = document.body.dataset.page;
-    // Keep the covered scorer out of the loading and broadcast paint paths.
-    const loading = page === 'game' && byId('gameLoadOverlay')?.classList.contains('isOn');
-    const key = enabled() && !loading ? surface() : '';
+    // Fetch static art with the screen, before the first interaction.
+    // quiet() suppresses motion throughout the native game loader.
+    const key = enabled() ? surface() : '';
     const entry = enabled() && overlay?.id === 'startGameModal' && byId('matchClassicBtn');
     root.toggleAttribute('data-winter-entry', !!entry);
     const labelHost = entry ? entry.querySelector('.sg-opt-top') :

@@ -61,6 +61,20 @@ html[data-winter] #players .sq-winter-edition {
   box-shadow: 0 2px 6px #0008;
 }
 
+/* Preload the result stage once at the stylesheet's own resolved URL.
+   Keep it entirely out of the full-page background's paint area. */
+html[data-winter]:not(.sq-halloween)::before {
+  content: "";
+  position: fixed;
+  left: -2px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--sq-stage) center / contain no-repeat;
+}
+
 /* Setup. A full-width illustrated cabinet crown over the same intake form. */
 html[data-winter] body[data-page="players"],
 html[data-winter] body[data-page="leaderboard"],
@@ -72,10 +86,7 @@ html[data-winter] .modal-backdrop:has(> .modal.menu-modal) {
     linear-gradient(180deg, #07132108 64%, #061524a1 96%),
     var(--sq-village) center bottom / min(100%, 1200px) min(40vw, 480px) no-repeat,
     radial-gradient(ellipse at 72% 0%, #184b47, transparent 52%),
-    linear-gradient(#071321, #0a192c 60%, #071321),
-    /* Warm the winner stage underneath the opaque background. Both the
-       source and bundled URL stay relative to this stylesheet. */
-    var(--sq-stage) 0 0 / 1px 1px no-repeat !important;
+    linear-gradient(#071321, #0a192c 60%, #071321) !important;
 }
 html[data-winter] #players .ms-intake-heading {
   display: flex;
@@ -156,8 +167,7 @@ html[data-winter] body[data-page="game"] {
   --sq-live-light: #e5bd76;
   --sq-live-trim: linear-gradient(90deg,#411125,#102b31 18%,#0d2429 75%,#174c3c);
   background: radial-gradient(ellipse at 70% 0%, #215342, transparent 58%),
-    linear-gradient(140deg, #421728, #071321 42%, #0a272b),
-    var(--sq-stage) 0 0 / 1px 1px no-repeat !important;
+    linear-gradient(140deg, #421728, #071321 42%, #0a272b) !important;
 }
 html[data-winter]:is([data-winter-scene="bull"],[data-winter-scene="shootout"]) body[data-page="game"] {
   --sq-live-light: #b7e8ff;
