@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050812">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Secondary Scorer · Shateki Quest</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../src/styles/live-game/classic-stage1.css">
+  <link rel="stylesheet" href="../../src/styles/live-game/v2-panel.css">
+  <link rel="stylesheet" href="./pad.css">
+  <script defer src="./pad.js"></script>
+  <script defer src="./transport.js"></script>
+  <script defer src="./client.js"></script>
+</head>
+<body class="livev2-on" data-page="game">
+  <main id="padBar">
+    <header>
+      <div id="brand">Shateki Quest</div>
+      <div id="turn" hidden>
+        <strong id="player" dir="auto"></strong>
+        <span>Target <b id="target"></b></span>
+        <span>Dart <b id="dart"></b></span>
+      </div>
+      <span id="status" role="status" data-status="connecting">CONNECTING</span>
+    </header>
+    <p id="message" role="status" hidden></p>
+    <section id="welcome">
+      <h1>Secondary scorer</h1>
+      <div id="instructions" hidden>
+        <p>Start scoring, then turn your phone sideways.</p>
+        <button id="start" type="button" disabled>Start scoring</button>
+        <p>Hold S, D or T and slide to repeat. Hold Miss for a bounce-out.</p>
+      </div>
+    </section>
+    <section id="throwpad" class="dtPadWrap" aria-label="Throwpad" hidden>
+      <button class="dtX3" type="button" disabled>Miss <span id="count"></span></button>
+      <div class="dtRight">
+        <div id="scores"></div>
+        <div class="dtActions">
+          <button class="dtActBtn miss" data-code="Miss" type="button" disabled>
+            <span class="dtIcon" aria-hidden="true">⊘</span>Miss
+          </button>
+          <button class="dtActBtn undo" data-code="Undo" type="button" disabled>
+            <svg class="dtIcon" viewBox="0 0 32 18" aria-hidden="true"><path d="M0 9 15 0v18zM16 9 31 0v18z"/></svg>Undo
+          </button>
+          <button class="dtActBtn skip" data-code="Skip" type="button" disabled>
+            <svg class="dtIcon" viewBox="0 0 32 18" aria-hidden="true"><path d="M16 9 1 0v18zM32 9 17 0v18z"/></svg>Skip
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

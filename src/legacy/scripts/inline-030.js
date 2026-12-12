@@ -109,6 +109,7 @@
   }
 
   function resetCurrentGameKeepPlayers(){
+    window.SQSecondary?.stop();
     try{
       try{ if(typeof __sqSanitizeVsShadowForGenericStart==='function') __sqSanitizeVsShadowForGenericStart('menu106-reset-current-game'); }catch(_){ }
       var players=Array.isArray(state.players)?state.players.slice():[];
@@ -396,6 +397,10 @@
         if(typeof window.__sqTvModeToggle==='function') window.__sqTvModeToggle(!__tvOn);
         else if(typeof toast==='function') toast('TV Mode unavailable');
       }catch(e){ try{console.warn('[SQ] TV Mode toggle failed',e);}catch(_){ } }
+    }});
+    if(window.SQSecondary) addRow(m.body,{ico:'tv',label:'SECONDARY SCORER',desc:window.SQSecondary.status(),cls:'orange',onClick:function(){
+      m.close();
+      window.SQSecondary.open(openModalShell('Secondary Scorer','Score from a second phone',window.__sqOpenGameMenu106));
     }});
     // SC-071 hides only the beta menu entry; experimental code/settings stay intact.
     var __addGate=__sqLateJoinEligibility();

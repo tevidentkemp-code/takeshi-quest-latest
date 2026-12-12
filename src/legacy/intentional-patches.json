@@ -33,10 +33,10 @@
     {
       "file": "src/legacy/scripts/inline-025.js",
       "originalSha256": "166a8d7964cc9e710e588d4e45269691cf37df0827d3a9e1fd81af30f70186ca",
-      "sha256": "615d530e9c57553a088a8dbdcc0feb679037f49d5fa2c4b59b2f9ff583a3a7ce",
-      "bytes": 6324,
-      "task": "SC-053 DMD pacing + motion polish",
-      "reason": "Tighten the live Fix95 MISS xN capture-owned visual sequence and preserve the actual current visit when filling remaining miss slots. Existing scored darts remain visible (for example T / X / X or S / D / X) while the new misses use the 75ms/125ms SNAP cadence.",
+      "sha256": "565dd933216f0b17d2332c5c26763b38eafc9f27f76d9ffc3efe457310abb0ef",
+      "bytes": 6518,
+      "task": "SC-053 DMD pacing + motion polish + SECONDARY-SCORER",
+      "reason": "Tighten the live Fix95 MISS xN capture-owned visual sequence and preserve the actual current visit when filling remaining miss slots. Existing scored darts remain visible (for example T / X / X or S / D / X) while the new misses use the 75ms/125ms SNAP cadence. Use the synchronous Live V2 Miss handler while paired.",
       "protectedBehaviour": "Presentation/timing only: the existing capture ownership, number of canonical Miss recordThrow calls, Undo/history, scoring totals, match state, Supabase, ranking, XP and game rules remain unchanged."
     },
     {
@@ -78,10 +78,10 @@
     {
       "file": "src/legacy/scripts/inline-030.js",
       "originalSha256": "61b73c53decc19c753e284ff1212c031af3017eaf079a2583b2131dafa1d86cf",
-      "sha256": "4a8529eca50ec14673e08bb60d9865e4740c673d04a11a555e7a3ef8751c5613",
-      "bytes": 28662,
-      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY",
-      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control.",
+      "sha256": "b38c9b1bd814e36dcd903991b4aa8f340aba514e61532e4480ab9344affa53d0",
+      "bytes": 28984,
+      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY + SECONDARY-SCORER",
+      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control. Add secondary phone pairing to the live menu and revoke it on reset.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {

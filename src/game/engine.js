@@ -1973,6 +1973,7 @@ async function awardAndShowLeaderboard(){
     const targetWins=state.match.targetWins||1;const countPlayed=state.match.history.length;
     const maxWins=state.match.wins.length?Math.max(...state.match.wins):0;
     const done=isVsShadow?countPlayed>=targetWins:maxWins>=targetWins;
+    if(done) window.SQSecondary?.stop();
     if(!isVsShadow&&done&&!state.match.completedLogged){logCompletedMatch();state.match.completedLogged=true;}
     state.gameAwarded=true;state.match.gameNumber=state.match.history.length+1;
     if(state.shadow){state.shadow.saveInFlight=false;state.shadow.saveFailed=false;state.shadow.lastSaveError='';}
@@ -2176,6 +2177,7 @@ function showLeaderboard() {
     newMatchBtn.classList.toggle('hidden', !matchDone);
     newMatchBtn.onclick = () => {
       // reset to the initial start screen, not Match Setup
+      window.SQSecondary?.stop();
       state = JSON.parse(JSON.stringify(baseState));
       save();
       if (typeof navigateToStartScreen === 'function') navigateToStartScreen();
@@ -3539,6 +3541,7 @@ function restartGame() {
   if(!window.SQ_GAMEPLAY.canDiscard())return;
   if (!__sqNewGamePlayerCountAllowed()) return;
   if (!confirm('Are you sure you want to restart this game? All progress will be lost.')) return;
+  window.SQSecondary?.stop();
   try{ if (typeof __sqClearVsShadowTimers === 'function') __sqClearVsShadowTimers('restartGame'); }catch(_){ }
   state.finished = false;
   state.suddenDeath = {active:false, participants:[], turnIndex:0, throws:[], round:1};

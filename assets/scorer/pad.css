@@ -1,0 +1,195 @@
+/* Keep the Live V2 skin and quick-entry menu. Only the layout changes on the remote. */
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+html { background:#050812; color-scheme:dark; -webkit-text-size-adjust:100% }
+body {
+  --gap:clamp(6px, 2vmin, 12px);
+  margin:0;
+  color:var(--sqClassicInk);
+  font:800 16px/1.15 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  text-transform:uppercase;
+  overscroll-behavior:none;
+}
+main {
+  display:flex;
+  flex-direction:column;
+  gap:var(--gap);
+  height:100vh;
+  height:100dvh;
+  padding:var(--gap);
+  padding-top:max(var(--gap), env(safe-area-inset-top));
+  padding-right:max(var(--gap), env(safe-area-inset-right));
+  padding-bottom:max(var(--gap), env(safe-area-inset-bottom));
+  padding-left:max(var(--gap), env(safe-area-inset-left));
+}
+header, #turn {
+  display:flex;
+  align-items:center;
+  gap:clamp(12px, 3vw, 48px);
+  white-space:nowrap;
+}
+header {
+  padding:1vmin var(--gap) 2vmin;
+  border-bottom:1px solid var(--sqClassicLine);
+}
+#turn { min-width:0; flex:1 }
+#turn span, #brand, #status {
+  color:var(--sqClassicMuted);
+  font-size:clamp(11px, 3.4vmin, 18px);
+  letter-spacing:.08em;
+}
+#player, #turn b {
+  color:var(--sqClassicInk);
+  font-size:clamp(18px, 6vmin, 36px);
+  letter-spacing:.01em;
+  vertical-align:middle;
+}
+#player {
+  flex:1;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  font-weight:900;
+}
+#turn b { margin-inline-start:3px }
+#turn #target, #brand { color:var(--sqClassicOrange) }
+#status {
+  color:#ffd18a;
+  margin-left:auto;
+  display:flex;
+  align-items:center;
+  gap:.6em;
+}
+#status::before {
+  content:'';
+  width:.65em;
+  height:.65em;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 9px currentColor;
+}
+#status[data-status="connected"] { color:#8ffab6 }
+#status[data-status="error"], #status[data-status="ended"] { color:#ff98a4 }
+#message, #welcome p {
+  margin:0;
+  color:#ffd18a;
+  font:600 clamp(14px, 4vmin, 20px)/1.4 system-ui, sans-serif;
+  text-align:center;
+  text-transform:none;
+  overflow-wrap:anywhere;
+}
+#welcome {
+  width:min(100%, 32rem);
+  margin:auto;
+  text-align:center;
+  padding:var(--gap);
+}
+h1 { margin:0 0 var(--gap); font-size:clamp(21px, 7vmin, 42px) }
+#welcome p { color:var(--sqClassicMuted); text-wrap:balance }
+button {
+  appearance:none;
+  -webkit-appearance:none;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:44px;
+  padding:2px;
+  gap:1vmin;
+  border:1px solid var(--sqClassicLine);
+  border-radius:12px;
+  background:var(--sqClassicPanel);
+  color:inherit;
+  font:900 clamp(14px, 5vmin, 32px)/1 system-ui, sans-serif;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  touch-action:none;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+button:focus-visible { outline:2px solid var(--sqClassicOrange); outline-offset:2px }
+button:disabled { opacity:.42; cursor:default }
+button:enabled:active { filter:brightness(1.18) }
+#start {
+  width:min(100%, 21rem);
+  margin:4vmin auto;
+  height:clamp(52px, 16vmin, 80px);
+  border:1px solid #ffbd86;
+  background:var(--sqClassicOrange);
+  color:#15110f;
+  box-shadow:0 5px 24px var(--sqClassicOrangeGlow);
+}
+.dtPadWrap, .dtRight, #scores, .dtActions { display:grid; gap:var(--gap); min-width:0 }
+.dtPadWrap {
+  flex:1;
+  grid-template-columns:17% minmax(0, 1fr);
+  min-height:112px;
+}
+.dtRight { grid-template-rows:1.65fr 1fr }
+.dtX3 { font-size:clamp(15px, 6.5vmin, 42px) }
+#count { font-size:1.6em; letter-spacing:0 }
+#scores, .dtActions { grid-template-columns:repeat(3, minmax(0, 1fr)) }
+.dtScoreRow button { font-size:clamp(32px, 15vmin, 104px) }
+.dtScoreRow button::after {
+  content:attr(data-score-label);
+  font-size:clamp(12px, 4vmin, 26px);
+  letter-spacing:.09em;
+}
+#scores.dtSectors {
+  grid-template-columns:repeat(10, minmax(44px, 1fr));
+  grid-template-rows:repeat(2, minmax(44px, 1fr));
+  overflow-x:auto;
+  touch-action:pan-x;
+}
+.dtNumBtn {
+  background:linear-gradient(#1a273d, var(--sqClassicPanel));
+  font-size:clamp(17px, 6vmin, 38px);
+  touch-action:pan-x;
+  letter-spacing:0;
+}
+/* Match the SC-038 bull colours installed by the live runtime. */
+#scores.dtBullRow:not(.dtScoreRow) { grid-template-columns:repeat(2, minmax(0, 1fr)) }
+#scores [data-code="Outer"] {
+  background:linear-gradient(#125c34, #08301d) !important;
+  border-color:#48e07c !important;
+  color:#bcffd2 !important;
+}
+#scores [data-code="Inner"] {
+  background:linear-gradient(#7e1b2a, #3e0a17) !important;
+  border-color:#ff4d5e !important;
+  color:#ffc1c8 !important;
+}
+svg.dtIcon { width:1.8em; height:1em; fill:currentColor }
+.miss .dtIcon { font-size:1.6em; line-height:.9 }
+.sq-quick-holding { outline:2px solid var(--sqClassicOrange); outline-offset:-4px }
+@media (max-width:620px) {
+  .dtPadWrap { grid-template-columns:74px minmax(0, 1fr) }
+  .dtX3 { font-size:16px }
+  #scores.dtSectors { gap:4px }
+}
+@media (max-width:566px) and (min-height:260px) {
+  #scores.dtSectors {
+    grid-template-columns:repeat(7, minmax(44px, 1fr));
+    grid-template-rows:repeat(3, minmax(44px, 1fr));
+  }
+}
+@media (max-height:260px) {
+  body { --gap:4px }
+  header { padding-block:0 3px }
+  .dtActBtn { flex-direction:row; gap:6px }
+}
+/* Browser fallback when orientation lock is unavailable or rotation is disabled. */
+@media (orientation:portrait) {
+  header { flex-wrap:wrap; gap:8px }
+  #turn { order:1; flex-basis:100%; gap:10px }
+  #turn b, #player { font-size:clamp(15px, 4.2vw, 22px) }
+  #turn span { font-size:10px }
+  .dtPadWrap { grid-template-columns:1fr; grid-template-rows:1fr minmax(0, 5fr); min-height:380px }
+  .dtX3 { flex-direction:row; gap:10px; font-size:5vmin }
+  .dtRight { grid-template-rows:2fr 1fr }
+  #scores.dtSectors { grid-template-columns:repeat(5, 1fr); grid-template-rows:repeat(4, 1fr); gap:var(--gap) }
+  .dtScoreRow button::after { font-size:3.5vw }
+}
