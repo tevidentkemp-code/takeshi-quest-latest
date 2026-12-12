@@ -516,6 +516,11 @@ body.livev2-on[data-page="game"] .sqMomentumRow.is-active .sqMomentumMeta{
 .livev2panel .v2Dot.done.miss,
 .livev2panel .v2VisitDot.done.miss{border-color:rgba(255,77,94,.7);background:rgba(255,77,94,.14);color:#ff8a97;}
 
+/* Only the live cell gets the full glow. Fade the edge, never the score. */
+body.livev2-on[data-page="game"] #liveV2Panel .v2Rows .v2Cell.thrower-history{
+  border-color:color-mix(in srgb, var(--sqClassicOrangeBorder) var(--sq-history-strength), transparent) !important;
+}
+
 /* The live round score cell is the sole home for target state. The score sits
    in the upper half and the original square indicators sit evenly below it. */
 body.livev2-on[data-page="game"] #liveV2Panel .v2Rows .v2Cell.liveRow{
