@@ -2,7 +2,14 @@
 // added to application source. Never use this helper for SEC-05 evidence.
 async function installSecurityFixture(context, {firstVisit = false} = {}) {
   // Gameplay tests start at Home. Opening acceptance opts into a fresh tab.
-  if (!firstVisit) await context.addInitScript(() => sessionStorage.setItem('sq.opening.entered', '1'));
+  if (!firstVisit) {
+    await context.addInitScript(() => {
+      // The spectator also opens sandboxed and local-file documents.
+      try {
+        if (window === window.top) sessionStorage.setItem('sq.opening.entered', '1');
+      } catch (_) {}
+    });
+  }
   await context.addInitScript(() => {
     const endpoint='https://sc004-ui-fixture.invalid/functions/v1/sq-match-control';
     window.SQ_SECURITY_CONFIG={...(window.SQ_SECURITY_CONFIG||{}),endpoint};
