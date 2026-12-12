@@ -76,6 +76,11 @@ html[data-winter] #details :is(.home-live-printer,.home-mini-printer) {
   border-color: #937955;
   background: var(--sq-lamps) center bottom / 100% 12px no-repeat, var(--sq-cabinet);
 }
+html[data-winter] #startGameModal.modal-backdrop,
+html[data-winter] .modal-backdrop:has(> .modal-throworder) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 html[data-winter] #startGameModal .sg-modal {
   --sq-swag-height: 21px;
   background: var(--sq-swag) top center / 100% 21px no-repeat, var(--sq-cabinet);
@@ -229,7 +234,7 @@ html[data-winter]:is([data-winter-scene="bull"],[data-winter-scene="shootout"]) 
 html[data-winter] body.livev2-on[data-page="game"] #game #floatHead {
   background: transparent !important;
 }
-html[data-winter] body[data-page="game"] #sqDmdWrap {
+html[data-winter] body[data-page="game"]:not(.sq-mode-turbo) #sqDmdWrap {
   border-color: var(--sq-live-light) !important;
   box-shadow: 0 0 0 2px #183e3b, 0 0 0 3px #b7e8ff70, 0 0 12px #ffc96344 !important;
 }

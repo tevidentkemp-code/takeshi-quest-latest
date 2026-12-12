@@ -74,6 +74,7 @@ html[data-winter] .modal:has(> .sq-winter-lamps) { position:relative }
 }
 .sq-winter-lamps em {
   width:38%;
+  left:50%;
   height:100%;
   transform:translateX(-50%);
   opacity:0;
@@ -94,6 +95,10 @@ html[data-winter] .modal:has(> .sq-winter-lamps) { position:relative }
 .sq-winter-fx:is([data-zone="match"],[data-zone="game"]) i:nth-child(3n)::before { content:"✦"; color:#e6faff }
 .sq-winter-fx[data-zone="match"] em { width:86% }
 @media (prefers-reduced-motion:no-preference) {
+  [data-winter="Standard"] .sq-winter-fx:is([data-zone="setup"],[data-zone="menu"]) i:nth-child(n+11),
+  [data-winter="Standard"] .sq-winter-lamps:is([data-zone="setup"],[data-zone="menu"]) b:nth-child(even) {
+    display:none;
+  }
   [data-winter="Standard"] .sq-winter-fx:is([data-zone="setup"],[data-zone="menu"]) i {
     top:0;
     animation:sq-flake var(--fall) linear var(--offset) infinite;
@@ -141,9 +146,9 @@ html[data-winter] .tr-overlay > .sq-winter-fx { position:absolute; pointer-event
     right:auto;
     width:3px;
     height:3px;
-    filter:opacity(.53);
+    box-shadow:none;
   }
-  html[data-winter="Standard"] body[data-page="game"]:has(.sq-winter-fx[data-zone="cabinet"]):not(:has(.sqTurboWarn,.sqTurboDanger))::after {
+  html[data-winter="Standard"]:is([data-winter-scene="live"],[data-winter-scene="bull"]) body[data-page="game"]:has(.sq-winter-fx[data-zone="cabinet"]):not(:has(.sqTurboWarn,.sqTurboDanger))::after {
     content:"";
     position:fixed;
     inset:-180px 0 0;

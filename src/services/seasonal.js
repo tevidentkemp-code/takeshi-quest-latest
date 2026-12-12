@@ -214,7 +214,10 @@
     }
     if (root.dataset.winter !== motion()) root.dataset.winter = motion();
     if (root.dataset.winterScene !== key) root.dataset.winterScene = key;
-    if (motion() === 'Off' || quiet() || key === 'shootout') {
+    // Lists and setup confirmations keep static scenery. Do not composite
+    // animated layers under a blurred dialog or into a scrollable score table.
+    const staticDialog = overlay && !overlay.matches('#startGameModal,.tr-overlay,.sq-gamecomplete-backdrop,.sq-menu106-bd');
+    if (motion() === 'Off' || quiet() || key === 'shootout' || key === 'stats' || staticDialog) {
       clearEffects();
       return;
     }
