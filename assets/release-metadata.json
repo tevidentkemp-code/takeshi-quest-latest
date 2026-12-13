@@ -5,11 +5,20 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.23.0",
-  "currentReleaseId": "SECONDARY-SCORER",
+  "currentVersion": "0.23.1",
+  "currentReleaseId": "APP-ICON-1213",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.23.1",
+      "releaseId": "APP-ICON-1213",
+      "date": "2026-12-13",
+      "title": "Shateki dart app icon",
+      "changes": [
+        "Use the new orange dart icon in desktop browser tabs and when adding Shateki to the iPhone Home Screen."
+      ]
+    },
     {
       "version": "0.23.0",
       "releaseId": "SECONDARY-SCORER",
