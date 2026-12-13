@@ -2,6 +2,7 @@
 // Never place a dev panel or an offline mock inside the public dist build.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 
 const root=process.cwd();
@@ -27,13 +28,16 @@ assertOne(raw,'<html lang="en">\n<head>','document root head');
 assertOne(raw,'</body>','document body');
 if(raw.includes('__SQ_TEST_LAB')||raw.includes('/lab/network-guard.js'))
   fail('production build was contaminated by Test Lab code');
-const fixture=fs.readFileSync(fixtureFile,'utf8');
-const begin='await context.addInitScript(() => {';
-const finish='\n  });\n}';
-assertOne(fixture,begin,'existing security fixture callback');
-assertOne(fixture,finish,'existing security fixture closure');
-const inner=fixture.slice(fixture.indexOf(begin)+begin.length,fixture.indexOf(finish));
-if(!inner.includes('sc004-ui-fixture.invalid')||!inner.includes("else if(action==='reserve_game')"))
+const {installSecurityFixture}=createRequire(import.meta.url)(fixtureFile);
+const callbacks=[];
+// The shared harness normally skips the startup intro in its own tests.
+await installSecurityFixture({
+  async addInitScript(callback){callbacks.push(callback);}
+},{firstVisit:true});
+if(callbacks.length!==1||typeof callbacks[0]!=='function')
+  fail('expected exactly one offline transport callback');
+const offlineControl=callbacks[0].toString();
+if(!offlineControl.includes('sc004-ui-fixture.invalid')||!offlineControl.includes("action==='reserve_game'"))
   fail('offline SC004 fixture contract changed; inspect before rebuilding');
 
 const bootstrap=[
@@ -57,7 +61,7 @@ for(const [source,dest] of sources){
   fs.copyFileSync(path.join(root,source),path.join(lab,'lab',dest));
 }
 fs.writeFileSync(path.join(lab,'lab','offline-control.js'),
-  '// SC-060: extracted exactly from existing UI security fixture; never production.\n(function(){\n'+inner+'\n})();\n','utf8');
+  '// SC-060: registered by the shared UI security fixture; never production.\n('+offlineControl+')();\n','utf8');
 let sha=process.env.VERCEL_GIT_COMMIT_SHA||process.env.GITHUB_SHA||'';
 if(!sha){try{sha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();}catch(_){}}
 if(!/^[0-9a-f]{40}$/.test(sha))sha='unknown';
