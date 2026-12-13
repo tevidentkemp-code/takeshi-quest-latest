@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npm ci",
+  "installCommand": "npm ci --prefix scripts --ignore-scripts && npm ci --ignore-scripts --no-audit --no-fund",
   "buildCommand": "npm run build && node scripts/build-test-lab.mjs",
   "outputDirectory": "test-lab-dist",
   "headers": [
