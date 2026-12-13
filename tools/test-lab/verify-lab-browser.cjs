@@ -41,18 +41,25 @@ const { chromium,webkit }=require('../ui-smoke/node_modules/playwright');
       return {
         overflow: document.documentElement.scrollWidth - innerWidth,
         visible: visible.length,
+        ids: visible.map(element => element.id || element.innerText.trim().slice(0, 16)),
         small: small.map(element => element.id || element.getAttribute('aria-label') ||
           element.textContent.trim().slice(0, 20))
       };
     });
     await page.screenshot({ path: '/tmp/sq-ios-' + type + '-' + width + '-' + screen + '.png' });
     console.log('Mobile layout', type, width, screen, JSON.stringify(layout));
+    assert.ok(layout.visible > 1, 'Scoring screen is obscured');
     assert.equal(layout.overflow, 0, 'Page scrolls horizontally');
   }
   page.on('pageerror',e=>errors.push(String(e).slice(0,220)));
   try{
     await page.goto(base+'/index.html',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__SQ_TEST_LAB?.active&&!!window.__SQ_TEST_LAB_PANEL,{timeout:15000});
+    const opening = page.locator('#sqOpening[open]');
+    if (await opening.count()) {
+      await opening.locator('.sq-play').tap();
+      await opening.waitFor({ state: 'detached' });
+    }
     const identity=await page.evaluate(()=>{
       const root=document.getElementById('sq060-test-lab-root');
       const dom=root?.shadowRoot;
