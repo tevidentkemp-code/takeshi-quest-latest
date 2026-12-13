@@ -1,5 +1,7 @@
 name: SC-060 isolated Test Lab QA
 on:
+  push:
+    branches: [qa/sc060-ios-browser-9dc139c]
   pull_request:
     branches: [main]
     paths:
@@ -81,7 +83,9 @@ jobs:
           python3 -m http.server 8130 --bind 127.0.0.1 --directory test-lab-dist >/tmp/sc060-testlab-http.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" || true' EXIT
-          SQ_BROWSER=${{ matrix.browser }} node tools/test-lab/verify-lab-browser.cjs
+          for width in 390 320 430; do
+            SQ_WIDTH=$width SQ_BROWSER=${{ matrix.browser }} node tools/test-lab/verify-lab-browser.cjs
+          done
       - name: Keep browser test receipt
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -90,4 +94,5 @@ jobs:
           retention-days: 14
           path: |
             /tmp/sc060-testlab-http.log
+            /tmp/sq-ios-*.png
             test-lab-dist/lab/build-info.json

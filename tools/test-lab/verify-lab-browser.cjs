@@ -8,7 +8,10 @@ const { chromium,webkit }=require('../ui-smoke/node_modules/playwright');
   const type=process.env.SQ_BROWSER||'chromium';
   if(!['webkit','chromium'].includes(type))throw Error('Unsupported browser '+type);
   const browser=await ({webkit,chromium}[type]).launch();
-  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  const width = Number(process.env.SQ_WIDTH || 390);
+  const height = {320:568,390:844,430:932}[width];
+  assert.ok(height, 'Unsupported iPhone size');
+  const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const base='http://127.0.0.1:8130';
   const blocked=[],errors=[];
   const umd=path.join(__dirname,'../ui-smoke/node_modules/@supabase/supabase-js/dist/umd/supabase.js');
@@ -21,6 +24,31 @@ const { chromium,webkit }=require('../ui-smoke/node_modules/playwright');
     return route.abort('failed');
   });
   const page=await ctx.newPage();
+  async function inspectLayout(screen) {
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await page.evaluate(() => {
+      const controls = Array.from(document.querySelectorAll('button, [role="button"]'));
+      const visible = controls.filter(element => {
+        const box = element.getBoundingClientRect();
+        return box.width && box.height && box.bottom > 0 && box.top < innerHeight &&
+          getComputedStyle(element).visibility === 'visible' &&
+          element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+      const small = visible.filter(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.width < 44 || rect.height < 44;
+      });
+      return {
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        visible: visible.length,
+        small: small.map(element => element.id || element.getAttribute('aria-label') ||
+          element.textContent.trim().slice(0, 20))
+      };
+    });
+    await page.screenshot({ path: '/tmp/sq-ios-' + type + '-' + width + '-' + screen + '.png' });
+    console.log('Mobile layout', type, width, screen, JSON.stringify(layout));
+    assert.equal(layout.overflow, 0, 'Page scrolls horizontally');
+  }
   page.on('pageerror',e=>errors.push(String(e).slice(0,220)));
   try{
     await page.goto(base+'/index.html',{waitUntil:'domcontentloaded'});
@@ -50,10 +78,12 @@ const { chromium,webkit }=require('../ui-smoke/node_modules/playwright');
     await page.evaluate(()=>window.__SQ_TEST_LAB_PANEL.run('quick2'));
     const first=await page.evaluate(()=>({count:state.players.length,screen:document.body.dataset.page,controlled:window.SQ_GAMEPLAY?.hasCachedController(state)}));
     assert.deepEqual(first,{count:2,screen:'game',controlled:true},'2-player lab QuickStart not playable');
+    await inspectLayout('two');
     await page.evaluate(()=>window.__SQ_TEST_LAB_PANEL.run('quick5'));
     const max=await page.evaluate(()=>({count:state.players.length,screen:document.body.dataset.page}));
     assert.deepEqual(max,{count:5,screen:'game'},'canonical five-player Lab stress setup failed');
     assert.equal(blocked.length,0,'An actual Supabase network request escaped the Lab guard');
+    await inspectLayout('five');
     const resetKey=await page.evaluate(()=>window.__SQ_TEST_LAB_PANEL.run('reset').catch(()=>{}));
     // A reload after Reset is expected; the TEST banner and guard must reappear.
     await page.waitForFunction(()=>window.__SQ_TEST_LAB?.active&&!!window.__SQ_TEST_LAB_PANEL,{timeout:15000});
