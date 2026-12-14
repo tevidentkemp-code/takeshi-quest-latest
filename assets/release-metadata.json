@@ -5,11 +5,22 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.24.0",
-  "currentReleaseId": "STUDIO-SETUP",
+  "currentVersion": "0.25.0",
+  "currentReleaseId": "STUDIO-VIDE",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.25.0",
+      "releaseId": "STUDIO-VIDE",
+      "date": "2026-12-14",
+      "title": "Game Select and live updates",
+      "changes": [
+        "Tap New Game to choose Classic, Turbo or Practice. Continue Game appears below it when you have a match to finish.",
+        "VIDE types each update at the bottom and scrolls earlier lines upwards. Pause and resume at any point.",
+        "Match results sit beside the game type. Personal bests and records appear below the scores that earned them."
+      ]
+    },
     {
       "version": "0.24.0",
       "releaseId": "STUDIO-SETUP",

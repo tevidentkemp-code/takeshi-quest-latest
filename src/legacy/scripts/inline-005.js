@@ -23645,7 +23645,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.24.0';
+  const RUNNING_VERSION = '0.25.0';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -25064,7 +25064,7 @@ if(hsBody){
               const seasonal = `${mode} match result: ` + match.placements.map(p => `${lpPlace(p.medal)} ${__sqHalloweenNickname({name:p.name})}`).join(', ');
               __sqSetHalloweenLabel(el, lpDisplayText(line), seasonal);
             }
-	          lpAppendTextSpan(el, 'lp-result-chip', match.label);
+	          lpAppendTextSpan(el, 'lp-result-chip', match.label).dataset.mode = match.abbr === 'TBO' ? 'turbo' : 'classic';
           lpAppendTextSpan(el, 'lp-mode-sep', '—');
 	          const wrap = lpAppendTextSpan(el, 'lp-medal-list', '');
 	          match.placements.forEach(p => {
@@ -25891,8 +25891,10 @@ if(hsBody){
         try { st.displayLines.shift(); } catch(_e){ st.displayLines = st.displayLines.slice(1); }
         st.displayLines.push(nextLine);
 
-        // Animate the physical shift, then repaint + type last line
-        lpSmoothShiftUp(tbody, rowH, 520, () => {
+        // Studio animates the visible rows. Commit one structured line to
+        // its hidden source instead of sending partial text through the bridge.
+        const studio = document.body.classList.contains('sq-studio');
+        lpSmoothShiftUp(tbody, rowH, studio ? 0 : 520, () => {
           const rows2 = Array.from(tbody.querySelectorAll('tr.lp-row'));
           if (rows2.length !== LP_VISIBLE) {
             lpEnsureRows(st.displayLines);
@@ -25915,11 +25917,13 @@ if(hsBody){
 	          const lastSp = lastRow.querySelector('.lp-ellipsis');
 	          if (lastSp) {
 	            lastSp.textContent = '';
-	            // slower typing
-	            const lastLine = st.displayLines[LP_VISIBLE - 1];
-	            const fast = (()=>{ try{ return lpIsRecordLine(lastLine) || lpIsRoundPBLine(lastLine)
-              || lpIsGamePBLine(lastLine) || lpIsAlertLine(lastLine) || lpIsBeerAlertLine(lastLine); }catch(_e){ return false; } })();
-	            lpTypeLine(lastSp, lastLine, fast ? 8 : 22, lpFitRowsToViewport);
+              const lastLine = st.displayLines[LP_VISIBLE - 1];
+              if (studio) lpSetLineContent(lastSp, lastLine);
+              else {
+                const fast = lpIsRecordLine(lastLine) || lpIsRoundPBLine(lastLine)
+                  || lpIsGamePBLine(lastLine) || lpIsAlertLine(lastLine) || lpIsBeerAlertLine(lastLine);
+                lpTypeLine(lastSp, lastLine, fast ? 8 : 22, lpFitRowsToViewport);
+              }
               requestAnimationFrame(lpFitRowsToViewport);
 	          } else {
               lpFitRowsToViewport();
@@ -26484,11 +26488,19 @@ document.addEventListener('DOMContentLoaded', () => {
 // Replaces any previous setCloudStatus to remove text and show a single coloured dot.
 
 // >>> PATCH:SQ_BOOT_SPLASH_HIDE_V1 START
-function __sqHideBootSplash(){
+function __sqHideBootSplash(force = false){
   try{
     const el = document.getElementById('bootSplash');
     if (!el) return;
     if (el.classList.contains('sq-hide')) return;
+    // A fast cloud read can finish before the Home frame has connected.
+    // Keep the original two-second escape hatch if that frame fails to load.
+    if (!force && !document.body.classList.contains('sq-studio') &&
+        (!document.body.dataset.page || document.body.dataset.page === 'details') &&
+        location.protocol !== 'file:' && new URLSearchParams(location.search).get('setup') !== 'legacy') {
+      el.dataset.waitForSetup = 'true';
+      return;
+    }
     // allow one paint so we don't fight initial render
     requestAnimationFrame(()=>{ try{ el.classList.add('sq-hide'); }catch(_){ } });
     // fully remove later to free memory / hit-testing
@@ -26500,7 +26512,7 @@ function __sqHideBootSplash(){
 // Safety: never let the boot splash trap the UI if cloud status never resolves.
 // (Cloud check continues in background; start screen should still be usable.)
 try{
-  setTimeout(()=>{ try{ __sqHideBootSplash(); }catch(_){ } }, 2000);
+  setTimeout(()=>{ try{ __sqHideBootSplash(true); }catch(_){ } }, 2000);
 }catch(_){}
 // <<< PATCH:SQ_BOOT_SPLASH_FAILSAFE_V1 END
 

@@ -37,6 +37,22 @@ const H = require('./harness');
     await opening.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.body.dataset.page), 'details');
     const stage = page.frameLocator('#sqSetup');
+    await stage.getByRole('button',{name:'NEW GAME'}).click();
+    await stage.getByRole('heading',{name:'GAME SELECT'}).waitFor();
+    // Test actual transforms and drawn pixels. In particular, WebKit can
+    // treat an implicit start and a full rotation as the same matrix.
+    const pose=()=>stage.locator('#gameSelect').evaluate(menu=>{
+      const matrix=mode=>getComputedStyle(menu.querySelector('[data-pick='+mode+'] i')).transform;
+      const canvas=menu.querySelector('canvas');
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      return [matrix('classic'),pixels.reduce((hash,x)=>(Math.imul(hash,31)+x)|0,0),matrix('practice')];
+    });
+    const initial=await pose();
+    await page.waitForTimeout(650);
+    const moved=await pose();
+    for(const [i,name] of ['Classic','Turbo','Practice'].entries()){
+      assert.notEqual(moved[i],initial[i],name+' lighting should move');
+    }
     await stage.getByRole('button',{name:'Classic match'}).click();
     await stage.getByRole('heading',{name:'PLAYER SELECT'}).waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });

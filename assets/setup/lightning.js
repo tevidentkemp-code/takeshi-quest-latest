@@ -153,5 +153,20 @@ export const discharge=(()=>{
   }
   c.restore()
  }
- return {menu,runway,titles}
+ // The Turbo panel uses the same channels and the same clock as the runway.
+ function select(c,time,beat){
+  if(!c)return
+  c.clearRect(0,0,c.canvas.width,c.canvas.height)
+  c.save()
+  c.scale(c.canvas.width/210,c.canvas.height/120)
+  c.globalCompositeOperation='lighter'
+  for(let i=0;i<4;i++){
+   const phase=(time*.67+i*.26)%1
+   const x=i%2?222:-10, y=i<2?18:109
+   channel(c,121,56,x,y+moving(time*.5,i)*43,time,i+63,.86+beat*.25,.84,28,phase)
+  }
+  glow(c,124,55,78,.49+beat*.34)
+  c.restore()
+ }
+ return {menu,runway,titles,select}
 })()
