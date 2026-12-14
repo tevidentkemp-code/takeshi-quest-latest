@@ -19,7 +19,7 @@ function ensureCloudInit(){
       // Make client if missing
       if (!window.sb) {
         try {
-          window.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+          window.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {auth:{detectSessionInUrl:false}});
           if (window.__sqInstrumentSupabaseClient) window.sb = window.__sqInstrumentSupabaseClient(window.sb);
           sb = window.sb;
         }

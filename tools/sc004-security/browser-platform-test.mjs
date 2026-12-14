@@ -116,7 +116,7 @@ async function replayShadow(page){
   return {game_id:row.id,source_game_id:source,players:1,mode:'practice',naturalTimers:true};
 }
 async function authSignIn(page){
-  await page.waitForSelector('#sqAdminSignInOverlay');await page.fill('#sqAdminEmail',auth.email);await page.fill('#sqAdminPassword',auth.password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForSelector('#sqAdminSignInOverlay',{state:'detached',timeout:25000});
+  await page.waitForSelector('#sqAdminSignInOverlay');await page.getByText('Use admin password',{exact:true}).click();await page.fill('#sqAdminEmail',auth.email);await page.fill('#sqAdminPassword',auth.password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForSelector('#sqAdminSignInOverlay',{state:'detached',timeout:25000});
 }
 async function storedGame(e){const rows=must(await read.from('games').select('id,match_id,game_number,state,totals').eq('id',e.receipt.game_id));assert.equal(rows.length,1);assert.deepEqual(rows[0].totals,e.totals);assert.deepEqual(rows[0].state.board,e.board);return rows[0];}
 let players=[];

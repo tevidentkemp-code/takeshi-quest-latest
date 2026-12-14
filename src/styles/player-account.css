@@ -1,0 +1,207 @@
+/* Studio's setup screen is inside an iframe. Account sheets live above it. */
+@font-face { font-family: SQAccountDisplay; font-weight: 800; src: url('../../assets/setup/display.woff2') format('woff2'); }
+@font-face { font-family: SQAccountBody; font-weight: 700; src: url('../../assets/setup/body.woff2') format('woff2'); }
+
+#sqAccount::backdrop, #sqAdminSignInOverlay, #addPlayerModal, #adminHubModal {
+  background: linear-gradient(#03091e85,#010616dc 31%,#010716d9);
+  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2.5px);
+}
+#sqAccount, #sqAdminSignInOverlay .modal, #addPlayerModal .np-modal, #adminHubModal .admin-menu-modal {
+  --unit: min(1vw, max(3.2px, .54dvh), 5.36px);
+  --edge: #73ccff;
+  --tone: #153761;
+  --head: max(56px, calc(16 * var(--unit)));
+  position: relative;
+  box-sizing: border-box;
+  width: calc(91 * var(--unit));
+  max-width: 94vw;
+  max-height: 92dvh;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid;
+  /* Keep account sheets consistent when seasonal modal skins are active. */
+  border-color: #475d80 !important;
+  box-shadow: 0 16px 55px #000b, inset 0 1px #b4dbf53d !important;
+  background: radial-gradient(ellipse at 10% -10%,var(--tone),transparent 54%),radial-gradient(ellipse at 100% 0,#42327b54,transparent 56%),linear-gradient(160deg,#132643,#0b162c 55%,#080f22) !important;
+  color: #f6f9ff;
+  font: 700 clamp(16px, calc(4.35 * var(--unit)), 20px)/1.3 SQAccountBody, sans-serif;
+}
+#sqAccount, #sqAdminSignInOverlay .modal {
+  padding: 0;
+  margin: auto;
+  height: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+#sqAccount { position: fixed; height: fit-content; }
+#sqAccount[data-invite="classic"] { --edge: #ff792a; --tone: #743818; }
+#sqAccount[data-invite="turbo"] { --edge: #3cceff; --tone: #074593; }
+
+#sqAccount header, #sqAdminSignInOverlay header, #addPlayerModal .np-top, #adminHubModal .menu-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--head);
+  margin: 0;
+  box-shadow: none;
+  background: linear-gradient(90deg,transparent,var(--edge) 36%,white,var(--edge) 61%,transparent) bottom center / 94% 1.5px no-repeat;
+}
+#sqAccount h2, #sqAdminSignInTitle, #addPlayerModal .np-title, #adminHubModal .menu-modal-title-text {
+  margin: 0;
+  color: #f6f9ff;
+  font: 800 calc(7.5 * var(--unit))/1.1 SQAccountDisplay, sans-serif;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  transform: skewX(-11deg);
+  text-shadow: 0 2px 4px #010614;
+}
+#sqAccount h2 { max-width: calc(100% - 100px); overflow-wrap: anywhere; outline: none; padding: 6px 0; }
+:is(#sqAccount,#sqAdminSignInOverlay) section {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: max(14px, calc(4 * var(--unit)));
+  padding: calc(5 * var(--unit)) 6.5% calc(6 * var(--unit));
+}
+:is(#sqAccount,#sqAdminSignInOverlay) p { margin: 0; font: inherit; color: #c3d8f0; overflow-wrap: anywhere; }
+:is(#sqAccount,#sqAdminSignInOverlay) [role=status] { color: #ffcb74; }
+:is(#sqAccount,#sqAdminSignInOverlay) [role=status]:empty { display: none; }
+#sqAdminSignInOverlay label { text-align: left; margin-bottom: -10px; }
+:is(#sqAccount,#sqAdminSignInOverlay,#addPlayerModal) :is(input,select) {
+  box-sizing: border-box;
+  color: white;
+  background: #050e21;
+  border-radius: 4px;
+  border: 1px solid #498dda;
+  font: 700 clamp(17px, calc(4.85 * var(--unit)), 22px)/1.2 SQAccountBody, sans-serif;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+}
+:is(#sqAccount,#sqAdminSignInOverlay,#addPlayerModal) input::placeholder { color: #98b2ce; }
+:is(#sqAccount,#sqAdminSignInOverlay,#addPlayerModal) :is(input,select):focus {
+  outline: none;
+  border-color: #7bdfff;
+  box-shadow: 0 0 0 2px #41bbff55, 0 0 16px #0c95ff40;
+}
+
+/* Keep Studio’s angled controls with a quieter surface for account forms. */
+:is(#sqAccount,#sqAdminSignInOverlay) section button:not(.sq-close), #addPlayerModal #savePlayerBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: max(52px, calc(15 * var(--unit)));
+  height: auto;
+  margin: 0;
+  padding: 8px 10%;
+  border: 0;
+  border-radius: 3px;
+  transform: skewX(-11deg);
+  font: 800 calc(6 * var(--unit))/1.1 SQAccountDisplay, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+  color: #fff;
+  background: linear-gradient(114deg,#1e3353,#182744);
+  box-shadow: inset 0 0 0 1px #4d678d,0 2px #000712;
+}
+:is(#sqAccount,#sqAdminSignInOverlay) section button.primary, #addPlayerModal #savePlayerBtn {
+  color: #06142a;
+  text-shadow: none;
+  background: linear-gradient(112deg,#a3ecff,#6ecaff 68%,#82b6ff);
+  box-shadow: inset 0 1px #c6f6ff,0 2px #175c99,0 3px 12px #1679bc30;
+}
+:is(#sqAccount,#sqAdminSignInOverlay) section button:is(.sq-connect,.sq-email,.sq-new,.sq-password) {
+  justify-content: flex-start;
+  gap: 5%;
+  padding-inline: 6%;
+}
+:is(#sqAccount,#sqAdminSignInOverlay) :is(.sq-connect,.sq-email,.sq-new,.sq-password)::before {
+  content: "";
+  flex: 0 0 1.15em;
+  height: 1.15em;
+  transform: skewX(11deg);
+  background: currentColor;
+  mask: var(--icon) center/contain no-repeat;
+}
+:is(#sqAccount,#sqAdminSignInOverlay) .sq-connect {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h6v18h-6M2 12h13m-5-5 5 5-5 5'/%3E%3C/svg%3E");
+}
+#sqAccount .sq-email {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M3 6l9 7 9-7'/%3E%3C/svg%3E");
+}
+#sqAdminSignInOverlay .sq-password {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='5' y='10' width='14' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3m-4 5v2'/%3E%3C/svg%3E");
+}
+:is(#sqAccount,#sqAdminSignInOverlay) :is(.sq-email,.sq-new,.sq-password)::before { background: #76dfff; }
+:is(#sqAccount,#sqAdminSignInOverlay) button:focus-visible { outline: 2px solid #ffbc45; outline-offset: 3px; }
+:is(#sqAccount,#sqAdminSignInOverlay) button:active { filter: brightness(1.2); }
+#sqAccount section[aria-busy] button, :is(#sqAccount,#sqAdminSignInOverlay) button:disabled { opacity: .65; }
+
+:is(#sqAccount,#sqAdminSignInOverlay) button:is(.sq-close,.sq-back) {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  width: 44px;
+  height: var(--head);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e1edff;
+  box-shadow: none;
+  font-size: 0;
+}
+#sqAccount button.sq-back { left: 4px; right: auto; }
+:is(#sqAccount,#sqAdminSignInOverlay) .sq-close::before, #sqAccount .sq-back::before {
+  display: block;
+  content: "";
+  width: 25px;
+  height: 25px;
+  margin: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-linecap='round' stroke-width='2'%3E%3Cpath d='m6 6 12 12M6 18 18 6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+#sqAccount .sq-back::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-width='2'%3E%3Cpath d='m10 5-7 7 7 7M3 12h18'/%3E%3C/svg%3E");
+}
+#sqAccount .sq-recent { display: grid; gap: 7px; padding: 12px 4px; background: #050e21; border: 1px solid #354662; border-radius: 4px; }
+#sqAccount .sq-recent strong { font: 800 calc(7 * var(--unit))/1.2 SQAccountDisplay, sans-serif; color: #87e9ff; }
+#sqAccount .sq-recent small { font-size: 13px; color: #adc8df; letter-spacing: .06em; }
+#sqAccount canvas { width: min(100%, 244px, 42dvh); height: auto; justify-self: center; image-rendering: pixelated; box-shadow: 0 0 0 3px white, 0 0 22px #020819; }
+#sqAccount[data-invite] [role=status] { color: white; padding: 9px; background: #050e21; border-left: 3px solid var(--edge); }
+
+#addPlayerModal .np-top { display: grid; }
+#addPlayerModal .np-label, #addPlayerModal .np-sub, #adminHubModal .menu-modal-title-sub { color: #bdd6f4; }
+#addPlayerModal .np-footer { padding-inline: 7%; }
+#addPlayerModal .np-gen, #addPlayerModal .np-close, #adminHubModal button.icon-btn { width: 44px; height: 44px; border-radius: 4px; }
+#adminHubModal .menu-row:not(.danger-row) { border-radius: 4px; background: linear-gradient(119deg,#203553,#0b182e); border: 1px solid #38587b; }
+
+#adminHubModal .menu-modal-header { padding: 0 0 12px; margin-bottom: 12px; }
+#adminHubModal .menu-row > .menu-row-icon { margin-right: 0; }
+#adminHubModal :is(.menu-row-title,.menu-row-sub) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+#adminHubModal .menu-row-sub { font: 700 13px/1.2 SQAccountBody, sans-serif; text-transform: none; letter-spacing: normal; color: #bad0ea; }
+#adminHubModal :is(.menu-row-title,#sqEditProfiles,#sqAdminSignOut) {
+  font: 800 clamp(18px,calc(5 * var(--unit)),24px)/1.1 SQAccountDisplay, sans-serif;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+#adminHubModal #sqEditProfiles { border-left: 3px solid var(--edge); }
+#adminHubModal #sqAdminSignOut { background: #162a47; border: 1px solid #475d80; border-radius: 4px; }
+
+#sqAccount .sq-new {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='7' r='3.5'/%3E%3Cpath d='M2 20v-2q0-5 7-5t7 5v2M19 7v6m-3-3h6'/%3E%3C/svg%3E");
+}
+
+#sqAccount section button.sq-signout {
+  min-height: 44px;
+  color: #bfdaef;
+  font-size: calc(5 * var(--unit));
+  background: transparent;
+  box-shadow: none;
+}

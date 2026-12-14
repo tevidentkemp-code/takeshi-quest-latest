@@ -377,6 +377,15 @@ if (btnLLS)  btnLLS.onclick  = () => {
   openLeagueLowsAdminDialog();
 };
 if (btnSave) btnSave.onclick = ()=>{ hub.classList.add('hidden'); openSavedPlayersAdminDialog(); };
+  if (btnSave && !hub.querySelector('#sqEditProfiles')) {
+    const row=document.createElement('button');
+    row.id='sqEditProfiles';
+    row.type='button';
+    row.className='menu-row';
+    row.textContent='Edit profiles';
+    row.onclick=()=>{ hub.classList.add('hidden'); window.sqEditPlayerProfiles(); };
+    btnSave.before(row);
+  }
   if (btnPBGR) btnPBGR.onclick = ()=>{ hub.classList.add('hidden'); openPBGRAdminDialog(); };
 
   if (btnFix) btnFix.onclick = async ()=>{
@@ -3253,7 +3262,7 @@ let sb = null;
 try {
   if (window.supabase && typeof window.supabase.createClient === 'function') {
     if (window.__sqInstallEgressCreateClientHook) window.__sqInstallEgressCreateClientHook();
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {auth:{detectSessionInUrl:false}});
     if (window.__sqInstrumentSupabaseClient) sb = window.__sqInstrumentSupabaseClient(sb);
     window.sb = sb;
     if (window.__sqInstrumentKnownSupabaseClients) window.__sqInstrumentKnownSupabaseClients();

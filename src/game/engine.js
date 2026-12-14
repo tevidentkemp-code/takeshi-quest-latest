@@ -1883,12 +1883,9 @@ function __sqComputeGameMode(){
     const players = state.players || [];
     if (typeof window.__sqIsTurboRuntimeState === 'function' && window.__sqIsTurboRuntimeState(state)) return 'turbo';
     const forcePractice = !!(state.match && (state.match.forcePractice === true || state.match.mode === 'practice'));
-    const allRegistered = players.every(player => !!window.SQ_GAMEPLAY.playerId(player));
     if (forcePractice) return 'practice';
-    if (players.length === 1) return 'practice';
-    if (players.length >= 2 && !allRegistered) return 'practice';
-    if (players.length >= 2 && allRegistered) return 'official';
-    return 'practice';
+    const registered = new Set(players.map(p => window.SQ_GAMEPLAY.playerId(p)?.toLowerCase()).filter(Boolean));
+    return registered.size >= 2 ? 'official' : 'practice';
   } catch(_) {
     return 'practice';
   }
@@ -3001,8 +2998,7 @@ function __sqIsAutoThrowOrderMatch(){
     );
     const isVsShadow = (typeof __sqIsVsShadowRuntime === 'function') && __sqIsVsShadowRuntime();
     // The Match Play selection owns this boolean. Do not infer eligibility from
-    // mode/forcePractice: guest Match Play is intentionally reclassified as
-    // practice for persistence/stat eligibility after completion.
+    // mode/forcePractice. Match Play with fewer than two saved players can count as Practice.
     return hasMatchOrderPolicy && !isTournament && !isVsShadow;
   }catch(_){
     return false;

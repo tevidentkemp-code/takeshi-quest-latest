@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('./harness');
-const {installAdminUiFixture}=require('./admin-ui-fixture');
+const {enterAdmin}=require('./admin-ui-fixture');
 const out = process.env.SQ_SCREENSHOTS || path.join(__dirname, '../../output/playwright/sc040');
 fs.mkdirSync(out, {recursive:true});
 (async () => {
@@ -14,6 +14,7 @@ fs.mkdirSync(out, {recursive:true});
   await page.exposeFunction('__sc040Command',async (request,authorization)=>{
     const {action,body}=request;
     const profile=action==='create_player'?body:body.profile;
+    if(action==='create_player') assert.equal(authorization,'Bearer offline-verified-player');
     if(action==='admin_action'){
       assert.equal(authorization,'Bearer sc004-ui-fixture-admin','profile fixture requires the explicit offline admin credential');
       assert.equal(body.operation,'update_player','avatar editing retains the actual admin command operation');
@@ -60,6 +61,7 @@ fs.mkdirSync(out, {recursive:true});
     assert.equal(legacy.raw,null,'cache preserves canonical NULL');
     await page.reload(); await page.waitForTimeout(1200);
     assert.equal(await page.evaluate(()=>__sqAvatarIdForPlayer(getSavedPlayers()[0])),legacy.id,'legacy fallback survives reload');
+    await require('./player-form-fixture')(page);
     await page.evaluate(()=>showAddPlayerDialog(0));
     assert.equal(await page.locator('#newPlayerAvatarPicker [role=radio]').count(),32);
     await page.locator('#newPlayerAvatarPicker [data-avatar-id="1"]').focus();
@@ -81,11 +83,12 @@ fs.mkdirSync(out, {recursive:true});
     assert.equal(rows[1].avatar_id,9);
     console.log('PASS create, rejected schema write, keyboard navigation, cache and reload');
     const openHub = async () => {
-      await page.evaluate(()=>window.openPlayerHubGate());
+      await enterAdmin(page);
+      await page.getByRole('button',{name:'Edit profiles',exact:true}).click();
+      await page.waitForSelector('#playerHubSelect');
       await page.selectOption('#playerHubSelect',{label:'Avatar Tester — "'+rows[1].nickname+'"'}).catch(()=>page.selectOption('#playerHubSelect','0'));
       // Resolve by actual fixture name, independent of list sorting.
       await page.selectOption('#playerHubSelect',await page.locator('#playerHubSelect option').evaluateAll(opts=>opts.find(o=>o.textContent.startsWith('Avatar Tester')).value));
-      await installAdminUiFixture(page);
       await page.locator('#playerHubGateOverlay').getByRole('button',{name:'Edit profile',exact:true}).click();
       await page.waitForSelector('#playerHubEditorOverlay');
     };

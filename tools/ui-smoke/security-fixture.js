@@ -48,7 +48,7 @@ async function installSecurityFixture(context, {firstVisit = false} = {}) {
       }else if(!match||match.capability!==secret)deny();
       else if(action==='renew')result={ok:true,match_id:body.match_id,expires_at:expiry()};
       else if(action==='resume')result={ok:true,match_id:body.match_id,roster:match.roster,games:[...match.slots.values()]};
-      else if(action==='update_roster'){match.roster=publicRoster(body.roster);if(match.mode==='official'&&(match.roster.length<2||match.roster.some(p=>!p.id)))match.mode='practice';result={ok:true,match_id:body.match_id,roster:match.roster,mode:match.mode};}
+      else if(action==='update_roster'){match.roster=publicRoster(body.roster);if(match.mode==='official'&&match.roster.filter(p=>p.id).length<2)match.mode='practice';result={ok:true,match_id:body.match_id,roster:match.roster,mode:match.mode};}
       else if(action==='reserve_game'){if(!match.slots.has(body.game_number))match.slots.set(body.game_number,{game_id:crypto.randomUUID(),match_id:body.match_id,game_number:body.game_number,status:'pending'});result={ok:true,...match.slots.get(body.game_number)};}
       else if(action==='complete_game'){
         const slot=[...match.slots.values()].find(s=>s.game_id===body.game_id);

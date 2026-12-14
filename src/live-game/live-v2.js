@@ -253,7 +253,11 @@ function liveV2Render(){
     const v2t = document.getElementById("v2Total"+i);
     const v2s = document.getElementById("v2Sub"+i);
     const v2w = document.getElementById("v2WinDots"+i);
-    if(v2i) v2i.textContent = getPlayerInitial(i);
+    if(v2i) {
+      v2i.textContent = getPlayerInitial(i);
+      if (state.players[i].qrPlace) v2i.setAttribute('aria-label',qrLabel(state.players[i]) || state.players[i].name);
+      else v2i.removeAttribute('aria-label');
+    }
     if(v2t){
       v2t.textContent = String(__v2Totals[i]);
       // Fit the full canonical total in the five-player presentation only.
@@ -4169,6 +4173,8 @@ function __sqLiveV3Render(){
   };
 
   const pName = i => String((state.players[i] && (state.players[i].name || state.players[i].player)) || ('P' + (i + 1)));
+  const displayName = i => qrLabel(state.players[i]) || pName(i);
+  const shortName = i => state.players[i]?.qrPlace && !qrLabel(state.players[i]) ? pName(i) : displayName(i).split(' ')[0];
   const pNick = i => String((state.players[i] && state.players[i].nickname) || '').trim();
   const entryOf = (p, ri) => (state.score && state.score[p] && state.score[p][ri]) || null;
 
@@ -4177,7 +4183,7 @@ function __sqLiveV3Render(){
   const curEntrySig = entryOf(cp, r);
   const sig = [r, cp, dart, NP, (window.__sqV3Hold && performance.now() < window.__sqV3Hold.until) ? 'H' : '-', (window.__sqV3Combo ? (window.__sqV3Combo.leaving ? 'CL' : 'C') : '-'), totals.join(','), Number((curEntrySig && curEntrySig.roundTotal) || 0),
                (wins || []).slice(0, NP).join('x'), state.finished ? 1 : 0,
-               Array.from({ length: NP }, (_, i) => pName(i)).join('~')].join('|');
+               Array.from({ length: NP }, (_, i) => displayName(i)).join('~')].join('|');
   if (panel.isConnected && panel.dataset.sig === sig && panel.childElementCount) return;
   panel.dataset.sig = sig;
 
@@ -4250,7 +4256,7 @@ function __sqLiveV3Render(){
       <div class="v3-card ${active ? 'active' : 'waiting'} ${lr}">
         <div class="v3-card-sheen" aria-hidden="true"></div>
         <div class="v3-cardtop">${winDots(i)}${lvlChip}</div>
-        <div class="v3-name" style="color:${col}${active ? `;text-shadow:0 0 18px ${col}59` : ''}">${escV3(pName(i).split(' ')[0].toUpperCase())}</div>
+        <div class="v3-name" style="color:${col}${active ? `;text-shadow:0 0 18px ${col}59` : ''}">${escV3(shortName(i).toUpperCase())}</div>
         <div class="v3-nick-slot v3-nick" data-halloween-player="${i}" hidden></div>
         <div class="v3-total ${totalRecClass(i)}">${totals[i]}</div>
         ${diffBadge(i)}
@@ -4344,7 +4350,7 @@ function __sqLiveV3Render(){
       <div class="v3-tb-display" id="v3TbDisplay" data-target="${escV3(targetLabel)}">
         <span class="v3-tb-scan" aria-hidden="true"></span>
         <span class="v3-tb-lab">TO THROW</span>
-        <span class="v3-tb-val">${escV3(String(pName(cp) || '').split(' ')[0].toUpperCase())}</span>
+        <span class="v3-tb-val">${escV3(shortName(cp).toUpperCase())}</span>
       </div>
       <button id="v3MenuBtn" class="v3-tb-menu" type="button" aria-label="Game menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
@@ -4369,7 +4375,7 @@ function __sqLiveV3Render(){
     const player = state.players[Number(node.dataset.halloweenPlayer)] || {};
     __sqSetHalloweenText(node, '', __sqHalloweenEpithet(player));
     const name = node.parentElement && node.parentElement.querySelector('.v3-name');
-    if (name) __sqSetHalloweenLabel(name, String(player.name || ''), __sqHalloweenNickname(player));
+    if (name) __sqSetHalloweenLabel(name, String(qrLabel(player) || player.name || ''), __sqHalloweenNickname(player));
   });
 
   // Boot the animated GAME RACE (the only screen content now — dot-matrix removed).

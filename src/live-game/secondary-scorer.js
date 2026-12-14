@@ -233,7 +233,7 @@ function button(id, label, action) {
   el.onclick = action;
   return el;
 }
-async function drawQR(canvas, link) {
+export async function drawQR(canvas, link) {
   // The fragment stays on this device. No external QR/image service.
   const { qrcode } = await import('./vendor/qrcode-2.0.4.mjs');
   const code = qrcode(0, 'M');

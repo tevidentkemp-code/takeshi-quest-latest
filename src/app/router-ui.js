@@ -352,14 +352,14 @@ async function cloudListPlayers(force=false){
   return data || [];
 }
 
-// Create / update a player by name only (no password)
-async function cloudCreatePlayer(name, profile){
+// Register a new profile for the verified player. The server binds its ID.
+async function cloudCreatePlayer(name, profile,registrationUser){
   const nm=String(name||'').trim();const p=profile&&typeof profile==='object'?profile:{};
   const row={name:nm,initials:__sqNormalizeInitials(String(p.initials||''),nm)};
   for(const key of ['first_name','last_name','nickname'])if(p[key]!=null)row[key]=String(p[key]||'').trim();
   if(p.avatar_id!=null)row.avatar_id=__sqNormalizeAvatarId(p.avatar_id,nm);
   try{
-    const receipt=await window.SQ_SECURITY.createPlayer(row);
+    const receipt=await window.SQ_SECURITY.createPlayer(row,registrationUser);
     markCloudOk();try{window.__sqInvalidatePlayersFetchCache?.('player_create');}catch(_){}
     return receipt;
   }catch(error){markCloudError(error);if(/conflict|exists/.test(error.code||''))error.message='Player name already exists. Select the saved player instead.';throw error;}
@@ -1942,12 +1942,84 @@ const msMinHint = byId('msMinHint');
 
 let __msPlayers = []; // { type:'registered'|'guest', name:'' }
 
+const qrLabels = new Map();
+function qrLabel(player){ return player?.qrPlace && qrLabels.get(player.qrPlace); }
+
+// A QR place belongs to a particular card and object, never just an array index.
+// A removed player or an old response must not take a newly available place.
+window.sqInviteRoster = function(){
+  const roster = __msPlayers;
+  if (document.body.dataset.page !== 'players' || window.__sqSelectedMode !== 'match'
+      || __sqIsVsShadowSetup() || roster.length >= MS2_MAX_PLAYERS) return null;
+  const seats = new Map();
+  const selected = roster.length;
+  const active = () => roster === __msPlayers;
+  return {
+    selected, active,
+    size: () => roster.length,
+    names: () => roster.map(p => p.name || 'Guest'),
+    warn: () => toast('Check the line-up. Some scans could not be confirmed.'),
+    update(places, allowNew) {
+      if (!active()) return false;
+      let changed = false, pending = false, renamed = false;
+      for (const {seat,profile} of places) {
+        if (!Number.isInteger(seat) || seat <= selected || seat > MS2_MAX_PLAYERS) continue;
+        let row = seats.get(seat);
+        if (!row && allowNew && document.body.dataset.page === 'players' && roster.length < MS2_MAX_PLAYERS) {
+          let n = seat;
+          while (roster.some(p => p.name.trim().toLowerCase() === 'player '+n)) n++;
+          row = {type:'guest',name:'Player '+n,qrPlace:crypto.randomUUID()};
+          seats.set(seat,row);
+          roster.push(row);
+          window.SQSetup?.reservation(row);
+          changed = true;
+        }
+        if (!row || !roster.includes(row) || !row.qrPlace || qrLabels.has(row.qrPlace)) continue;
+        if (!profile) { pending = true; continue; }
+        if (roster.some(p => p !== row && (p.id === profile.id || p.name.trim().toLowerCase() === profile.name.toLowerCase()))) {
+          qrLabels.set(row.qrPlace,row.name);
+          toast(profile.name+' is already selected. Check the line-up.');
+          continue;
+        }
+        const committed = state.players?.some(p => p.qrPlace === row.qrPlace);
+        if (!committed && document.body.dataset.page === 'players' && !state.__sqStartPending) {
+          window.SQSetup?.reservation(row,profile);
+          delete row.qrPlace;
+          Object.assign(row,profile,{type:'registered',avatar_id:__sqAvatarIdForPlayer(profile)});
+          changed = true;
+        } else {
+          // After the line-up is committed, only the live label may change.
+          if (committed) { qrLabels.set(row.qrPlace,profile.name); renamed = true; }
+        }
+      }
+      if (changed) __msRenderPlayers();
+      if (renamed && document.body.dataset.page === 'game') {
+        liveV2Render();
+        window.__sqLiveV3Sync?.();
+      }
+      return pending;
+    }
+  };
+};
+
 function __msResetSetupForMode(mode){
   try{
     window.__sqSelectedMode = mode || window.__sqSelectedMode || 'match';
     if (window.__sqSelectedMode !== 'match') window.__sqSelectedMatchVariant = 'classic';
     else window.__sqSelectedMatchVariant = window.__sqSelectedMatchVariant || 'classic';
+    qrLabels.clear();
     __msPlayers = [];
+    const roster = __msPlayers;
+    if (['match','practice'].includes(mode) && !__sqIsVsShadowSetup()) {
+      window.SQ_PLAYER?.currentProfile().then(profile => {
+        if (!profile || roster !== __msPlayers || roster.length || document.querySelector('#sqAccount[open]') || document.body.dataset.page !== 'players'
+          || !byId('selectPlayerModal')?.classList.contains('hidden')
+          || !byId('addPlayerModal')?.classList.contains('hidden')) return;
+        roster.push({...profile, type:'registered',avatar_id:__sqAvatarIdForPlayer(profile)});
+        window.SQSetup?.preselect(profile);
+        __msRenderPlayers();
+      });
+    }
     __mlSelectedGames = 0;
     const ml = byId('matchLengthModal');
     if (ml) ml.classList.add('hidden');
@@ -2049,7 +2121,7 @@ function __msRenderPlayers(){
     const info = document.createElement('div');
     info.className = 'ms2-info';
 
-    if (p.type === 'guest') {
+    if (p.type === 'guest' && !p.qrPlace) {
       const inp = document.createElement('input');
       inp.className = 'ms2-guest-input ms-player-input';
       inp.type = 'text';
@@ -2082,7 +2154,12 @@ function __msRenderPlayers(){
       nm.className = 'ms2-nm ms-player-name';
       __sqSetHalloweenText(nm, __ms2DisplayName(p) || '—', __sqHalloweenNickname(p).toUpperCase());
       info.appendChild(nm);
-      info.appendChild(__ms2RankLine(p.name));
+      if (p.qrPlace) {
+        const pending = document.createElement('span');
+        pending.className = 'ms2-ranks';
+        pending.textContent = 'Joined by QR';
+        info.appendChild(pending);
+      } else info.appendChild(__ms2RankLine(p.name));
     }
     row.appendChild(info);
 
@@ -2200,7 +2277,7 @@ function __msUpdateStartEnabled(){
 
   const full = __msPlayers.length >= cap;
   const fullReason = vsShadow ? 'Vs Shadow uses exactly 1 real player.' : `All ${cap} places are filled. Remove a player to add another.`;
-  [msAddRegisteredBtn, msAddGuestBtn].forEach(btn => {
+  [msAddRegisteredBtn, msAddGuestBtn, msRegisterPlayerBtn].forEach(btn => {
     if (!btn) return;
     btn.disabled = full;
     btn.title = full ? fullReason : '';
@@ -2222,6 +2299,11 @@ function __msUpdateStartEnabled(){
       : `Add ${needed} ${n ? 'more ' : ''}player${needed === 1 ? '' : 's'} to continue.`;
     if (!ready && unnamed && !overCap) needTxt = `Name your guest${unnamed === 1 ? '' : 's'} to continue. ${minP} named player${minP === 1 ? '' : 's'} required.`;
     if (ready && unnamed) needTxt += ` ${unnamed} unnamed guest${unnamed === 1 ? '' : 's'} will be left out.`;
+    if (ready && window.__sqSelectedMode === 'match' && window.__sqSelectedMatchVariant !== 'turbo'
+        && __msPlayers.some(p => p.type === 'guest' && p.name.trim())) {
+      needTxt = __msPlayers.filter(p=>window.SQ_GAMEPLAY.playerId(p)).length >= 2
+        ? 'Official game · 2 or more saved players' : 'Practice game · Save at least 2 players for official scores.';
+    }
     if (full) needTxt += ` ${fullReason}`;
     if (overCap) needTxt = `Remove ${__msPlayers.length - cap} player${__msPlayers.length - cap === 1 ? '' : 's'} to continue. Maximum ${cap}.`;
     if (problem) needTxt = problem;
@@ -2421,6 +2503,7 @@ function __sqCommitMatchSetup(confirmed = null) {
       if (!nm) return;
       built.push({
         type: p.type || 'guest',
+        ...(p.qrPlace ? {qrPlace:p.qrPlace} : {}),
         id: p.id != null ? p.id : null,
         name: nm,
         first_name: p.first_name || '',
@@ -2461,6 +2544,7 @@ function __sqCommitMatchSetup(confirmed = null) {
 
       return {
         type: p.type,
+        ...(p.qrPlace ? {qrPlace:p.qrPlace} : {}),
         id: p.type === 'guest' ? null : p.id,
         name: p.name,
         first_name: first,
@@ -4521,7 +4605,8 @@ function __sqBuildFullName(first, last){
 
 // Add / Save Player – now supports First/Last/Initials/Nickname. (No PIN.)
 // index==0 means "register only" (do not inject into any row).
-async function showAddPlayerDialog(index){
+async function showAddPlayerDialog(index,registrationUser){
+  if (!window.SQ_PLAYER.canCreate(registrationUser)) return window.SQ_PLAYER.register();
   const modal = byId('addPlayerModal');
   if (!modal) { toast('Add Player modal missing'); return; }
 
@@ -4604,8 +4689,8 @@ async function showAddPlayerDialog(index){
   };
 
   // Wire buttons (avoid stacking listeners)
-  if (backBtn)  backBtn.onclick  = () => { modal.classList.add('hidden'); reset(); };
-  if (closeBtn) closeBtn.onclick = () => { modal.classList.add('hidden'); reset(); };
+  if (backBtn)  backBtn.onclick  = () => { if (savePending) return; modal.classList.add('hidden'); reset(); window.openPlayerHubGate(); };
+  if (closeBtn) closeBtn.onclick = () => { if (savePending) return; modal.classList.add('hidden'); reset(); };
 
   if (genBtn && nickEl){
     genBtn.onclick = () => {
@@ -4636,6 +4721,10 @@ async function showAddPlayerDialog(index){
   if (saveBtn) {
     saveBtn.onclick = async () => {
       if (savePending) return;
+      if (!window.SQ_PLAYER.canCreate(registrationUser)) {
+        setSaveState(false, 'Account changed. Close this form and sign in again.');
+        return;
+      }
       const first = String(firstEl?.value || '').trim();
       const last  = String(lastEl?.value  || '').trim();
       if (!first){ toast('Enter a first name'); return; }
@@ -4650,8 +4739,17 @@ async function showAddPlayerDialog(index){
       // SAVING… is visible even when the cloud responds very quickly.
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+      let receipt;
       try {
-        await cloudCreatePlayer(fullName, { initials, nickname, first_name: first, last_name: last, avatar_id: chosenAvatarId });
+        receipt = await cloudCreatePlayer(fullName, { initials, nickname, first_name: first, last_name: last, avatar_id: chosenAvatarId },registrationUser);
+      } catch (e) {
+        setSaveState(false, e.code === 'conflict' ? 'Name or account already linked. Check the Hub.' :
+          e.status ? 'Save failed. Your details are still here.' :
+          'Save could not be confirmed. Check the Hub before trying again.');
+        return;
+      }
+      const refreshed = window.SQ_PLAYER.refresh();
+      try {
         try{
           const line = `🚨 NEW PLAYER - ${fullName} - Welcome to Shateki Quest 🎯`;
           if (typeof window.__homeLivePrinterPersistLine === 'function') window.__homeLivePrinterPersistLine(line, 'new_player');
@@ -4662,10 +4760,7 @@ async function showAddPlayerDialog(index){
         try{ if (typeof window.buildStartTicker === 'function') window.buildStartTicker(); }catch(_){ }
         try{ document.dispatchEvent(new Event('sq:savedPlayersUpdated')); }catch(_){ }
       } catch (e) {
-        console.error('cloudCreatePlayer failed', e);
-        setSaveState(false, 'Save failed. Your details are still here.');
-        toast(e?.message || 'Save failed');
-        return;
+        toast('Player saved. Refresh to update the directory.');
       }
 
       // Saved from the Match Setup screen (index 0) => drop the new player
@@ -4684,7 +4779,7 @@ async function showAddPlayerDialog(index){
           }catch(_){ meta = null; }
           const cand = {
             type: 'registered',
-            id: (meta && meta.id != null) ? meta.id : null,
+            id: receipt.id,
             name: fullName,
             first_name: (meta && meta.first_name) || first,
             last_name:  (meta && meta.last_name)  || last,
@@ -4718,6 +4813,9 @@ async function showAddPlayerDialog(index){
       if (saveStatus) saveStatus.textContent = 'Player saved.';
       await new Promise(resolve => setTimeout(resolve, 260));
       finish(cardMsg);
+      await refreshed;
+      if (registrationUser) await window.SQ_PLAYER.finishPlace?.();
+      if (registrationUser && document.body.dataset.page === 'details' && !document.querySelector('dialog[open],#playerHubEditorOverlay,#playerHubGateOverlay')) window.openPlayerHubGate();
     };
   }
 }
@@ -5844,7 +5942,7 @@ function getPlayerInitial(i){
       if (shadowLabel) return shadowLabel;
     }
   }catch(_){ }
-  const name = (state.players?.[i]?.name || state.players?.[i] || "").toString().trim();
+  const name = (qrLabel(state.players?.[i]) || state.players?.[i]?.name || state.players?.[i] || "").toString().trim();
   // Two initials:
   // - If name has multiple words -> first letter of first + first letter of last
   // - If single word -> first two letters (or duplicate the first if only one)

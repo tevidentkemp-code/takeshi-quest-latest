@@ -9,13 +9,14 @@
  * not certify production Edge/PostgREST/Auth/Realtime or cutover acceptance.
  */
 
-const PUBLIC_ACTIONS = new Set(['create_match', 'create_player', 'create_training', 'visit']);
+const PUBLIC_ACTIONS = new Set(['create_match', 'create_training', 'visit', 'qr_open','qr_claim','qr_read','qr_close']);
 const ISSUE_ACTIONS = new Set(['create_match', 'create_training']);
 const CONTROLLER_ACTIONS = new Set([
   'reserve_game', 'reset_game', 'complete_game', 'cleanup_game', 'cleanup_match', 'log_go', 'list_roster',
   'update_roster', 'resume', 'renew', 'revoke_controller', 'complete_training', 'resume_training', 'renew_training', 'append_event',
 ]);
 const ADMIN_ACTIONS = new Set(['admin_action']);
+const PLAYER_ACTIONS = new Set(['qr_finish','create_player','link_status','link_claim','link_remove','link_choices']);
 const REGISTER_FIELDS = new Set([
   'name', 'initials', 'first_name', 'last_name', 'nickname', 'avatar_id',
 ]);
@@ -23,7 +24,7 @@ const FORBIDDEN_AUTHORITY_FIELDS = new Set([
   'capability', 'capability_hash', 'controller_hash', 'controller_token', 'token', 'token_hash',
   'p_token_hash', 'issue_hash', 'p_issue_hash', 'admin_user', 'p_admin_user',
   'admin_session', 'p_admin_session', 'user_id', 'role', 'is_admin',
-  'service_role', 'service_key', '__sqadminauthed', 'request_id',
+  'pin_verified', 'service_role', 'service_key', '__sqadminauthed', 'request_id',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CAPABILITY = /^sqmc1_[A-Za-z0-9_-]{43}$/;
@@ -113,7 +114,7 @@ function statusFor(code) {
 /** @param {{command: Function, getUser?: Function, expectedAuthIssuer?: string,
  * allowedOrigins?: string[], randomBytes?: Function, issueCapability?: Function,
  * digest?: Function, now?: Function, maximumBodyBytes?: number,
- * mutationsEnabled?: (() => boolean)}} options */
+ * friendsPin?: string, mutationsEnabled?: (() => boolean)}} options */
 export function createSc004Handler({
   command,
   getUser,
@@ -124,6 +125,7 @@ export function createSc004Handler({
   digest = hashCapability,
   now = () => Date.now(),
   maximumBodyBytes = 512 * 1024,
+  friendsPin = '',
   mutationsEnabled = () => true,
 }) {
   if (typeof command !== 'function') throw new TypeError('A service-only RPC adapter is required.');
@@ -157,7 +159,7 @@ export function createSc004Handler({
       return response({ ok: false, code: 'invalid_request' }, 400);
     }
     const { action, body, request_id: requestId } = envelope;
-    if (!PUBLIC_ACTIONS.has(action) && !CONTROLLER_ACTIONS.has(action) && !ADMIN_ACTIONS.has(action)) {
+    if (!PUBLIC_ACTIONS.has(action) && !CONTROLLER_ACTIONS.has(action) && !ADMIN_ACTIONS.has(action) && !PLAYER_ACTIONS.has(action)) {
       return response({ ok: false, code: 'unsupported_action' }, 400);
     }
     if (action === 'create_player' && Object.keys(body).some(key => !REGISTER_FIELDS.has(key))) {
@@ -166,7 +168,7 @@ export function createSc004Handler({
     if (ISSUE_ACTIONS.has(action) && ['match_id', 'game_id', 'id', 'game_number'].some(key => key in body)) {
       return response({ ok: false, code: 'historical_claim_denied' }, 403);
     }
-    if (!mutationsEnabled() && !['resume', 'list_roster', 'resume_training'].includes(action) && !(action === 'admin_action' && body.operation === 'status')) {
+    if (!mutationsEnabled() && !['resume', 'list_roster', 'resume_training','link_status','link_choices'].includes(action) && !(action === 'admin_action' && body.operation === 'status')) {
       return response({ ok: false, code: 'writes_held' }, 503);
     }
 
@@ -175,18 +177,27 @@ export function createSc004Handler({
     let issueHash = null;
     let adminUser = null;
     let adminSession = null;
+    let emailVerified = false;
     try {
       if (CONTROLLER_ACTIONS.has(action)) {
         const token = request.headers.get('x-sq-match-controller');
         if (!token || !CAPABILITY.test(token)) return response({ ok: false, code: 'invalid_controller' }, 401);
         tokenHash = await digest(token);
       }
-      if (ADMIN_ACTIONS.has(action)) {
+      if (ADMIN_ACTIONS.has(action) || PLAYER_ACTIONS.has(action)) {
         if (typeof getUser !== 'function') return response({ ok: false, code: 'server_not_configured' }, 503);
         const bearer = request.headers.get('authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1];
         if (!bearer || !ADMIN_TOKEN.test(bearer)) return response({ ok: false, code: 'invalid_credentials' }, 401);
-        const identity = await verifyAdminIdentity(bearer, getUser, expectedAuthIssuer, now());
+        const verify = ADMIN_ACTIONS.has(action) ? verifyAdminIdentity : verifyIdentity;
+        const identity = await verify(bearer, getUser, expectedAuthIssuer, now());
         if (!identity) return response({ ok: false, code: 'invalid_credentials' }, 401);
+        // Only verified Auth provider data can replace the initial inbox challenge.
+        if (PLAYER_ACTIONS.has(action)) {
+          const methods = parseClaims(bearer).amr;
+          emailVerified = identity.googleVerified || Array.isArray(methods) && methods.some(m => ['otp','magiclink','email/signup'].includes(m.method));
+          if (!emailVerified && ['link_claim','link_remove','create_player'].includes(action))
+            return response({ok:false,code:'email_confirmation_required'},403);
+        }
         adminUser = identity.userId;
         adminSession = identity.sessionId;
       }
@@ -196,10 +207,18 @@ export function createSc004Handler({
         issuedCapability = 'sqmc1_' + base64url(bytes);
         issueHash = await digest(issuedCapability);
       }
+      // The private friends code is checked only here. Never forward it to SQL.
+      let commandBody = body;
+      if (action === 'link_claim') {
+        if (!/^[0-9]{4}$/.test(friendsPin)) return response({ok:false,code:'server_not_configured'},503);
+        if (typeof body.player_id !== 'string' || !UUID.test(body.player_id))
+          return response({ok:false,code:'invalid_request'},400);
+        commandBody = {player_id:body.player_id, pin_verified:body.pin === friendsPin};
+      }
       const result = await command({
         p_action: action,
         p_token_hash: tokenHash,
-        p_body: { ...body, request_id: requestId },
+        p_body: { ...commandBody, request_id: requestId },
         p_issue_hash: issueHash,
         p_admin_user: adminUser,
         p_admin_session: adminSession,
@@ -208,6 +227,8 @@ export function createSc004Handler({
         return response({ ok: false, code: 'invalid_server_response' }, 500);
       }
       if (!result.ok) return response(result, statusFor(result.code));
+      if (action === 'link_status' && !result.profile && !emailVerified)
+        return response({...result,needsEmailCode:true});
       return response(issuedCapability ? { ...result, capability: issuedCapability } : result);
     } catch (error) {
       // Error messages/SQL/request fields can contain credentials. Return only
@@ -225,6 +246,13 @@ export function createSc004Handler({
 }
 
 export async function verifyAdminIdentity(jwt, getUser, issuer, timestamp = Date.now()) {
+  const identity = await verifyIdentity(jwt, getUser, issuer, timestamp);
+  // Enrolment is checked by user ID and live session in SQL on every admin call.
+  if (!identity || (!identity.googleVerified && !parseClaims(jwt).amr?.some(m => m.method === 'password'))) return null;
+  return identity;
+}
+
+async function verifyIdentity(jwt, getUser, issuer, timestamp = Date.now()) {
   try {
     if (!ADMIN_TOKEN.test(jwt || '') || typeof getUser !== 'function') return null;
     const verified = await getUser(jwt);
@@ -235,7 +263,17 @@ export async function verifyAdminIdentity(jwt, getUser, issuer, timestamp = Date
     if (claims.sub !== user.id || claims.role !== 'authenticated' || claims.is_anonymous === true ||
         !UUID.test(claims.session_id || '') || typeof claims.exp !== 'number' || claims.exp * 1000 <= timestamp ||
         (issuer && claims.iss !== issuer)) return null;
-    return { userId: user.id, sessionId: claims.session_id };
+    // Never trust editable user_metadata or a provider name supplied by the client.
+    const email = user.email?.trim().toLowerCase();
+    const googleVerified = !!email && claims.amr?.some(m => m.method === 'oauth') &&
+      user.identities?.every(id => ['email','google'].includes(id.provider)) &&
+      user.identities.some(id => {
+        const data = id.identity_data;
+        return id.provider === 'google' && id.user_id === user.id && data?.email_verified === true &&
+          data.email?.toLowerCase() === email && (email.endsWith('@gmail.com') ||
+            (typeof data.hd === 'string' && data.hd.trim().length > 0));
+      });
+    return { userId: user.id, sessionId: claims.session_id, googleVerified:!!googleVerified };
   } catch { return null; }
 }
 
