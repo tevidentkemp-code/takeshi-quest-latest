@@ -2409,8 +2409,8 @@ if (psStartMatchBtn) {
 }
 
 // Match Length -> Start Match -> Throwing Order -> Game
-if (mlStartBtn) {
-  mlStartBtn.addEventListener('click', () => {
+if (mlStartBtn) mlStartBtn.addEventListener('click', () => __sqCommitMatchSetup());
+function __sqCommitMatchSetup(confirmed = null) {
     if (__msRosterProblem() || window.__sqSecurityInputBlocked) return;
     const games = parseInt(__mlSelectedGames, 10) || 1;
 
@@ -2552,10 +2552,14 @@ if (mlStartBtn) {
 
     try{ delete state.shadow; }catch(_){ }
 
-    // Open throw-order dialog first, then start game on confirm
-    startNewGame(false);
+    // Studio supplies the confirmed order. Both views use the same secure start.
+    if (confirmed) {
+      if (__sqIsAutoThrowOrderMatch()) state.match.autoRotateOrder = confirmed.auto;
+      __sqRevealConfirmedThrowOrder(() => startNewGame(true), null);
+    } else {
+      startNewGame(false);
+    }
     setupStartMenuButtons();
-  });
 }
 
 const __SQ_VS_SHADOW_PHASE1_REASON = 'Select replayable Official source data for every game to start Vs Shadow.';

@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const { installSecurityFixture } = require('./security-fixture');
 const fs = require('fs');
 const path = require('path');
-const APP_URL = process.env.SQ_APP_URL || 'http://localhost:8123/index.html';
+const APP_URL = require('./harness').legacySetupUrl(process.env.SQ_APP_URL || 'http://localhost:8123/index.html');
 const CHROMIUM = fs.existsSync('/opt/pw-browsers/chromium-1194/chrome-linux/chrome')
   ? '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' : undefined;
 

@@ -6,7 +6,15 @@ const path = require('path');
 const fs = require('fs');
 const {installSecurityFixture}=require('./security-fixture');
 
-const APP_URL = process.env.SQ_APP_URL || 'http://localhost:8123/index.html';
+// These helpers exercise the retained setup, including modes hidden at launch.
+// PUBLIC_URL exercises the actual default entry, opening and Studio flow.
+const PUBLIC_URL = process.env.SQ_APP_URL || 'http://localhost:8123/index.html';
+function legacySetupUrl(url) {
+  const entry = new URL(url);
+  entry.searchParams.set('setup','legacy');
+  return entry.href;
+}
+const APP_URL = legacySetupUrl(PUBLIC_URL);
 const BROWSER = process.env.SQ_BROWSER || 'chromium';
 if (!['chromium', 'webkit'].includes(BROWSER)) throw new Error('Unsupported SQ_BROWSER: ' + BROWSER);
 const UMD = process.env.SQ_SUPABASE_UMD ||
@@ -179,4 +187,4 @@ async function domSnapshot(page) {
   });
 }
 
-module.exports = { skipMatchIntro, launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL };
+module.exports = { skipMatchIntro, launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL, PUBLIC_URL, legacySetupUrl };

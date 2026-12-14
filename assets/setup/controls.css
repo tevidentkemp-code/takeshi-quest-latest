@@ -1,0 +1,28 @@
+[hidden]{display:none!important}
+.suspended *,.suspended :before,.suspended :after{animation-play-state:paused!important}
+[role=button],button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid white;outline-offset:2px}
+.B .resume{border:0;color:#fff;font-family:SQOpening}
+.B .nav>div,.B footer span,.B .pause{min-width:44px;min-height:44px}
+.B footer span{display:flex;align-items:center;justify-content:center}
+.B .display .cluster{min-height:var(--rw);grid-template-columns:17vw minmax(0,1fr)}
+.B .display .event,.B .event .lineup{grid-template-columns:minmax(0,1fr)}
+.B .display .lineup{min-width:0}
+.B .result{white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.B .result strong{color:#fff}
+.B .result small{display:inline;color:#a9bad5;font:italic 700 .86em Barlow;margin:0 1.2vw}
+.B.paused .display:after{display:none}
+.ps .portrait:before{background-size:var(--size,600% 500%)}
+:where(.ps .portrait){--subject:radial-gradient(ellipse 63% 95% at 50% 61%,black 52%,transparent 84%)}
+.B .hero{margin-top:2.2vh}
+main.B{padding-bottom:2.5vh}
+html,body{overscroll-behavior:none}
+@media (max-height:660px){
+  main.B footer,.B.saved footer{top:1vh}
+}
+
+.ps .drawer.large .options{grid-template-rows:none;grid-auto-rows:minmax(50px,18%);overscroll-behavior:contain}
+.ps .drawer.large .pick .info{min-width:0}
+.ps .drawer.large .pick .playername{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.B footer span:last-child{padding-inline:5px}
+@media(max-height:620px){main.B footer,main.B.saved footer{top:2.9vh}}

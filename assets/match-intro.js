@@ -1,3 +1,4 @@
+import {discharge} from './setup/lightning.js'
 // A single surface for both the arena and the face of the LED display.
 const fragment = `
 precision highp float;
@@ -41,6 +42,11 @@ void main(){
   float plumes=pow(clamp(.74*n+.55*curl-.23,0.,1.),2.6)*5.5;
   vec3 ice=vec3(.035,.32,1.),pink=mix(vec3(.94,.015,.51),vec3(1.,.23,.025),amber);
   vec3 hot=vec3(1.,.235,.024);
+#ifdef SQ_TURBO
+  pink=vec3(.025,.115,1.);
+  ice=vec3(.015,.50,1.);
+  hot=vec3(.42,.92,1.);
+#endif
   float zone=rr(.23,.74,y+.52*(warp.x-.5)+.19*sin(2.3*t+x*5.));
   vec3 tint=mix(pink,ice,zone);
   vec3 col=vec3(.009,.024,.069)+vec3(.025,.065,.119)*n;
@@ -67,8 +73,16 @@ void main(){
     col=mix(col,outcol,rr(-.003,.002,edge)*open);
     col+=open*(beam(edge,.03)*.22+beam(edge,.002)*1.2)*vec3(.07,.49,1.);
   }
+#ifdef SQ_TURBO
+  float hotRail=beam(edge,.092)*open*(.28+.53*beam(fract(y-.92*t)-.5,.12));
+  col+=vec3(.044,.39,1.)*hotRail;
+  col+=vec3(.02,.15,.56)*(.22+.38*plumes)*beam(abs(x)-.42,.29);
+#endif
   float feature=1.-rr(mix(.148,.241,wide),mix(.18,.284,wide),abs(y-.5+.054*x*size.x/size.y));
   float dots=6.;
+#ifdef SQ_TURBO
+  dots*=size.y/1280.;
+#endif
   vec2 grid=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/dots;
   float led=1.-rr(.29,.51,length(fract(grid)-.5));
   vec2 cellUV=(floor(grid)+.5)*dots/size;
@@ -92,12 +106,12 @@ void main(){
   col*=1.-rr(12.32,12.8,t);
   gl_FragColor=vec4(col,1.);
 }`;
-function createSurface(canvas){
+function createSurface(canvas,electric){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:true});
- if(!gl)return createFlatSurface(canvas);
+ if(!gl)return createFlatSurface(canvas,electric);
  const program=gl.createProgram();
  function compile(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s);gl.deleteShader(s)}
- compile(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');compile(gl.FRAGMENT_SHADER,fragment);
+ compile(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');compile(gl.FRAGMENT_SHADER,electric?'#define SQ_TURBO\n'+fragment:fragment);
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
@@ -106,27 +120,35 @@ function createSurface(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  const art=document.createElement('canvas'),c=art.getContext('2d');
  const loc=k=>gl.getUniformLocation(program,k),time=loc('t'),res=loc('size'),palette=loc('amber');
- return {dispose(){gl.deleteTexture(texture);gl.deleteProgram(program);gl.deleteBuffer(v);gl.getExtension('WEBGL_lose_context')?.loseContext()},draw(t,amber,players){
+ return {gpu:true,dispose(){gl.deleteTexture(texture);gl.deleteProgram(program);gl.deleteBuffer(v);gl.getExtension('WEBGL_lose_context')?.loseContext()},draw(t,amber,players,scale){
  if(gl.isContextLost())throw Error('Match intro context lost');
  let w=canvas.width,h=canvas.height;
- let aw=t<3.45?720:w,ah=t<3.45?2560:h;
+ const cheap=electric&&scale<1,separate=cheap&&t>=3.45;
+ let aw=t<3.45?(cheap?w:720):separate?1:w,ah=t<3.45?(cheap?h*2:2560):separate?1:h;
  if(art.width!==aw||art.height!==ah){art.width=aw;art.height=ah}
- c.clearRect(0,0,aw,ah);c.save();if(t<3.45)c.translate(0,512);drawArt(c,t,aw,t<3.45?1536:ah,players);c.restore();
+ c.clearRect(0,0,aw,ah);
+ if(!separate){
+  if(electric&&t>=3.45)discharge.titles(c,t,aw,ah,players.length);
+  c.save();
+  if(t<3.45){if(cheap)c.scale(aw/720,ah/2560);c.translate(0,512)}
+  drawArt(c,t,t<3.45?720:aw,t<3.45?1536:ah,players);c.restore();
+ }
  gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);gl.uniform1f(time,t);gl.uniform1f(palette,amber);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);
  gl.drawArrays(gl.TRIANGLES,0,3)
  }};
 }
 // Keep the same typography, dart passes and timing on devices without WebGL.
-function createFlatSurface(canvas){
+function createFlatSurface(canvas,electric){
  const c=canvas.getContext('2d');
  return {dispose(){},draw(t,amber,players){
    const {width:w,height:h}=canvas;
    const bg=c.createLinearGradient(0,0,w,h);
-   bg.addColorStop(0,amber?'#9b350d':'#861451');
+   bg.addColorStop(0,electric?'#0636bd':amber?'#9b350d':'#861451');
    bg.addColorStop(.5+.12*Math.sin(2*t),'#071223');
-   bg.addColorStop(1,'#10458d');
+   bg.addColorStop(1,electric?'#007ce8':'#10458d');
    c.fillStyle=bg;c.fillRect(0,0,w,h);
+   if(electric&&t>=3.45)discharge.titles(c,t,w,h,players.length);
    c.save();
    if(t<3.45){
      const width=Math.min(w,h*.77);
@@ -287,23 +309,33 @@ function swipe(c,w,h,n) {
   c.restore();
  }c.restore()
 }
-export function createStage(canvas) {
- const surface=document.createElement('canvas'),stage=createSurface(surface);
+export function createStage(canvas,electric=false) {
+ const surface=document.createElement('canvas'),stage=createSurface(surface,electric);
  const ctx=canvas.getContext('2d',{alpha:true});
- return {dispose:stage.dispose,draw(frame,names,amber=true){
+ return {dispose:stage.dispose,draw(frame,names,amber=true,scale=1){
   if(!Array.isArray(names)||names.length<2||names.length>5||names.some(n=>typeof n!=='string'||!n.trim()))throw Error('Supply two to five names in confirmed throw order.');
   const players=names.map(n=>n.trim().toUpperCase());
   const w=canvas.width,h=canvas.height;
-  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  if(!electric||!stage.gpu)scale=1
+  const sw=Math.round(w*scale),sh=Math.round(h*scale)
+  if(surface.width!==sw||surface.height!==sh){surface.width=sw;surface.height=sh}
   ctx.clearRect(0,0,w,h);
   if(frame<0||frame>636)return;
   if(frame>=18&&frame<618){
    const t=frame<225?(frame-18)/60:frame<410?3.45+(frame-225)*2.79/185:6.24+(frame-410)/60;
-   stage.draw(t,+amber,players);
-   ctx.drawImage(surface,0,0)
+   stage.draw(t,+amber,players,scale);
+   ctx.drawImage(surface,0,0,w,h)
+   if(electric&&t<3.45)discharge.runway(ctx,t,w,h)
+   if(electric&&t>=3.45&&scale<1){
+    // Keep bolts, names, and titles on the full-size canvas.
+    discharge.titles(ctx,t,w,h,players.length)
+    drawArt(ctx,t,w,h,players)
+   }
   }
   swipe(ctx,w,h,frame);
   swipe(ctx,w,h,frame-392);
   swipe(ctx,w,h,frame-600);
  }}
 }
+
+export {fragment,drawArt}

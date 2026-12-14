@@ -3158,14 +3158,22 @@ function __sqRevealConfirmedThrowOrder(start,order){
     if(valid)start();
   };
   const cancel=()=>finish(false);
+  const electric=state.match?.gameFormat==='match_play' && state.match?.gameVariant==='turbo';
+  let pressure=0,scale=1;
   const paint=(frame)=>{
     if(previous===frame)return;
+    // Scale only the fog pass under sustained load. The titles stay sharp.
+    if(electric && previous>=20 && scale>.5){
+      const gap=frame-previous;
+      pressure=Math.max(0,pressure+(gap>=5?2:gap>=3?1:-.7));
+      if(pressure>=8){scale=scale===1 && gap<5 ? .72 : .5;pressure=0;}
+    }
     previous=frame;
     const wide=innerWidth>innerHeight;
     if(canvas.width!==(wide?1280:720)){
       canvas.width=wide?1280:720;canvas.height=wide?720:1280;
     }
-    art.draw(frame,names,wide);
+    art.draw(frame,names,wide,scale);
     canvas.dataset.frame=String(frame);
   };
   // Keep the outgoing dialog visible through the first swipe and hold the
@@ -3238,7 +3246,7 @@ function __sqRevealConfirmedThrowOrder(start,order){
     timer=setTimeout(()=>finish(true),2200);
     __sqMatchIntroArt().then(({createStage})=>{
       if(done)return;
-      art=createStage(canvas);
+      art=createStage(canvas,electric);
       clearTimeout(timer);timer=setTimeout(()=>finish(true),11800);
       raf=requestAnimationFrame(tick);
     }).catch(()=>finish(true));
