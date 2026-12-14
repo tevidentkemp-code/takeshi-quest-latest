@@ -14,7 +14,7 @@ const H = require('./harness');
   const play = page.getByRole('button', { name: 'LET’S PLAY DARTS' });
   try {
     await ctx.routeWebSocket('**/*', (s) => s.close());
-    await page.goto(H.APP_URL, { waitUntil: 'domcontentloaded' });
+    await page.goto(H.PUBLIC_URL, { waitUntil: 'domcontentloaded' });
     await opening.locator('.sq-skip').waitFor();
     await play.waitFor({ timeout: 8500 });
     for (const [width, height] of [
@@ -36,8 +36,9 @@ const H = require('./harness');
     await play.click();
     await opening.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.body.dataset.page), 'details');
-    await page.click('#startGameBtn');
-    await page.locator('#questBtn').waitFor();
+    const stage = page.frameLocator('#sqSetup');
+    await stage.getByRole('button',{name:'Classic match'}).click();
+    await stage.getByRole('heading',{name:'PLAYER SELECT'}).waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(await opening.count(), 0);
     await page.evaluate(() => sessionStorage.removeItem('sq.opening.entered'));
@@ -53,6 +54,7 @@ const H = require('./harness');
     await play.click();
     assert.equal(await opening.count(), 0);
     assert.deepEqual(errors, []);
+    await require('./verify-studio-setup')(page);
     console.log('Opening, sizing, Home, menu, session, skip, reduced motion PASS');
   } finally {
     await browser.close();

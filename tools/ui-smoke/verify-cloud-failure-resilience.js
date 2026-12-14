@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const {installSecurityFixture}=require('./security-fixture');
 
-const APP_URL = process.env.SQ_APP_URL || 'http://localhost:8123/index.html';
+const APP_URL = require('./harness').legacySetupUrl(process.env.SQ_APP_URL || 'http://localhost:8123/index.html');
 const UMD = process.env.SQ_SUPABASE_UMD ||
   path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 const CASES = [400, 401, 403, 500, 'timeout'];

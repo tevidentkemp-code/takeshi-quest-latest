@@ -5,11 +5,22 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.23.1",
-  "currentReleaseId": "APP-ICON-1213",
+  "currentVersion": "0.24.0",
+  "currentReleaseId": "STUDIO-SETUP",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.24.0",
+      "releaseId": "STUDIO-SETUP",
+      "date": "2026-12-14",
+      "title": "New match setup",
+      "changes": [
+        "Choose Classic, Turbo or Practice from the new start screen. Follow ten lines of live updates in VIDE.",
+        "Tap a line-up slot to add saved players or a guest. Set the match length and throw order before you play.",
+        "Classic has moving orange searchlights. Turbo brings blue lightning to the menus and match introduction."
+      ]
+    },
     {
       "version": "0.23.1",
       "releaseId": "APP-ICON-1213",

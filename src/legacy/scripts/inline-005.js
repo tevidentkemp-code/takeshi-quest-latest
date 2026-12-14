@@ -8690,8 +8690,8 @@ if (psStartMatchBtn) {
 }
 
 // Match Length -> Start Match -> Throwing Order -> Game
-if (mlStartBtn) {
-  mlStartBtn.addEventListener('click', () => {
+if (mlStartBtn) mlStartBtn.addEventListener('click', () => __sqCommitMatchSetup());
+function __sqCommitMatchSetup(confirmed = null) {
     if (__msRosterProblem() || window.__sqSecurityInputBlocked) return;
     const games = parseInt(__mlSelectedGames, 10) || 1;
 
@@ -8833,10 +8833,14 @@ if (mlStartBtn) {
 
     try{ delete state.shadow; }catch(_){ }
 
-    // Open throw-order dialog first, then start game on confirm
-    startNewGame(false);
+    // Studio supplies the confirmed order. Both views use the same secure start.
+    if (confirmed) {
+      if (__sqIsAutoThrowOrderMatch()) state.match.autoRotateOrder = confirmed.auto;
+      __sqRevealConfirmedThrowOrder(() => startNewGame(true), null);
+    } else {
+      startNewGame(false);
+    }
     setupStartMenuButtons();
-  });
 }
 
 const __SQ_VS_SHADOW_PHASE1_REASON = 'Select replayable Official source data for every game to start Vs Shadow.';
@@ -20809,14 +20813,22 @@ function __sqRevealConfirmedThrowOrder(start,order){
     if(valid)start();
   };
   const cancel=()=>finish(false);
+  const electric=state.match?.gameFormat==='match_play' && state.match?.gameVariant==='turbo';
+  let pressure=0,scale=1;
   const paint=(frame)=>{
     if(previous===frame)return;
+    // Scale only the fog pass under sustained load. The titles stay sharp.
+    if(electric && previous>=20 && scale>.5){
+      const gap=frame-previous;
+      pressure=Math.max(0,pressure+(gap>=5?2:gap>=3?1:-.7));
+      if(pressure>=8){scale=scale===1 && gap<5 ? .72 : .5;pressure=0;}
+    }
     previous=frame;
     const wide=innerWidth>innerHeight;
     if(canvas.width!==(wide?1280:720)){
       canvas.width=wide?1280:720;canvas.height=wide?720:1280;
     }
-    art.draw(frame,names,wide);
+    art.draw(frame,names,wide,scale);
     canvas.dataset.frame=String(frame);
   };
   // Keep the outgoing dialog visible through the first swipe and hold the
@@ -20889,7 +20901,7 @@ function __sqRevealConfirmedThrowOrder(start,order){
     timer=setTimeout(()=>finish(true),2200);
     __sqMatchIntroArt().then(({createStage})=>{
       if(done)return;
-      art=createStage(canvas);
+      art=createStage(canvas,electric);
       clearTimeout(timer);timer=setTimeout(()=>finish(true),11800);
       raf=requestAnimationFrame(tick);
     }).catch(()=>finish(true));
@@ -23633,7 +23645,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '0.23.1';
+  const RUNNING_VERSION = '0.24.0';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
