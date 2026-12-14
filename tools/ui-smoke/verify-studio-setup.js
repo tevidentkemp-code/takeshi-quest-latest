@@ -29,7 +29,10 @@ async function verifyStudio(page) {
   await newGame.waitFor();
   assert(await resume.isHidden());
   const sizes=[[320,568],[375,667],[390,844],[430,932]];
-  const measure=()=>display.evaluate(el=>{
+  const measure=()=>display.evaluate(async el=>{
+    // The iframe re-fits wrapped rows in ResizeObserver, after layout.
+    await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const rect=selector=>document.querySelector(selector).getBoundingClientRect();
     const style=getComputedStyle(el),box=el.getBoundingClientRect();
     const room=box.height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
@@ -57,35 +60,41 @@ async function verifyStudio(page) {
   };
   // Observe the visible text, not just the completed hidden printer. Even a
   // whole window arriving at once must roll up and print one line at a time.
+  await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
   const date='MON 14 DEC 2026', score='21:20 Chris (431) bts James (196) - CLASSIC';
-  await print([date,'CLASSIC','( CLA RESULT ) / Chris (Gold), James (SILV)',score,'🚨 GAME PB / Chris (431)']);
-  const sample=await display.evaluate(el=>new Promise(resolve=>{
-    const seen=new Set(), start=performance.now();
-    let y, lifted=false, atBottom=false;
-    function read(){
-      const stamp=el.querySelector('.date'), typing=el.querySelector('.typing');
-      if(typing){
-        const line=typing.closest('.matchHead,.lineup');
-        if(line.innerText.length && line.innerText.length<line.textContent.length)
-          seen.add(line.matches('.date')?'date':line.matches('.matchHead')?'result':line.matches('.event')?'record':'score');
-        if(line===stamp && !el.querySelector('.videRoll').style.transform){
-          const rect=stamp.getBoundingClientRect();
-          atBottom=Math.abs(el.getBoundingClientRect().bottom-rect.bottom-4)<1;
-          y=rect.top;
+  // Start sampling before the first update. Waiting for the queue to empty
+  // first can miss the date on a busy browser worker.
+  await display.evaluate(el=>{
+    el.motionSample=new Promise(resolve=>{
+      const seen=new Set(), start=performance.now();
+      let y, lifted=false, atBottom=false;
+      function read(){
+        const stamp=el.querySelector('.date'), typing=el.querySelector('.typing');
+        if(typing){
+          const line=typing.closest('.matchHead,.lineup');
+          if(line.innerText.length && line.innerText.length<line.textContent.length)
+            seen.add(line.matches('.date')?'date':line.matches('.matchHead')?'result':line.matches('.event')?'record':'score');
+          if(line===stamp && !el.querySelector('.videRoll').style.transform){
+            const rect=stamp.getBoundingClientRect();
+            atBottom=Math.abs(el.getBoundingClientRect().bottom-rect.bottom-4)<1;
+            y=rect.top;
+          }
+          if(y && stamp.getBoundingClientRect().top<y-5)lifted=true;
+          if(seen.has('score') && !el.closest('main').classList.contains('paused')){
+            el.closest('.vide').querySelector('.pause').click();
+            resolve({seen:[...seen],lifted,atBottom});
+            return;
+          }
         }
-        if(y && stamp.getBoundingClientRect().top<y-5)lifted=true;
-        if(seen.has('score') && !el.closest('main').classList.contains('paused')){
-          el.closest('.vide').querySelector('.pause').click();
-          resolve({seen:[...seen],lifted,atBottom});
-          return;
-        }
+        if(performance.now()-start>12000)resolve({seen:[...seen],lifted,atBottom});
+        else requestAnimationFrame(read);
       }
-      if(performance.now()-start>6500)resolve({seen:[...seen],lifted,atBottom});
-      else requestAnimationFrame(read);
-    }
-    read();
-  }));
+      read();
+    });
+  });
+  await print([date,'CLASSIC','( CLA RESULT ) / Chris (Gold), James (SILV)',score,'🚨 GAME PB / Chris (431)']);
+  const sample=await display.evaluate(el=>el.motionSample);
   assert.deepEqual(sample,{seen:['date','result','score'],lifted:true,atBottom:true});
   await frame.locator('.pause[aria-pressed=true]').waitFor();
   const frozen=await display.innerText();
