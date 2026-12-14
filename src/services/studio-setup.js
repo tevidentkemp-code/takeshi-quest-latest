@@ -21,19 +21,61 @@
   const roster = rows => rows.map(({type,id,name,nickname,first_name,last_name,initials,avatar_id}) =>
     type === 'guest' ? {type,name} : {type,id,name,nickname,first_name,last_name,initials,avatar_id});
 
+  let linkedRecords = new Set();
   function updateFeed(){
     if (!view || !home()) return;
-    const rows = [...document.querySelectorAll('#homeLivePrinterRows .lp-row')].slice(-10);
-    view.feed(rows.map(row => {
+    // The printer already groups games by match (or Practice roster and day).
+    // Keep every heading until the screen has fitted the wrapped visual rows.
+    const groups = [];
+    const linked = new Set();
+    let group;
+    function startGroup(mode) {
+      group = {mode,rows:[]};
+      groups.push(group);
+    }
+    for (const row of document.querySelectorAll('#homeLivePrinterRows .lp-row')) {
       const line = row.querySelector('.lp-ellipsis');
-      const content = selector => line?.querySelector(selector)?.textContent || '';
-      const mode = ['classic','turbo','practice'].find(id => row.classList.contains('lp-'+id));
-      return {
-        mode, time:content('.lp-time'), score:content('.lp-scoreline'),
-        medal:[...row.querySelectorAll('.lp-medal-entry')].map(entry=>entry.textContent),
-        text:line?.textContent || ''
-      };
-    }), !!window.__homeLivePrinterState?.paused);
+      const has = name => row.classList.contains('lp-'+name);
+      const text = line?.textContent || '';
+      if (!text.trim() || text === '—') { group = null; continue; }
+      const content = selector => line.querySelector(selector)?.textContent || '';
+      const chip = line.querySelector('.lp-result-chip');
+      const mode = ['classic','turbo','practice'].find(id => has(id) || chip?.dataset.mode === id);
+      // Start a distinct heading even for successive matches of the same type.
+      if (has('modehdr') && mode) { startGroup(mode); continue; }
+      const time = content('.lp-game-meta');
+      const medals = [...line.querySelectorAll('.lp-medal-entry')].map(entry => ({
+        icon:entry.querySelector('.lp-medal-icon').textContent,
+        name:entry.querySelector('.lp-medal-name').textContent
+      }));
+      const badge = content('.lp-record-chip,.lp-alert-chip');
+      // Discard partial fields if the fallback printer was already typing at handover.
+      if ((has('match-result') && !medals.length) ||
+          (!badge && ['world-record','roundpb','gamepb','alert-row'].some(has))) continue;
+      if (mode && (time || medals.length)) {
+        if (group?.mode !== mode) startGroup(mode);
+        const label = line.getAttribute('aria-label');
+        if (medals.length) group.result = {medals,label};
+        else group.rows.push({time,score:content('.lp-scoreline'),winner:content('.lp-winning-score'),
+          label,announcements:[]});
+      } else {
+        const kind = has('datehdr') ? 'date' : has('world-record') ? 'world' :
+          has('alert-row') ? 'beer' : badge || has('alert') ? 'alert' : 'notice';
+        const event = {kind,badge,text:badge ? content('.lp-record-value,.lp-alert-copy') : text};
+        const game = group?.rows.at(-1);
+        // When the source window advances past a score, retire its attached
+        // records too. Standalone bulletins still appear in their own right.
+        if (badge && (game || (!groups.length && linkedRecords.has(text)))) {
+          linked.add(text);
+          if (game) game.announcements.push(event);
+        } else {
+          groups.push({rows:[event]});
+          group = null;
+        }
+      }
+    }
+    linkedRecords = linked;
+    view.feed(groups, !!window.__homeLivePrinterState?.paused);
   }
   function controls(){
     if (!view || !home()) return;
@@ -72,6 +114,7 @@
       }).observe(details,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-pressed','disabled']});
       new MutationObserver(controls).observe(resumeBtn,{attributes:true,attributeFilter:['disabled']});
       sync();
+      if (document.getElementById('bootSplash')?.dataset.waitForSetup) __sqHideBootSplash(true);
     },
     begin(mode){
       if (!home() || window.__sqSecurityInputBlocked || !['classic','turbo','practice'].includes(mode)) return false;

@@ -1,3 +1,4 @@
+import {createVidePrinter} from './vide.js'
 import {icons,cue} from './graphics.js'
 import {fragment,drawArt} from '../match-intro.js'
 import {discharge} from './lightning.js'
@@ -138,10 +139,10 @@ root.addEventListener('click',e=>{
     savedRows();lightPick(a);modals.querySelector('[data-action="'+a+'"]')?.focus({preventScroll:true});
   }else if(a==='commit'){
     const open=places();selection.forEach((id,j)=>{if(j<open.length)roster[open[j]]=people[id]});hide();draw(at);rosterPop(open.slice(0,selection.length))
-  }else if(a==='home')toHome();else if(a==='profile')game.profile(roster.filter(Boolean));else setupAction(a);
+  }else if(a==='home')selectGame(true);else if(a==='profile')game.profile(roster.filter(Boolean));else setupAction(a);
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!root.hidden&& !document.querySelector('#sqOpening')){e.preventDefault();if(screen)goBack();else if(stage!=='players')navigate(stage==='order'?'length':'players');else toHome()}
+ if(e.key==='Escape'&&!root.hidden&& !document.querySelector('#sqOpening')){e.preventDefault();if(screen)goBack();else if(stage!=='players')navigate(stage==='order'?'length':'players');else selectGame(true)}
  if(e.key==='Tab'&&screen){
  const nodes=[...modals.querySelectorAll('button:enabled,input')];
  if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus()}
@@ -256,7 +257,7 @@ const pref=matchMedia('(prefers-reduced-motion: reduce)');
 let inView='opening';
 const preferenceSignal=Object.assign(new EventTarget(),{matches:pref.matches});
 const reduced=()=>preferenceSignal.matches;
-function report(view){inView=view;auditorium.state(view);}
+function report(view){inView=view;auditorium.state(view);printer.show(view==='home')}
 function syncMotion(){
   preferenceSignal.matches=pref.matches;
   document.body.classList.toggle('quiet',reduced());
@@ -301,21 +302,47 @@ function crestFlight(from,to){
  const y=(from.top+from.height/2)-(end.top+end.height/2)
  playMotion(to,[{transform:'translate(-50%,-50%) translateY('+y+'px) scale('+size+')'},{transform:'translate(-50%,-50%) translateY(0) scale(1)'}],340)
 }
-function toHome(){
- const origin=root.hidden?null:base.querySelector('.mast img')?.getBoundingClientRect();
- if(screen)hide();
- if(notice.open)notice.close()
- game.home();root.hidden=true;home.hidden=false;
- homeEntry();showHome(origin);crestFlight(origin,home.querySelector('.hero img'));home.querySelector('[data-pick="'+mode+'"]')?.focus({preventScroll:true});
+const newGame=home.querySelector('#startGameBtn')
+const gameSelect=home.querySelector('#gameSelect')
+const gameArcs=gameSelect.querySelector('canvas').getContext('2d')
+const options=[...gameSelect.querySelectorAll('[data-pick]')]
+function selectGame(fromPlayers=false){
+ const origin=fromPlayers?base.querySelector('.mast img'):home.querySelector('.hero img')
+ const from=origin.getBoundingClientRect()
+ if(screen)hide()
+ if(fromPlayers)game.home()
+ clearEffects()
+ root.hidden=true
+ home.hidden=false
+ home.classList.add('choosing')
+ report('select')
+ const heading=gameSelect.querySelector('h1')
+ animateIn(heading,fromPlayers?-16:16,0)
+ glint(gameSelect.querySelector('.heading'),fromPlayers)
+ options.forEach((el,i)=>{
+   run(el,cue.lock,k=>({transform:'translateX('+((1-k)*(fromPlayers?-25:25))+'px)',
+     opacity:Math.min(1,k*1.7)}),30+i*46)
+ })
+ fade(gameSelect.querySelector('.prev'),180,130)
+ crestFlight(from,home.querySelector('.hero img'))
+ const focus=fromPlayers?options.find(el=>el.dataset.pick===mode):heading
+ focus.focus({preventScroll:true})
+}
+function returnHome(){
+ const logo=home.querySelector('.hero img'),from=logo.getBoundingClientRect()
+ home.classList.remove('choosing')
+ homeEntry()
+ showHome(from)
+ crestFlight(from,logo)
 }
 function begin(m){
- if(!game.begin(m))return;
+ if(home.hidden || !home.classList.contains('choosing') || !game.begin(m))return;
  if(screen)hide();
  if(notice.open)notice.close();
  roster.fill(null);order=[];snapshot=[];auto=true;games=3;selection=[]
  mode=m;solo=m==='practice';minimum=solo?1:2;
  root.className='ps '+m;stage='players';previous='';base.replaceChildren();
- const origin=home.hidden?null:home.querySelector('.hero img').getBoundingClientRect();home.hidden=true;root.hidden=false;draw();animateStage('home');crestFlight(origin,base.querySelector('.mast img'));
+ const origin=home.hidden?null:home.querySelector('.hero img').getBoundingClientRect();home.hidden=true;home.classList.remove('choosing');root.hidden=false;draw();animateStage('home');crestFlight(origin,base.querySelector('.mast img'));
  const h=base.querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true})
 }
 function wire(el,action,label){
@@ -325,16 +352,20 @@ function wire(el,action,label){
  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action()}})
 }
 home.querySelector('.hero').insertAdjacentHTML('afterbegin','<div class="rays" aria-hidden="true"><i></i><i></i></div>');
-const choices=[...home.querySelectorAll('section .panel')];
-['classic','turbo','practice'].forEach((m,i)=>{
- const el=choices[i];el.dataset.pick=m;if(!i)el.id='startGameBtn';
- wire(el,()=>begin(m),i===2?'Practice, Classic':m==='classic'?'Classic match':'Turbo match')
+newGame.onclick=()=>selectGame()
+gameSelect.querySelector('.prev').onclick=returnHome
+for(const el of options)el.onclick=()=>begin(el.dataset.pick)
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && !e.defaultPrevented && !home.hidden && home.classList.contains('choosing')){
+  e.preventDefault()
+  returnHome()
+ }
 })
 
 // The intro and the live set share the same procedural noise, optical falloff and LED grid.
 const auditorium=(()=>{
  const canvas=document.getElementById('arena')
- let charged=false,gl,program,timeLoc,resLoc,keyLoc,pearlLoc,energyLoc,pitchLoc,raf=0,last=0,life=1.44,hit=0,clock=0,level=0,paused=false
+ let choosing=false,charged=false,gl,program,timeLoc,resLoc,keyLoc,pearlLoc,energyLoc,pitchLoc,raf=0,last=0,life=1.44,hit=0,clock=0,level=0,paused=false
  const tints={home:[1,.207,.028,.068,.234,.95],classic:[1,.236,.018,.1,.218,.54],turbo:[.075,.31,1,.048,.38,1],practice:[.02,.82,.585,.01,.34,.54]}
  let shade=tints.home.slice(),dest=shade.slice(),lastColour='',pending=false
  const shader='precision highp float;uniform sampler2D runway;uniform vec2 size;uniform vec3 key,rim;uniform float t,energy,pitch;'+fragment.slice(fragment.indexOf('float hash'),fragment.indexOf('void main')).replace('i<5','i<4')+`
@@ -400,6 +431,7 @@ const auditorium=(()=>{
    gl.viewport(0,0,w,h);gl.uniform2f(resLoc,w,h)
  }
  function paint(){
+   if(choosing && !paused)discharge.select(gameArcs,life,hit)
    if(charged&&!paused&&!reduced())discharge.menu(life,hit)
    if(!gl||!program||gl.isContextLost())return
    gl.uniform1f(timeLoc,life);gl.uniform1f(energyLoc,hit);
@@ -456,7 +488,7 @@ const auditorium=(()=>{
  function stop(){cancelAnimationFrame(raf);raf=last=0}
  let slow=0
  function tick(now){
-   raf=0;if(idle()||(!program&&!charged))return;
+   raf=0;if(idle()||(!program&&!charged&&!choosing))return;
    if(!last||now-last>=(level===2?41:32)){
     const elapsed=last?now-last:33;
     if(elapsed>51&&elapsed<190){slow++}else slow=Math.max(0,slow-.35)
@@ -468,7 +500,7 @@ const auditorium=(()=>{
    }
    raf=requestAnimationFrame(tick)
  }
- function start(){if((program||charged)&&!idle()&&!raf)raf=requestAnimationFrame(tick)}
+ function start(){if((program||charged||choosing)&&!idle()&&!raf)raf=requestAnimationFrame(tick)}
  function prepare(){
   if(pending)return
   pending=true
@@ -477,13 +509,15 @@ const auditorium=(()=>{
  function state(view){
    paused=['opening','reveal'].includes(view)
    if(paused){stop();return}
-   const colour=view==='home'?'home':mode
+   choosing=view==='select'
+   const colour=view==='home'||choosing?'home':mode
    charged=colour==='turbo'
    dest=tints[colour]
    if(reduced()||!lastColour)shade=dest.slice()
    if(lastColour!==colour&&!reduced())hit=.86
    lastColour=colour
    prepare()
+   if(choosing&&!reduced())discharge.select(gameArcs,life,hit)
    if(charged&&!reduced())discharge.menu(life,hit)
    if(reduced()){stop();hit=0;paint()}else start()
  }
@@ -651,7 +685,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest(selector)
  if(!el||el.disabled||reduced()||el.closest('.reveal,#sqOpening,[inert]'))return
  const rect=el.getBoundingClientRect();if(!rect.width)return
- auditorium.beat(el.closest('.foot,.choices,section')?1:.54)
+ auditorium.beat(el.closest('.foot,.formats,section')?1:.54)
  if(el.tagName.toLowerCase()!=='g'){
   const pulse=document.createElement('div');pulse.className='pressFlash';pulse.setAttribute('aria-hidden','true')
   Object.assign(pulse.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px',color:getComputedStyle(el).getPropertyValue('--accent')||'#fff'})
@@ -672,7 +706,7 @@ const [admin,version]=home.querySelectorAll('footer span')
 const pause=home.querySelector('.pause'),pauseIcon=pause.innerHTML
 const resume=document.createElement('button')
 resume.type='button';resume.className='resume';resume.hidden=true
-resume.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9Z"/></svg>RESUME GAME'
+resume.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9Z"/></svg>CONTINUE GAME'
 resume.onclick=()=>game.open('resume')
 home.querySelector('section').append(resume)
 wire(hub,()=>game.open('playerHubBtn'),'Player Hub')
@@ -685,29 +719,105 @@ notice.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{
   notice.close()
   game.open(el.dataset.open)
 })
+const display=home.querySelector('.display')
+const roll=display.appendChild(document.createElement('div'))
+roll.className='videRoll'
+function feedHeading(mode,result){
+  if(!mode)return ''
+  const heading='<div class="key">'+html(mode.toUpperCase())+'</div>'
+  if(!result)return '<div class="matchHead">'+heading+'</div>'
+  const medals=result.medals.map(({icon,name})=>'<span>'+html(icon)+' '+html(name)+'</span>').join(' ')
+  return '<div class="matchHead podium" role="group" aria-label="'+html(result.label)+'">'+
+    heading+'<b>RESULT</b><div class="scores">'+medals+'</div></div>'
+}
+function feedLine({kind,badge,text,time,score,winner,label}){
+  if(kind){
+    const chip=badge?'<b>'+html(badge)+'</b> ':''
+    const detail=badge==='NEW GAME RECORD SCORE' && text ?
+      '<span class="recordDetail">'+html(text)+'</span>' : html(text)
+    return '<div class="lineup event '+kind+'">'+chip+detail+'</div>'
+  }
+  let names=html(score)
+  if(winner){
+    // Only colour an explicit winner supplied by the printer.
+    const lead=html(winner).replace(/ (\(\d+\))$/,' <b>$1</b>')
+    const rest=score.slice(winner.length).trim().split(/\s+/)
+    const versus=rest.shift()
+    const opponents=rest.join(' ').split(/\)\s*,\s*/)
+    names='<strong>'+lead+'</strong> <small>'+html(versus)+'</small> '+
+      opponents.map((p,i)=>'<span>'+html(p)+(i<opponents.length-1?'),':'')+'</span>').join(' ')
+  }
+  const description=label?' role="group" aria-label="'+html(label)+'"':''
+  return '<div class="lineup"'+description+'><time>'+html(time)+'</time><div class="scores">'+names+'</div></div>'
+}
+
+// Fit from the newest update back, reserving each known date and match
+// heading once. A score and its attached records always scroll off together.
+function fitFeed(){
+  const height=display.getBoundingClientRect().height
+  if(!height)return
+  const style=getComputedStyle(display)
+  let room=height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)
+  for(const node of display.querySelectorAll('[hidden]'))node.hidden=false
+  const rows=[]
+  let date
+  for(const group of roll.children){
+    if(group.firstElementChild.classList.contains('date'))date=group
+    const entries=group.querySelectorAll('.entry')
+    if(entries.length){
+      for(const entry of entries)rows.push({date,group,entry})
+    }else rows.push({date,group})
+  }
+  const visible=new Set()
+  for(const {date,group,entry} of rows.reverse()){
+    if(!visible.has(group))room-=group.firstElementChild.getBoundingClientRect().height
+    if(date && date!==group && !visible.has(date))room-=date.getBoundingClientRect().height
+    if(entry)room-=entry.getBoundingClientRect().height
+    if(room < -.5 && visible.size)break
+    if(date)visible.add(date)
+    visible.add(group)
+    if(entry)visible.add(entry)
+  }
+  for(const {group,entry} of rows){
+    group.hidden=!visible.has(group)
+    if(entry)entry.hidden=!visible.has(entry)
+  }
+}
+new ResizeObserver(fitFeed).observe(display)
+document.fonts.ready.then(fitFeed)
+const printer=createVidePrinter(roll,renderFeed,fitFeed,preferenceSignal)
 let lastFeed=''
-function feed(rows,paused){
+function feed(groups,paused){
+  pause.setAttribute('aria-pressed',String(paused))
   if(paused!==home.classList.contains('paused')){
     home.classList.toggle('paused',paused)
+    printer.pause(paused)
     pause.setAttribute('aria-label',paused?'Resume live updates':'Pause live updates')
     pause.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9Z"/></svg>':pauseIcon
     home.querySelector('.feedTitle').textContent=paused?'PAUSED':'LIVE UPDATES'
   }
-  const next=JSON.stringify(rows)
+  if(paused && lastFeed)return
+  const next=JSON.stringify(groups)
   if(next===lastFeed)return
   lastFeed=next
-  const display=home.querySelector('.display')
-  display.setAttribute('aria-live',paused?'polite':'off')
-  display.innerHTML=rows.map(({mode,time,score,medal,text},i)=>{
-    const label=(time||medal.length)?(mode||'').toUpperCase():''
-    const match=score.match(/^(.+?)\s+bts\s+(.+)$/i)
-    const content=medal.length?medal.map(html).join('  '):match?
-      '<strong>'+html(match[1])+'</strong> <small>bts</small> '+html(match[2]):html(score||text)
-    const stamp=medal.length?'RESULT':time
-    return '<div class="cluster '+(label?mode:'event')+'" title="'+html(text)+'">'+
-      (label?'<div class="key">'+label+'</div>':'')+'<div class="lineup">'+
-      (stamp?'<time>'+html(stamp)+'</time>':'')+'<div class="result">'+content+'</div></div></div>'
-  }).join('')
+  printer.update(groups)
+}
+function renderFeed(groups){
+  groups.forEach(({mode,rows,result},i)=>{
+    let group=roll.children[i]
+    if(!group){
+      group=document.createElement('div')
+      roll.append(group)
+    }
+    const markup=mode ? feedHeading(mode,result)+rows.map(row=>
+      '<div class="entry">'+feedLine(row)+row.announcements.map(feedLine).join('')+'</div>'
+    ).join('') : feedLine(rows[0])
+    if(group.feedMarkup===markup)return
+    group.className='cluster '+(mode||'bulletin')
+    group.innerHTML=markup
+    group.feedMarkup=markup
+  })
+  while(roll.children.length>groups.length)roll.lastElementChild.remove()
 }
 syncMotion()
 game.connect(window,{
@@ -715,6 +825,7 @@ game.connect(window,{
     document.body.classList.toggle('suspended',paused)
     if(paused){report('reveal');return}
     if(isHome){
+      if(home.classList.contains('choosing')){ report('select');return }
       if(screen)hide()
       if(notice.open)notice.close()
       root.hidden=true;home.hidden=false

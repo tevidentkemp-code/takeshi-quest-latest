@@ -9,7 +9,33 @@
 <script type="module" src="setup.js"></script>
 </head>
 <body>
-<canvas id="arena" aria-hidden="true"></canvas><main class="B"><div class="hero"><img alt="Shateki Quest" id="brand" src="crest.png"></div><section><div class="section"><i></i>MATCH PLAY<i></i></div><div class="choices"><div class="panel hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 3h12v5a6 7 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 15v5m-4 1h8"/></svg>CLASSIC</div><div class="panel hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h7L5 24l4-11H3z"/></svg>TURBO</div></div><div class="panel cool"><div class="sym"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M13 2a10 10 0 1 0 9 9M13 6a6 6 0 1 0 5 5M12 12l7-7"/><path fill="currentColor" stroke="none" d="m16 8 .4-4L20 0l.8 3.2L24 4l-4 3.7z"/><circle cx="12" cy="12" r="1"/></svg></div><div class="label">PRACTICE<small>Classic</small></div><div class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke="none" fill="currentColor" d="M1 3h6l6 9-6 9H1l6-9z M11 3h6l6 9-6 9h-6l6-9z"/></svg></div></div></section>
+<canvas id="arena" aria-hidden="true"></canvas><main class="B"><div class="hero"><img alt="Shateki Quest" id="brand" src="crest.png"></div>
+<section>
+  <button type="button" id="startGameBtn" class="panel hot">
+    <span class="sym" aria-hidden="true"><svg viewBox="0 0 48 48"><path id="flight" fill="currentColor" transform="rotate(-45 24 24)" d="M22.6 3 25 0H30L29 9 26 13V21L27.2 24 27 35 24 46 21 35 20.8 24 22 21V13L18 9V0Z"/><use href="#flight" transform="rotate(90 24 24)"/></svg></span>
+    NEW GAME
+    <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 3h6l6 9-6 9H1l6-9zM11 3h6l6 9-6 9h-6l6-9z"/></svg></span>
+  </button>
+</section>
+<div id="gameSelect">
+  <div class="heading"><i></i><h1 tabindex="-1">GAME SELECT</h1><i></i></div>
+  <div class="formats">
+    <button type="button" data-pick="classic" aria-label="Classic match" aria-describedby="classicRule">
+      <span class="formatArt" aria-hidden="true"><i></i><i></i><i></i><img alt="" src="classic.webp"></span>
+      <strong>CLASSIC</strong><span id="classicRule">Play all 14 rounds,<br>from 10s to Bull.</span>
+    </button>
+    <button type="button" data-pick="turbo" aria-label="Turbo match" aria-describedby="turboRule">
+      <span class="formatArt" aria-hidden="true"><canvas width="420" height="240"></canvas><img alt="" src="turbo.webp"></span>
+      <strong>TURBO</strong><span id="turboRule">Start at 17s with<br>20 seconds per turn.</span>
+    </button>
+    <button type="button" data-pick="practice" aria-label="Practice, Classic" aria-describedby="practiceRule">
+      <span class="formatArt" aria-hidden="true"><i></i><img alt="" src="practice.webp"></span>
+      <strong>PRACTICE</strong><span id="practiceRule">Play Classic solo or<br>with up to four friends.</span>
+    </button>
+  </div>
+  <button type="button" class="panel night prev"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10 5-7 7 7 7M3 12h18"/></svg>BACK</button>
+</div>
+
 <div class="vide"><div class="top"><strong>VIDE</strong><em></em><span class="feedTitle">LIVE UPDATES</span><div class="line"></div><div class="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16m8-16v16"/></svg></div></div><div class="display" role="log" aria-label="Live updates" aria-live="off"></div></div>
 <div class="nav"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2q0-5 7-5t7 5v2M16 4a3.5 3.5 0 0 1 0 6.6M18 13q4 1 4 5v2"/></svg>HUB</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 3h12v5a6 7 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 15v5m-4 1h8"/></svg>LEAGUE + STATS</div></div>
 <footer><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>ADMIN</span><i></i><span></span></footer></main>

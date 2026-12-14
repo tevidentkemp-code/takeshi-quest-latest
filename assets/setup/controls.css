@@ -5,24 +5,133 @@
 .B .resume{border:0;color:#fff;font-family:SQOpening}
 .B .nav>div,.B footer span,.B .pause{min-width:44px;min-height:44px}
 .B footer span{display:flex;align-items:center;justify-content:center}
-.B .display .cluster{min-height:var(--rw);grid-template-columns:17vw minmax(0,1fr)}
-.B .display .event,.B .event .lineup{grid-template-columns:minmax(0,1fr)}
-.B .display .lineup{min-width:0}
-.B .result{white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.B .result strong{color:#fff}
-.B .result small{display:inline;color:#a9bad5;font:italic 700 .86em Barlow;margin:0 1.2vw}
+/* The logo and New Game stay anchored. VIDE takes the remaining space,
+   giving one button-height back when a match can be continued. */
+main.B{padding-bottom:2.5vh;--continue-height:max(44px,6.9vh);--action-gap:max(10px,1.5vh)}
+main.B:not(.choosing) .hero{flex:0 1 min(24vh,60vw);margin-top:1.9vh}
+main.B:not(.choosing) .hero img{height:116%;top:56%}
+main.B:not(.choosing) section{flex:none;display:flex;gap:var(--action-gap);margin-top:1vh}
+main.B:not(.choosing) .vide{flex:1 0 auto;display:flex;flex-direction:column;margin-top:2.25vh}
+main.B:not(.saved) .display{height:calc(var(--rw) * 10 + 8px + var(--continue-height) + var(--action-gap))}
+main.B .display{flex:1 0 auto;overflow:hidden;overflow-anchor:none}
+.B .videRoll{flex:none;margin-top:auto}
+.B .display .waiting{display:none!important}
+.B .display .typeRun,.B .typeRun i{font:inherit;color:inherit}
+.B .display .unprinted,.B .typeRun i{visibility:hidden}
+.B .typeRun.typing i:before{content:"";visibility:visible;position:absolute;width:1.5px;height:1em;margin:.3em 0 0 1px;background:#c3f7ff;box-shadow:0 0 5px #53dfff}
+.B .display .cluster{display:block;flex:none}
+.B .cluster+.cluster:before{left:0;background:linear-gradient(90deg,#45679175,#24385555)}
+.B .display .matchHead{display:flex;gap:2.4vw;align-items:flex-start;line-height:var(--rw);min-height:var(--rw)}
+.B .display .key{display:block;flex:none;line-height:var(--rw);padding-left:1.7vw;font-size:clamp(12px,3.55vw,15px)}
+.B .display .key:before{top:4px;bottom:auto;height:calc(var(--rw) - 8px);background:var(--tint);box-shadow:0 0 5px color-mix(in srgb,var(--tint) 45%,transparent)}
+.B .display .podium>b{font:800 clamp(11.5px,3.1vw,13.5px)/var(--rw) SQOpening;letter-spacing:.04em;color:#ffd795}
+.B .display .lineup{height:auto;min-height:var(--rw);line-height:var(--rw);align-items:start;overflow-wrap:anywhere;grid-template-columns:clamp(45px,13vw,58px) minmax(0,1fr)}
+.B .display .entry{position:relative;padding-left:1.7vw}
+.B .entry:before{content:'';position:absolute;left:.5px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--tint) 34%,transparent)}
+.B .entry:last-child:before{bottom:4px}
+.B .display time{line-height:var(--rw);color:#9cbddd}
+.B .scores{min-width:0;color:#b6cae6;overflow-wrap:anywhere}
+.B .scores :is(strong,span){display:inline-block;max-width:100%;vertical-align:top}
+.B .scores strong{color:#f5fbff;font:inherit}
+.B .scores strong b{color:#8ce5ff;font:inherit}
+.B .scores small{display:inline;color:#9aafd0;font:italic 700 .82em Barlow;letter-spacing:0;margin:0 .9vw}
+.B .podium .scores{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:2.6vw;font-size:.96em;color:#eff6ff}
+.B .podium span+span{color:#d1def3}
+.B .display .event{display:block}
+.B .display .date{display:flex;align-items:center;gap:3vw;font:700 .96em/var(--rw) Barlow;letter-spacing:.12em;color:#ff9f45}
+.B .date:before,.B .date:after{content:'';flex:1;height:1px;background:repeating-linear-gradient(90deg,#ff932f80 0 6px,transparent 6px 10px)}
+.B .entry .event{position:relative;padding-left:6.4vw}
+.B .entry .event:before{content:'';position:absolute;left:2.25vw;top:-2px;height:calc(var(--rw) / 2 + 2px);width:3vw;border:solid currentColor;border-width:0 0 1px 1px;border-bottom-left-radius:4px;opacity:.65}
+.B .entry .event:has(+.event):after{content:'';position:absolute;left:2.25vw;inset-block:0;width:1px;background:currentColor;opacity:.35}
+.B .event .recordDetail{display:block}
+.B .event b{line-height:1.05;padding:0 .35em;border:1px solid currentColor;border-radius:3px;font-size:.81em;white-space:nowrap}
+.B .event.alert{color:#ffdc5a}
+.B .event.world{color:#c499ff}
+.B .event.world b{color:#d6b8ff;background:#b06bff24;border-color:#b06bff8c}
+.B .event.beer{color:#ffe8e2}
+.B .event.beer b{color:#ffb8bc;background:#dc455229;border-color:#ff586070}
+.B .display:after{animation-name:videSweep}
+@keyframes videSweep{0%{top:100%;opacity:0}5%,95%{opacity:.75}100%{top:0;opacity:0}}
 .B.paused .display:after{display:none}
 .ps .portrait:before{background-size:var(--size,600% 500%)}
 :where(.ps .portrait){--subject:radial-gradient(ellipse 63% 95% at 50% 61%,black 52%,transparent 84%)}
-.B .hero{margin-top:2.2vh}
-main.B{padding-bottom:2.5vh}
 html,body{overscroll-behavior:none}
-@media (max-height:660px){
-  main.B footer,.B.saved footer{top:1vh}
-}
 
 .ps .drawer.large .options{grid-template-rows:none;grid-auto-rows:minmax(50px,18%);overscroll-behavior:contain}
 .ps .drawer.large .pick .info{min-width:0}
 .ps .drawer.large .pick .playername{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .B footer span:last-child{padding-inline:5px}
-@media(max-height:620px){main.B footer,main.B.saved footer{top:2.9vh}}
+
+
+/* A single start action and a separate path back into the saved game. */
+.B #startGameBtn{
+ height:clamp(49px,8.8vh,86px);min-height:0;font-size:min(9.6vw,5vh);
+ background:linear-gradient(116deg,transparent 29%,#ffe59a68 45%,transparent 54%),linear-gradient(174deg,#ffbf56,#ff9b32 36%,#ff701d 83%,#f3620a);
+ box-shadow:inset 0 1.5px #fff0b5,inset 0 -1px #ffb252,0 3px #a03909,0 5px 1px #060819,0 5px 22px #ff620e4a;
+}
+main.B.saved .resume{height:var(--continue-height);gap:2vw;font-size:min(6.4vw,3.7vh);letter-spacing:.035em}
+main.B.saved .resume svg{width:min(5.4vw,3.4vh)}
+.B.choosing :is(section,.vide,.nav,footer),.B:not(.choosing) #gameSelect{display:none}
+.B.choosing .hero{margin-top:3.4vh}
+.B.choosing .hero img{height:99%}
+.B.choosing{padding-bottom:5.4vh}
+#gameSelect{--accent:#9cdfef;margin:1.1vh 0 0;display:flex;flex-direction:column;gap:3.25vh}
+#gameSelect .heading{height:5.9vh;margin:0;isolation:isolate}
+#gameSelect h1{color:#f8fbff;text-shadow:0 1px #bfd1eb,0 2px #526482,0 4px 6px #010614,0 0 15px #03112d8c;outline:none}
+#gameSelect .heading i{background:linear-gradient(90deg,transparent,#3a94ed 70%,#fff)}
+#gameSelect .prev{
+ min-height:44px;height:6.5vh;align-self:flex-start;gap:1vw;width:26vw;font-size:5.3vw;margin-left:2vw;
+ background:linear-gradient(119deg,#263c58,#1e314f 52%,#112038 92%);
+ box-shadow:inset 0 1px #899fbf,inset 0 0 0 1px #465674,0 3px #000712;
+}
+#gameSelect .prev svg{width:5vw;transform:skewX(11deg);color:#88d9ff}
+.formats{display:grid;gap:2vh;margin:0 .45vw}
+.formats button{
+ --cut:3.3vw;--ribbon:polygon(var(--cut) 0,100% 0,calc(100% - var(--cut)) 100%,0 100%);
+ --accent:#ffb443;--glow:#ff620a;--ink:#340f0b;
+ height:14.6vh;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;
+ text-align:left;gap:.7vh;padding-left:8.4vw;clip-path:var(--ribbon);background:linear-gradient(146deg,#fff 1%,var(--accent) 22%,var(--ink) 50%,var(--glow) 89%,#fff)
+}
+.formats [data-pick=turbo]{--accent:#9aeaff;--glow:#058fff;--ink:#031d53}
+.formats [data-pick=practice]{--accent:#6fffd3;--glow:#00bea0;--ink:#012e29}
+.formats button:before,.formats button:after{content:'';position:absolute;inset:1.5px;z-index:-2;clip-path:var(--ribbon)}
+.formats button:before{
+ background:linear-gradient(105deg,#080e1c99,transparent 60%),linear-gradient(163deg,var(--ink),#060e20 55%,var(--ink));
+}
+.formats button:after{
+ z-index:1;pointer-events:none;
+ background:linear-gradient(109deg,transparent 36%,#fff1 43%,#fff3 48%,transparent 51%) 100% 0/310% 100%;
+ animation:buttonSweep 7.2s ease-in-out infinite
+}
+.formats button:nth-child(2):after{animation-delay:.29s}
+.formats button:nth-child(3):after{animation-delay:.58s}
+.formats button:focus-visible{outline:none;background:white}
+.formats button:focus-visible:before{inset:3.5px}
+.formats button strong{color:var(--accent);font:italic 800 min(9.65vw,4.85vh)/1 SQOpening;letter-spacing:.018em;text-shadow:0 2px 2px #010311,0 0 18px color-mix(in srgb,var(--glow) 42%,transparent)}
+.formats button>span[id]{font:700 min(4.1vw,2.2vh)/1.21 Barlow;color:#eff5ff;text-shadow:0 1px 3px #000816}
+.formatArt{
+ position:absolute;z-index:-1;inset:1.5px;pointer-events:none;overflow:hidden;clip-path:var(--ribbon);
+ background:radial-gradient(ellipse 38% 86% at 77% 50%,var(--glow),transparent 88%),
+ repeating-linear-gradient(105deg,transparent 0 5px,#fff1 5.5px 6px),url(arena.jpg) 61% 7%/103% auto;
+ background-blend-mode:screen,overlay,luminosity;background-color:var(--ink);
+ mask-image:linear-gradient(100deg,transparent 24%,#0003 48%,black 69%)
+}
+.formatArt img{position:absolute;left:76%;top:50%;transform:translate(-50%,-50%);height:94%;max-width:36vw;object-fit:contain;filter:drop-shadow(2px 4px 5px #010618c9) drop-shadow(0 0 6px var(--glow))}
+.formatArt canvas{position:absolute;inset:0 0 0 auto;width:58%;height:100%;mix-blend-mode:plus-lighter}
+[data-pick=classic] .formatArt i{position:absolute;left:62%;bottom:-14%;height:153%;width:18%;transform-origin:50% 100%;background:linear-gradient(90deg,transparent,#fffbc2c4,transparent);clip-path:polygon(41% 100%,0 0,100% 0,59% 100%);animation:beamSwing 5.6s ease-in-out infinite alternate}
+[data-pick=classic] .formatArt i:nth-child(2){left:76%;animation-delay:-3.5s}
+[data-pick=classic] .formatArt i:nth-child(3){left:71%;animation-delay:-7s;opacity:.64}
+[data-pick=practice] .formatArt i{position:absolute;left:76%;top:50%;width:45vw;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 3vw,#a4ffe87d 3.1vw,transparent 3.35vw),conic-gradient(transparent 74%,#c6ffebcc);animation:targetScan 6s linear infinite}
+@keyframes beamSwing{from{transform:rotate(-39deg)}to{transform:rotate(43deg)}}
+@keyframes targetScan{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media(max-height:650px){
+ .B.choosing{padding-bottom:4vh}
+ #gameSelect{gap:2.8vh}
+ .formats button>span[id]{font-size:13px}
+}
+
+@media(max-height:620px){
+ main.B footer,main.B.saved footer{position:static;height:44px;justify-content:center;gap:8vw}
+ main.B .nav{margin-bottom:0}
+ main.B:not(.choosing){padding-bottom:1vh}
+}
