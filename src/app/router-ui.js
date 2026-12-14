@@ -2298,12 +2298,13 @@ function __msUpdateStartEnabled(){
     let needTxt = ready ? `${n} player${n === 1 ? '' : 's'} ready. Choose the match length.`
       : `Add ${needed} ${n ? 'more ' : ''}player${needed === 1 ? '' : 's'} to continue.`;
     if (!ready && unnamed && !overCap) needTxt = `Name your guest${unnamed === 1 ? '' : 's'} to continue. ${minP} named player${minP === 1 ? '' : 's'} required.`;
-    if (ready && unnamed) needTxt += ` ${unnamed} unnamed guest${unnamed === 1 ? '' : 's'} will be left out.`;
     if (ready && window.__sqSelectedMode === 'match' && window.__sqSelectedMatchVariant !== 'turbo'
         && __msPlayers.some(p => p.type === 'guest' && p.name.trim())) {
-      needTxt = __msPlayers.filter(p=>window.SQ_GAMEPLAY.playerId(p)).length >= 2
-        ? 'Official game · 2 or more saved players' : 'Practice game · Save at least 2 players for official scores.';
+      const official = new Set(__msPlayers.map(p=>window.SQ_GAMEPLAY.playerId(p)).filter(Boolean)).size >= 2;
+      needTxt = official ? `Official game · ${n} players ready.`
+        : `Practice game · ${n} players ready. Save 2 players for official scores.`;
     }
+    if (ready && unnamed) needTxt += ` ${unnamed} unnamed guest${unnamed === 1 ? '' : 's'} will be left out.`;
     if (full) needTxt += ` ${fullReason}`;
     if (overCap) needTxt = `Remove ${__msPlayers.length - cap} player${__msPlayers.length - cap === 1 ? '' : 's'} to continue. Maximum ${cap}.`;
     if (problem) needTxt = problem;
