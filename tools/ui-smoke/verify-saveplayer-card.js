@@ -80,6 +80,7 @@ const check = (name, ok, detail) => { if (!ok) failures++; console.log((ok ? 'PA
   check('Match Setup reached (register btn visible)', await page.isVisible('#msRegisterPlayerBtn'));
 
   async function saveNewPlayer(first) {
+    await require('./player-form-fixture')(page);
     await page.click('#msRegisterPlayerBtn'); await page.waitForTimeout(400);
     const modalOpen = await page.evaluate(() => { const m = document.getElementById('addPlayerModal'); return m && !m.classList.contains('hidden'); });
     check(`Add Player modal open for "${first}"`, modalOpen);

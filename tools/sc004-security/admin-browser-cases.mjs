@@ -10,7 +10,7 @@ export async function runAdminBrowserCases({page,check,email,password,ordinaryEm
     return new Error(msg);
   };
   const guarded=(name,fn)=>check(name,async()=>{try{await fn();}catch(e){throw clean(e);}});
-  const open=async()=>{await page.click('#adminCodeBtn');await page.locator('#sqAdminSignInOverlay').waitFor({state:'visible'});};
+  const open=async()=>{await page.click('#adminCodeBtn');await page.locator('#sqAdminSignInOverlay').waitFor({state:'visible'});await page.getByText('Use admin password',{exact:true}).click();};
   const signIn=async(e,p)=>{await page.locator('#sqAdminEmail').fill(e);await page.locator('#sqAdminPassword').fill(p);await page.getByRole('button',{name:'Sign in',exact:true}).click();};
   await guarded('Actual admin sign-in dialog has visible labels, focus trap and cancel return',async()=>{
     await open();assert.equal(await page.locator('#sqAdminEmail').getAttribute('type'),'email');assert.equal(await page.locator('#sqAdminPassword').getAttribute('type'),'password');
@@ -52,6 +52,7 @@ export async function runAdminBrowserWorkflow({page,email,password}){
   async function until(test){const end=Date.now()+20000;while(Date.now()<end){if(await test())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Admin UI mutation did not reach saved truth.');}
   const rowFor=async(name)=>{const rows=page.locator('#savedPlayersAdminBody tbody tr');for(let i=0;i<await rows.count();i++)if(await rows.nth(i).evaluate((tr,name)=>tr.querySelector('input')?.value===name,name))return rows.nth(i);throw new Error('Synthetic profile row not found.');};
   await page.click('#adminCodeBtn');await page.waitForSelector('#sqAdminSignInOverlay');
+  await page.getByText('Use admin password',{exact:true}).click();
   await page.fill('#sqAdminEmail',email);await page.fill('#sqAdminPassword',password);await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await page.waitForFunction(()=>!document.getElementById('adminHubModal').classList.contains('hidden'),null,{timeout:25000});
   const profiles=await page.evaluate(async({first,second})=>[

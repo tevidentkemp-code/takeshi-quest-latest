@@ -69,10 +69,10 @@
     {
       "file": "src/legacy/scripts/inline-008.js",
       "originalSha256": "9eb80a111ced884704dc0a76d60f080459ce37c1a4b2b807274ffe7624740f3b",
-      "sha256": "d5c23c3cac1ce72c610054711065cb2daeabeb59d8c0f8df057281f33c281266",
-      "bytes": 45998,
-      "task": "SC-004 security implementation",
-      "reason": "Route persistent Player Hub edits through authenticated admin authority and remove the old per-player plaintext password gate.",
+      "sha256": "be0028228527ef17757322b018971412813b21f0e39c0ef8236af576549a0a44",
+      "bytes": 46146,
+      "task": "SC-004 security implementation + PLAYER-ACCOUNTS",
+      "reason": "Separate player sign-in from the admin-only profile editor. Keep persistent edits behind authenticated admin authority.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {

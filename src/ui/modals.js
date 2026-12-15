@@ -5087,7 +5087,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
 
   const close = () => { clearTimeout(profileHydrateTimer); ++profileRequest; releaseProfileHistory(); try{ overlay.remove(); }catch(_){ overlay.parentNode && overlay.parentNode.removeChild(overlay); } };
   // From the picker, Back returns to the name list so you can switch player.
-  backBtn.onclick = __fromPicker
+  backBtn.onclick = options?.fromAccount ? () => { close(); window.openPlayerHubGate(); } : __fromPicker
     ? () => { close(); try{ if (typeof window.openPlayerStatsSelect === 'function') window.openPlayerStatsSelect(); }catch(_){ } }
     : close;
   closeBtn.onclick = close;

@@ -5,11 +5,22 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.25.0",
-  "currentReleaseId": "STUDIO-VIDE",
+  "currentVersion": "0.26.0",
+  "currentReleaseId": "PLAYER-ACCOUNTS",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.26.0",
+      "releaseId": "PLAYER-ACCOUNTS",
+      "date": "2026-12-15",
+      "title": "Player Hub sign-in",
+      "changes": [
+        "Sign in with Google. Link an existing player with the friends PIN or create a new one.",
+        "The Hub remembers your player, shows recent scores and selects you for new games.",
+        "Invite players by QR or add a guest. Classic matches count as official with two or more saved players."
+      ]
+    },
     {
       "version": "0.25.0",
       "releaseId": "STUDIO-VIDE",

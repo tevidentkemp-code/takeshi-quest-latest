@@ -11,7 +11,7 @@ function player(p){
   const photo=pos?'background-position:'+pos.x+'% '+pos.y+'%':'--photo:url(../avatars/avatar-'+Number(p.avatar_id)+'.webp);--size:100% 100%'
   return {...p,avatar:'<i aria-hidden="true" class="portrait" data-cell="'+Number(p.avatar_id)+'" style="'+photo+'"></i>'}
 }
-const {back,chevs,trophy,turbo,target,lock,group,rank,x,pencil,user,plus,disk,tick,find,go,alert:warning,arrow}=icons;
+const {back,chevs,trophy,turbo,target,lock,group,rank,x,pencil,user,plus,qr,tick,find,go,alert:warning,arrow}=icons;
 const root=document.querySelector('main.ps'),base=document.querySelector('.body'),modals=document.querySelector('#modals');
 const html=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=s=>s.trim().toLowerCase();
@@ -36,8 +36,9 @@ function draw(focus=-1){
   if(stage!=='players')return drawSetup();
   root.dataset.stage=stage;
   let n=occupied(),need=minimum-n,ready=need<=0;
-  const note=ready?(n===5?'5 players ready. Tap a row to change a player.':n+' player'+(n===1?'':'s')+' ready.'):'Add '+need+(n?' more':'')+' player'+(need===1?'':'s')+' to continue.';
-  const meta='<div class="meta"><div class="mode">'+({classic:trophy,turbo,practice:target})[mode]+titles[mode]+'</div>'+(solo?'':btn('profile','panel register night',disk+'SAVE PLAYER'))+'</div>';
+  const note=ready && mode==='classic' ? (roster.filter(p=>p?.id&&!p.guest).length>=2
+    ? 'Official game · '+n+' players ready.' : 'Practice game · 2 saved players needed for official scores.') : ready?(n===5?'5 players ready. Tap a row to change a player.':n+' player'+(n===1?'':'s')+' ready.'):'Add '+need+(n?' more':'')+' player'+(need===1?'':'s')+' to continue.';
+  const meta='<div class="meta"><div class="mode">'+({classic:trophy,turbo,practice:target})[mode]+titles[mode]+'</div>'+(solo?'':btn('profile','panel register night',qr+'JOIN BY QR','',n===5))+'</div>';
   const first=roster.indexOf(null);
   const board='<div class="board"><div class="scorehead"><strong>YOUR LINE-UP</strong><i></i><div class="total"><b>'+n+'</b><span>/</span>5</div></div><div class="grid">'+roster.map((_,i)=>line(i,first)).join('')+'</div></div>';
   const footer='<div class="hint '+(ready?'ready':'')+'" role="status">'+(ready?go:'')+note+'</div><div class="foot">'+btn('home','panel night prev',back+'BACK')+btn('length','panel progression '+(ready?(solo?'cool':'hot'):'dim'),(ready?'':lock)+'SELECT MATCH LENGTH'+(ready?chevs:''),'',!ready)+'</div>';
@@ -119,7 +120,7 @@ function guest(){
   }
   input.oninput=validate;validate();
   form.onsubmit=e=>{e.preventDefault();if(!validate())return;
-  roster[at]={name:input.value.trim(),guest:true,type:'guest',avatar:'<i class="placeholder">'+user+'</i>'};hide();draw(at)};
+  roster[at]={name:input.value.trim(),guest:true,type:'guest',avatar:'<i class="placeholder">'+user+'</i>'};game.card(roster.filter(Boolean));hide();draw(at)};
 }
 function goBack(){if(screen==='saved'||screen==='guest')choose();else hide()}
 root.addEventListener('click',e=>{
@@ -127,7 +128,7 @@ root.addEventListener('click',e=>{
   const a=button.dataset.action;if(!screen)previous=a;
   if(stage==='order' && a!=='start')game.edit()
   if(a.startsWith('row')){at=Number(a.slice(3));choose()}
-  else if(a.startsWith('remove')){let i=Number(a.slice(6));roster[i]=null;draw(i)}
+  else if(a.startsWith('remove')){let i=Number(a.slice(6));roster[i]=null;game.card(roster.filter(Boolean));draw(i)}
   else if(a==='close')hide();
   else if(a==='back')goBack();
   else if(a==='saved')picker();
@@ -138,7 +139,7 @@ root.addEventListener('click',e=>{
     else if(selection.length<places().length&&!conflict(people[i].name))selection.push(i);
     savedRows();lightPick(a);modals.querySelector('[data-action="'+a+'"]')?.focus({preventScroll:true});
   }else if(a==='commit'){
-    const open=places();selection.forEach((id,j)=>{if(j<open.length)roster[open[j]]=people[id]});hide();draw(at);rosterPop(open.slice(0,selection.length))
+    const open=places();selection.forEach((id,j)=>{if(j<open.length)roster[open[j]]=people[id]});game.card(roster.filter(Boolean));hide();draw(at);rosterPop(open.slice(0,selection.length))
   }else if(a==='home')selectGame(true);else if(a==='profile')game.profile(roster.filter(Boolean));else setupAction(a);
 });
 document.addEventListener('keydown',e=>{
@@ -841,8 +842,18 @@ game.connect(window,{
     version.textContent=text
     version.setAttribute('aria-label',label||'Release notes')
   },
+  reservation(place,profile){
+    const index=roster.findIndex(p=>p?.qrPlace===place.qrPlace)
+    if (profile && index>=0) {
+      // The throw order and the card share these objects.
+      Object.assign(roster[index],player(profile),{guest:false,qrPlace:null})
+    } else if (!profile && index<0 && occupied()<5) {
+      roster[roster.indexOf(null)]={...place,guest:true,avatar:'<i class="placeholder">'+user+'</i>'}
+    } else return
+    draw()
+  },
   profile(p){
-    if(p && occupied()<5){
+    if(p && !occupied() && !screen && stage==='players'){
       const i=roster.indexOf(null)
       roster[i]=player(p);draw(i);rosterPop([i])
     }else base.querySelector('[data-action=profile]')?.focus({preventScroll:true})

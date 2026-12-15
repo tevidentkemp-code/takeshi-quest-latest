@@ -12,7 +12,7 @@
     const base=cfg.supabaseUrl||(typeof SUPABASE_URL!=='undefined'?SUPABASE_URL:'');
     const key=cfg.publicKey||(typeof SUPABASE_ANON!=='undefined'?SUPABASE_ANON:'');
     transport=window.createSc004Client({endpoint:cfg.endpoint||base+'/functions/v1/sq-match-control',publicKey:key,
-      storage:localStorage,getAdminToken:async()=>window.SQ_ADMIN_AUTH?.getToken(),
+      storage:localStorage,getPlayerToken:id=>window.SQ_PLAYER.token(id),getAdminToken:async()=>window.SQ_ADMIN_AUTH?.getToken(),
       allowLocalFixture:cfg.allowLocalFixture===true});
     return transport;
   }
@@ -326,7 +326,7 @@
     window.SQSecondary?.stop();
     delete st.__sqGameControl;
   }
-  window.SQ_SECURITY=Object.freeze({ready:async()=>client(),createPlayer:body=>client().createPlayer(body),admin:body=>client().admin(body),recoverLegacyMatch:(...args)=>client().recoverLegacyMatch(...args),command:(...args)=>client().command(...args),completeGame:(...args)=>client().completeGame(...args),pendingCompletions:()=>client().pendingCompletions(),createTraining:(...args)=>client().createTraining(...args),completeTraining:(...args)=>client().completeTraining(...args),retryTraining:id=>client().retryTraining(id),pendingTraining:()=>client().pendingTraining(),visit:body=>client().visit(body),retryCompletion:id=>client().retryCompletion(id)});
+  window.SQ_SECURITY=Object.freeze({ready:async()=>client(),createPlayer:(body,id)=>client().createPlayer(body,id),admin:body=>client().admin(body),recoverLegacyMatch:(...args)=>client().recoverLegacyMatch(...args),command:(...args)=>client().command(...args),completeGame:(...args)=>client().completeGame(...args),pendingCompletions:()=>client().pendingCompletions(),createTraining:(...args)=>client().createTraining(...args),completeTraining:(...args)=>client().completeTraining(...args),retryTraining:id=>client().retryTraining(id),pendingTraining:()=>client().pendingTraining(),visit:body=>client().visit(body),retryCompletion:id=>client().retryCompletion(id)});
   window.SQ_GAMEPLAY=Object.freeze({prepareNewGame,clearStartNotice,canRetryStart,playerId,resume,recoverFreshLegacy,recoverLegacy,offerLegacyRecovery,hasCachedController,canThrow,canDiscard,syncRoster,updateDisplay,completeCurrentGame,endGame,abandon,failure,notice});
   async function retryPending(){
     for(const item of client().pendingCompletions()){

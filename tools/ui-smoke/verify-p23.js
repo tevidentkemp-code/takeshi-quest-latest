@@ -31,6 +31,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     const { browser, page } = await H.launch({ width: 390, height: 844 }, { seedPlayers: true });
     await H.boot(page, { settle: 3000 });
     await H.toMatchCard(page);
+    await require('./player-form-fixture')(page);
     await page.click('#msRegisterPlayerBtn'); await page.waitForTimeout(600);
     check('NP: back arrow #npBackBtn removed', await page.evaluate(() => !document.getElementById('npBackBtn')));
     check('NP: close X present', await page.evaluate(() => !!document.getElementById('npCloseBtn')));

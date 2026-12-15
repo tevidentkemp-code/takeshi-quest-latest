@@ -8,7 +8,7 @@
     const url = config.supabaseUrl || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '');
     const key = config.publicKey || (typeof SUPABASE_ANON !== 'undefined' ? SUPABASE_ANON : '');
     if(!url || !key || !window.supabase?.createClient) throw new Error('Admin sign-in is unavailable. Please reload the app.');
-    authClient = window.supabase.createClient(url,key,{auth:{storageKey:'sq.admin.auth.v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    authClient = window.supabase.createClient(url,key,{auth:{storageKey:'sq.admin.auth.v1',flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     authClient.auth.onAuthStateChange((_event,session)=>{ if(!session) window.__sqAdminAuthed=false; });
     return authClient;
   }
@@ -31,25 +31,45 @@
     window.__sqAdminAuthed=true; // Presentation hint only; every write is checked on the server.
     return result;
   }
-  function login(){
+  function login(message=''){
     if(dialogPromise) return dialogPromise;
     dialogPromise=new Promise((resolve,reject)=>{
       const prior=document.activeElement;
       const overlay=document.createElement('div');overlay.className='modal-backdrop';overlay.id='sqAdminSignInOverlay';
       const modal=document.createElement('div');modal.className='modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-labelledby','sqAdminSignInTitle');
-      modal.style.width='min(92vw,420px)';modal.style.maxHeight='90vh';modal.style.overflow='auto';
+      const header=document.createElement('header');
       const title=document.createElement('h3');title.id='sqAdminSignInTitle';title.textContent='Admin sign in';
-      const body=document.createElement('div');body.className='modal-body';body.style.display='grid';body.style.gap='12px';
-      const hint=document.createElement('p');hint.className='muted';hint.textContent='Use your enrolled administrator account.';
+      header.append(title);
+      const body=document.createElement('section');
       const emailLabel=document.createElement('label');emailLabel.textContent='Email';emailLabel.htmlFor='sqAdminEmail';
-      const email=document.createElement('input');email.id='sqAdminEmail';email.type='email';email.className='input';email.autocomplete='username';email.required=true;
+      const email=document.createElement('input');email.id='sqAdminEmail';email.type='email';email.autocomplete='username';email.required=true;
       const passwordLabel=document.createElement('label');passwordLabel.textContent='Password';passwordLabel.htmlFor='sqAdminPassword';
-      const password=document.createElement('input');password.id='sqAdminPassword';password.type='password';password.className='input';password.autocomplete='current-password';password.required=true;
-      for(const input of [email,password]){input.style.width='100%';input.style.boxSizing='border-box';input.style.minHeight='44px';}
-      const error=document.createElement('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');error.style.minHeight='24px';
-      const footer=document.createElement('div');footer.className='modal-footer';
-      const cancel=document.createElement('button');cancel.className='btn';cancel.textContent='Cancel';cancel.style.minHeight='44px';
-      const enter=document.createElement('button');enter.className='btn primary';enter.textContent='Sign in';enter.style.minHeight='44px';
+      const password=document.createElement('input');password.id='sqAdminPassword';password.type='password';password.autocomplete='current-password';password.required=true;
+      const error=document.createElement('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');
+      const cancel=document.createElement('button');cancel.className='btn sq-close';cancel.textContent='Cancel';
+      const enter=document.createElement('button');enter.className='btn primary';enter.textContent='Sign in';
+      const google=document.createElement('button');google.className='btn primary sq-connect';google.textContent='Connect with Google';
+      const fallback=document.createElement('button');fallback.className='btn sq-password';fallback.textContent='Use admin password';
+      const fields=[emailLabel,email,passwordLabel,password,enter];
+      fields.forEach(el=>el.style.display='none');
+      error.textContent=message;
+      fallback.onclick=()=>{
+        google.remove();fallback.remove();error.textContent='';
+        fields.forEach(el=>el.style.removeProperty('display'));
+        email.focus();
+      };
+      google.onclick=async()=>{
+        google.disabled=true;
+        try {
+          const redirectTo=location.origin+location.pathname+'?sqAdminLogin=1';
+          const result=await client().auth.signInWithOAuth({provider:'google',
+            options:{redirectTo,queryParams:{prompt:'select_account'}}});
+          if(result.error)throw result.error;
+        } catch {
+          google.disabled=false;
+          error.textContent='Google sign-in is unavailable. Try again or use your admin password.';
+        }
+      };
       let closing=false;
       function close(value,failure){
         if(closing)return;closing=true;password.value='';overlay.remove();dialogPromise=null;
@@ -80,18 +100,37 @@
         if(event.key==='Escape'){event.preventDefault();cancel.click();}
         if(event.key==='Enter' && event.target.tagName==='INPUT'){event.preventDefault();submit();}
         if(event.key==='Tab'){
-          const focusables=[email,password,cancel,enter].filter(el=>!el.disabled);
+          const focusables=[google,fallback,email,password,cancel,enter].filter(el=>el.isConnected&&el.style.display!=='none'&&!el.disabled);
           const first=focusables[0],last=focusables.at(-1);
           if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
           else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
         }
       });
-      body.append(hint,emailLabel,email,passwordLabel,password,error);footer.append(cancel,enter);modal.append(title,body,footer);overlay.append(modal);document.body.append(overlay);email.focus();
+      body.append(google,fallback,emailLabel,email,passwordLabel,password,cancel,enter,error);
+      modal.append(header,body);overlay.append(modal);document.body.append(overlay);google.focus();
     });
     return dialogPromise;
   }
   async function requireAdmin(){try{return await verify();}catch(_){return login();}}
   async function signOut(){clearHint();await client().auth.signOut({scope:'local'});}
+  // OAuth redirects return to the admin landing page only. Never replay a write.
+  const entry=new URL(location.href);
+  if(entry.searchParams.get('sqAdminLogin')==='1'){
+    history.replaceState(history.state,'',entry.pathname);
+    document.addEventListener('DOMContentLoaded',async()=>{
+      const code=entry.searchParams.get('code');
+      try{
+        if(!code || (await client().auth.exchangeCodeForSession(code)).error) throw new Error();
+        await verify();
+      }catch{
+        if(code)try{await signOut();}catch{}
+        try{await login(code?'Admin access could not be verified. Use an enrolled account.':'Google sign-in cancelled.');}
+        catch{return;}
+      }
+      const open=window.__sqOriginalOpenAdminHub || window.__openAdminHubUnsafe;
+      if(typeof open==='function')open();
+    },{once:true});
+  }
   window.SQ_ADMIN_AUTH=Object.freeze({getToken,require:requireAdmin,signOut,verify});
   window.sqAdminAction=async function(body){
     if(!window.SQ_SECURITY?.admin)throw new Error('The secure admin service is unavailable.');

@@ -209,7 +209,7 @@ async function verifyStudio(page) {
   await newGame.click();
   await pick('turbo').click();
   await action('profile').click();
-  await page.locator('#npCloseBtn').click();
+  await page.locator('#sqAccount').getByRole('button',{name:'Close'}).click();
   await page.evaluate(()=>{
     window.cloudListPlayers = async()=>[4,30,11,16,17,10].map((avatar_id,i)=>({
       name:'Fixture '+i, id:'00000000-0000-4000-8000-00000000000'+i,avatar_id

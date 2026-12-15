@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const H=require('./harness');
-const {installAdminUiFixture}=require('./admin-ui-fixture');
+const {enterAdmin}=require('./admin-ui-fixture');
 const OUT=process.env.SQ_SCREENSHOTS||path.join(__dirname,'../../output/playwright/sc057');
 fs.mkdirSync(OUT,{recursive:true});
 
@@ -58,6 +58,7 @@ fs.mkdirSync(OUT,{recursive:true});
     const {action,body}=request;
     assert.match(request.request_id,/^[a-f0-9-]{36}$/i,'profile write retains its command request ID');
     const payload=action==='create_player'?body:body.profile;
+    if(action==='create_player') assert.equal(authorization,'Bearer offline-verified-player');
     if(action==='admin_action'){
       assert.equal(authorization,'Bearer sc004-ui-fixture-admin','profile edit requires the explicit offline credential');
       assert.equal(body.operation,'update_player','profile edit retains the current admin operation');
@@ -134,10 +135,11 @@ fs.mkdirSync(OUT,{recursive:true});
     assert.deepEqual(image,expected,'actual rendered asset must load/decode at its preserved dimensions');
   };
   const openHub=async name=>{
-    await page.evaluate(()=>window.openPlayerHubGate());
+    await enterAdmin(page);
+    await page.getByRole('button',{name:'Edit profiles',exact:true}).click();
+    await page.waitForSelector('#playerHubSelect');
     const option=await page.locator('#playerHubSelect option').evaluateAll((opts,n)=>opts.find(o=>o.textContent.startsWith(n)).value,name);
     await page.selectOption('#playerHubSelect',option);
-    await installAdminUiFixture(page);
     await page.locator('#playerHubGateOverlay').getByRole('button',{name:'Edit profile',exact:true}).click();
     await page.waitForSelector('#playerHubEditorOverlay');
   };
@@ -147,6 +149,7 @@ fs.mkdirSync(OUT,{recursive:true});
     stamp('boot1.return');
     await page.emulateMedia({reducedMotion:'reduce'});
     for(const id of [30,31,32]){
+      await require('./player-form-fixture')(page);
       await page.evaluate(()=>showAddPlayerDialog(0));
       assert.equal(await page.locator('#newPlayerAvatarPicker [role=radio]').count(),32);
       await page.fill('#newPlayerFirst','Append');await page.fill('#newPlayerLast',String(id));

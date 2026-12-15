@@ -291,7 +291,11 @@
     });
   }
 
-  async function __sqOpenPlayerHubGate(){
+  function __sqOpenPlayerHubGate(){
+    return window.SQ_PLAYER.open();
+  }
+
+  async function __sqOpenProfileAdministration(){
     var players = await __sqListPlayersForHub();
     if (!players.length){
       __sqToast('No saved players');
@@ -411,6 +415,7 @@
   setTimeout(__sqBootPlayerHub, 1200);
 
   window.openPlayerHubGate = __sqOpenPlayerHubGate;
+  window.sqEditPlayerProfiles = __sqOpenProfileAdministration;
 })();
 /* <<< PATCH:PLAYER_HUB_GATE_V1 END */
 

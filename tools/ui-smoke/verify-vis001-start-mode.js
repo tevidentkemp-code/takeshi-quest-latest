@@ -109,9 +109,9 @@ if (out) fs.mkdirSync(out, { recursive: true });
       await page.locator('#adminCodeBtn').tap();
       await page.locator('#sqAdminSignInOverlay').waitFor({ state:'visible' });
       assert.equal(await page.evaluate(()=>window.__sqAdminAuthed), false, 'Admin opens its unauthenticated account sign-in gate');
-      assert.equal(await page.evaluate(()=>document.activeElement?.id), 'sqAdminEmail', 'Admin sign-in opens with focus on Email');
+      assert.equal(await page.evaluate(()=>document.activeElement?.textContent), 'Connect with Google', 'Google is the primary admin action');
       const authGeometry=await page.locator('#sqAdminSignInOverlay .modal').evaluate(n=>{
-        const r=n.getBoundingClientRect();return {left:r.left,right:r.right,controls:Array.from(n.querySelectorAll('input,button')).map(c=>c.getBoundingClientRect().height)};
+        const r=n.getBoundingClientRect();return {left:r.left,right:r.right,controls:Array.from(n.querySelectorAll('input,button')).filter(c=>c.getClientRects().length).map(c=>c.getBoundingClientRect().height)};
       });
       assert(authGeometry.left>=0&&authGeometry.right<=width, 'Admin sign-in fits the viewport');
       assert(authGeometry.controls.every(h=>h>=44), 'Admin sign-in controls retain 44px touch targets');

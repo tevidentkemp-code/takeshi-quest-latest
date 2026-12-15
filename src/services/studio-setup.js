@@ -18,8 +18,14 @@
       power:window.__ms2PowerRanks?.get(p.name.trim().toLowerCase())};
   };
   // Never pass markup, presentation fields or synthetic IDs to the match builder.
-  const roster = rows => rows.map(({type,id,name,nickname,first_name,last_name,initials,avatar_id}) =>
-    type === 'guest' ? {type,name} : {type,id,name,nickname,first_name,last_name,initials,avatar_id});
+  function setRoster(rows) {
+    // Preserve a pending reservation when the player moves in the throw order.
+    const next = rows.map(({type,id,name,nickname,first_name,last_name,initials,avatar_id,qrPlace}) => {
+      if (type !== 'guest') return {type,id,name,nickname,first_name,last_name,initials,avatar_id};
+      return (qrPlace && __msPlayers.find(p=>p.qrPlace===qrPlace)) || {type,name};
+    });
+    __msPlayers.splice(0,__msPlayers.length,...next);
+  }
 
   let linkedRecords = new Set();
   function updateFeed(){
@@ -156,25 +162,24 @@
       }
       return {synced, players};
     },
+    card(rows){ if (players()) setRoster(rows); },
     profile(rows){
       if (!players() || window.__sqSelectedMode !== 'match') return;
-      __msPlayers = roster(rows);
-      const size = __msPlayers.length;
-      const modal = byId('addPlayerModal');
-      const close = new MutationObserver(() => {
-        if (!modal.classList.contains('hidden')) return;
-        close.disconnect();
-        if (players()) view.profile(__msPlayers.length > size ? playerData(__msPlayers[size]) : null);
-      });
-      close.observe(modal,{attributes:true,attributeFilter:['class']});
-      showAddPlayerDialog(0);
+      setRoster(rows);
+      return window.SQ_PLAYER.register();
+    },
+    preselect(profile){
+      if (players()) view.profile(playerData(profile));
+    },
+    reservation(place,profile){
+      if (players()) view.reservation(place,profile ? playerData(profile) : null);
     },
     edit(){ if (players()) window.SQ_GAMEPLAY.clearStartNotice(); },
     start(rows,games,auto){
       if (!players() || window.__sqThrowOrderRevealPending || window.__sqSecurityInputBlocked || state.__sqSecurityPreparing) return;
       if (state.__sqStartPending && window.SQ_GAMEPLAY.canRetryStart()) return startNewGame(true);
       if (!Number.isInteger(games) || games<1 || games>5 || rows.length>MS2_MAX_PLAYERS) return;
-      __msPlayers = roster(rows);
+      setRoster(rows);
       __mlSelectedGames = games;
       const problem = __msRosterProblem();
       if (problem) return toast(problem);

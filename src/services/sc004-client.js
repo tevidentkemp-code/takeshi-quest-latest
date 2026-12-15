@@ -54,6 +54,7 @@ function createSc004Client({
   fetchImpl = fetch,
   storage,
   getAdminToken = async () => null,
+  getPlayerToken = async () => null,
   newRequestId = () => crypto.randomUUID(),
   allowLocalFixture = false,
   requestTimeoutMs = 20000,
@@ -131,7 +132,7 @@ function createSc004Client({
     catch{return 'memory_only';}
   };
 
-  async function send(action, body, { matchId, scopeKey = 'match_id', admin = false, requestId } = {}) {
+  async function send(action, body, { matchId, scopeKey = 'match_id', admin = false, player = false, expectedUser, requestId } = {}) {
     if (!object(body) || authorityFields(body)) throw new Sc004Error('invalid_request');
     const id = requestId || newRequestId();
     if (!UUID.test(id)) throw new Sc004Error('invalid_request_id');
@@ -143,6 +144,11 @@ function createSc004Client({
         throw new Sc004Error('controller_required');
       }
       headers['X-SQ-Match-Controller'] = cached.capability;
+    }
+    if (player) {
+      const jwt = await getPlayerToken(expectedUser);
+      if (!jwt) throw new Sc004Error('player_sign_in_required');
+      headers.Authorization = 'Bearer ' + jwt;
     }
     if (admin) {
       const jwt = await getAdminToken();
@@ -338,8 +344,14 @@ function createSc004Client({
     pendingTraining() {return Object.values(refreshPending()).filter(x=>x.action==='complete_training').map(x=>({training_id:x.body.training_id,request_id:x.request_id}));},
     async retryTraining(trainingId) {const item=refreshPending()['training:'+trainingId];if(!item)throw new Sc004Error('pending_completion_not_found');return this.completeTraining(trainingId,item.body.payload);},
     async visit(body) {return publicReceipt(await send('visit',body));},
-    async createPlayer(profile) {
-      const result = await send('create_player', profile);
+    async playerAccount(action, body = {}) {
+      if (['qr_open','qr_claim','qr_read','qr_close'].includes(action)) return publicReceipt(await send(action,body));
+      if (!['qr_finish','link_status','link_claim','link_remove','link_choices'].includes(action))
+        throw new Sc004Error('invalid_request');
+      return publicReceipt(await send(action, body, {player:true}));
+    },
+    async createPlayer(profile, expectedUser) {
+      const result = await send('create_player', profile, {player:true,expectedUser});
       return publicReceipt(result);
     },
     async admin(operation) {
