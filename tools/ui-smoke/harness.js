@@ -80,6 +80,9 @@ async function boot(page, opts = {}) {
     const b = document.getElementById('bootSplash');
     return !b || b.hidden || getComputedStyle(b).display === 'none' || getComputedStyle(b).opacity === '0';
   }, { timeout: 20000 }).catch(() => {});
+  // Gameplay fixtures must wait for entry and its closing animation before interacting.
+  await page.waitForFunction(() => !window.SQ_ENTRY ||
+    (window.SQ_ENTRY.active && !document.getElementById('sqOpening')), null, {timeout:20000});
   await page.waitForTimeout(opts.settle || 2500);
 }
 

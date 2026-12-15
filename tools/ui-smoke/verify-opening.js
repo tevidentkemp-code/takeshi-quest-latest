@@ -11,7 +11,7 @@ const H = require('./harness');
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const opening = page.locator('#sqOpening');
-  const play = page.getByRole('button', { name: 'LET’S PLAY DARTS' });
+  const play = opening.getByRole('button', { name: 'GUEST',exact:true });
   try {
     await ctx.routeWebSocket('**/*', (s) => s.close());
     await page.goto(H.PUBLIC_URL, { waitUntil: 'domcontentloaded' });
@@ -34,6 +34,7 @@ const H = require('./harness');
       );
     }
     await play.click();
+    await page.waitForFunction(()=>window.SQ_ENTRY?.guest && document.body?.dataset.page==='details');
     await opening.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => document.body.dataset.page), 'details');
     const stage = page.frameLocator('#sqSetup');
@@ -56,21 +57,29 @@ const H = require('./harness');
     await stage.getByRole('button',{name:'Classic match'}).click();
     await stage.getByRole('heading',{name:'PLAYER SELECT'}).waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    assert.equal(await opening.count(), 0);
+    await opening.locator('.sq-choices').waitFor();
     await page.evaluate(() => sessionStorage.removeItem('sq.opening.entered'));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await opening.locator('.sq-skip').click();
     await play.waitFor({ timeout: 1200 });
     await play.press('Enter');
+    await page.waitForFunction(()=>window.SQ_ENTRY?.guest && document.body?.dataset.page==='details');
     await opening.waitFor({ state: 'detached' });
     await page.evaluate(() => sessionStorage.removeItem('sq.opening.entered'));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await play.waitFor({ timeout: 2000 });
     await play.click();
-    assert.equal(await opening.count(), 0);
+    await page.waitForFunction(()=>window.SQ_ENTRY?.guest && document.body?.dataset.page==='details');
+    await opening.waitFor({state:'detached'});
     assert.deepEqual(errors, []);
-    await require('./verify-studio-setup')(page);
+    await stage.getByRole('button',{name:'Exit game'}).waitFor();
+    const other=await H.launch(undefined,{emptyCloudReads:true});
+    try{
+      await other.page.emulateMedia({reducedMotion:'reduce'});
+      await other.page.goto(H.PUBLIC_URL,{waitUntil:'domcontentloaded'});
+      await require('./verify-studio-setup')(other.page);
+    }finally{await other.browser.close()}
     console.log('Opening, sizing, Home, menu, session, skip, reduced motion PASS');
   } finally {
     await browser.close();

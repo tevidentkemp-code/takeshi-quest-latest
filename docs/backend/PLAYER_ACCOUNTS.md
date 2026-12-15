@@ -2,10 +2,18 @@
 
 Started from GitHub main 6a248d2d35f19b3c59175450e771c7fa6356d2a8 and integrated with v0.25.0 Game Select and animated VIDE at 9325424c6effa53f8c7e24cf204b5d0fb967aca4 on the local account branch. This is a T3 authentication change. The protected SC-060 environment is separate from this web release.
 
+## Entry and approvals · 3.08.00
+
+Starting point b61374d4, sq-match-control v4. Deploy entry_approval and the matching Edge handler, then the web client and finally entry_reads. Refresh older clients and sign in again. Check approved roster reads, anonymous denials, QR reservations and paired scoring. The shared PIN is suitable only for the trusted group. It proves knowledge of a group secret, not ownership of a specific name.
+
+Review the queue in Admin. No alert email is sent. Hosting uses a linked, active player and a live authenticated session. Register on a separate phone using the host’s QR to associate the request with the inviting account. A pending place confirmed before the roster is committed holds the game and its events privately until every decision is in. Decline converts that place to a guest. An applicant may apply again. Two distinct saved players are still required for official Classic results. Joining after play begins only changes the display.
+
+Recovery under a write hold requires the compatible client and Edge function. Use supabase/rollbacks/entry_reads.sql and entry_approval.sql only after checking guards and preserving access restrictions. Reverting the read hook changes who can see scores. Prefer a forward repair once requests or games exist. Keep the original migration and restricted restore definitions available.
+
 ## How to use
 
-1. In **Player Hub**, choose **Sign in with Google**. Use a verified Gmail or Google Workspace account. The friends build sends no email codes. Sign out on shared devices.
-2. On first sign-in, choose **Link existing player** or **Create new player**. For an existing player, select your name from unlinked profiles and enter the shared four-digit friends PIN. For a new player, save your details to link immediately. Your sign-in works across devices. **Sign out** keeps the link. **Unlink player** requires confirmation, preserves the player and scores, and makes the profile available to link again with the same PIN. Linking a player never grants admin rights.
+1. After the film or Skip, choose **Log in** with Google. Choose **Guest** for isolated play with no saved roster, history or online scores. Exit Game returns to the three choices. Use a verified Gmail or Google Workspace account. The friends build sends no email codes. Sign out on shared devices.
+2. Choose **Log in** to link a player or **Register** to apply. For an existing player, select your name from unlinked profiles and enter the shared four-digit friends PIN. New player requests go to **Admin → Registrations**. Only an approved host may save games. Your sign-in works across devices. **Sign out** keeps the link. **Unlink player** requires confirmation, preserves the player and scores, and makes the profile available to link again with the same PIN. Linking a player never grants admin rights.
 3. The Hub shows up to five recent official scores. An asterisk marks an older score matched by name only. **My stats** opens the full stats and achievements. Classic, Turbo and Practice preselect you. Remove yourself to score for others.
 4. In Match Play tap an empty slot for **Saved Player** or **Guest Player** to enter a name. Alternatively tap **Join by QR** on Player Select. Keep the QR open while people scan. Everyone can scan the same code on separate phones. Each scan reserves a numbered guest place immediately. Closing the QR stops new entries. The host can remove any unwanted place.
 5. Five places include everyone already on the card. A full or closed match still allows Hub registration. A repeat scan from the same browser can resume a reservation. A linked player can confirm their character. New players connect with Google and create their character.
@@ -19,7 +27,7 @@ For the private group, configure **SQ_FRIENDS_PLAYER_PIN** as a four-digit serve
 
 Anyone signed in with the shared PIN can claim any unlinked profile. Verify names before linking. The PIN grants no Admin privileges. There is no PIN generator. Admin retains **Edit profiles**. Disable shared claims before public distribution. A public release needs a separate decision about ownership verification for legacy profiles.
 
-An account owns one character and a character belongs to one account. No ownership is inferred from email, nickname, browser state or score history. Public scores and selection by other hosts remain available. Profile editing still needs the existing administrator permission.
+An account owns one character and a character belongs to one account. No ownership is inferred from email, nickname, browser state or score history. Approved hosts can still select saved players and view results. Linked players may edit their own profile.
 
 ## Release gates
 
@@ -34,7 +42,7 @@ An account owns one character and a character belongs to one account. No ownersh
 
 Run npm ci in the root, scripts and tools/ui-smoke with the pinned Node version. Run npm run build and npm run verify:dist. Run node --test tools/ui-smoke/player-ownership.test.mjs tools/ui-smoke/official-pairs.test.mjs. Serve dist as static files on loopback and set SQ_APP_URL to the index.html address for node tools/ui-smoke/verify-player-account.js. Also run node tools/ui-smoke/verify-account-review.js, node tools/ui-smoke/verify-hub-login.js, node tools/ui-smoke/verify-studio-accounts.js and node tools/ui-smoke/verify-studio-setup.js on the default route. Repeat the account tests with SQ_BROWSER=webkit. The tests use an intercepted provider and local PostgreSQL. They do not prove email delivery, provider settings or independent concurrent transactions.
 
-The registration path requires a verified player bearer token, checks the current session, serialises by account, validates the existing profile fields and saves the ownership link in the same transaction. The service requires an admin password session or a verified Google session as well as active database enrolment. Check the following after each authorised migration. Both browser roles must be denied execution and all four private tables must have RLS enabled.
+The registration path requires a verified player bearer token, checks the current session, serialises by account, validates the existing profile fields and creates a private request. Approval creates the player and ownership link in one transaction. The service requires an admin password session or a verified Google session as well as active database enrolment. Check the following after each authorised migration. Both browser roles must be denied execution and all four private tables must have RLS enabled.
 
 ```sql
 select r, has_function_privilege(r,'public.sq_sc004_command(text,text,jsonb,text,uuid,uuid)','execute')

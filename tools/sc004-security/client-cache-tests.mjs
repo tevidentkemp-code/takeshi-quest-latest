@@ -10,7 +10,7 @@ function cache(){const map=new Map();return{getItem:k=>map.get(k)||null,setItem:
 const entries=(store,key)=>JSON.parse(store.getItem(key)||'{}');
 const offline=async()=>{throw new Error('Intentional transport failure');};
 const issue=(id)=>({ok:true,match_id:id,capability:'sqmc1_'+'A'.repeat(43),expires_at:new Date(Date.now()+3600000).toISOString()});
-const make=(storage,fetchImpl=offline)=>createSc004Client({endpoint:'https://cache-contract.invalid/functions/v1/sq-match-control',publicKey:'sb_publishable_fixture',storage,fetchImpl,requestTimeoutMs:1000});
+const make=(storage,fetchImpl=offline)=>createSc004Client({endpoint:'https://cache-contract.invalid/functions/v1/sq-match-control',publicKey:'sb_publishable_fixture',storage,fetchImpl,getPlayerToken:async()=>'fixture-session',requestTimeoutMs:1000});
 function scopes(store){const ids=[crypto.randomUUID(),crypto.randomUUID()];store.setItem(keys.credentials,JSON.stringify(Object.fromEntries(ids.map(id=>[id,{...issue(id)}]))));return ids;}
 await check('Two existing clients preserve both offline completion envelopes and exact request IDs',async()=>{
   const store=cache(),ids=scopes(store),games=ids.map(()=>crypto.randomUUID()),clients=[make(store),make(store)];

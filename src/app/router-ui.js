@@ -359,7 +359,7 @@ async function cloudCreatePlayer(name, profile,registrationUser){
   for(const key of ['first_name','last_name','nickname'])if(p[key]!=null)row[key]=String(p[key]||'').trim();
   if(p.avatar_id!=null)row.avatar_id=__sqNormalizeAvatarId(p.avatar_id,nm);
   try{
-    const receipt=await window.SQ_SECURITY.createPlayer(row,registrationUser);
+    const receipt=await window.SQ_SECURITY.createPlayer({...row,...window.SQ_PLAYER.proof()},registrationUser);
     markCloudOk();try{window.__sqInvalidatePlayersFetchCache?.('player_create');}catch(_){}
     return receipt;
   }catch(error){markCloudError(error);if(/conflict|exists/.test(error.code||''))error.message='Player name already exists. Select the saved player instead.';throw error;}
@@ -4645,7 +4645,7 @@ async function showAddPlayerDialog(index,registrationUser){
     savePending = !!pending;
     if (saveBtn) {
       saveBtn.disabled = savePending || saveBtn.disabled;
-      saveBtn.textContent = savePending ? 'SAVING…' : 'SAVE PLAYER';
+      saveBtn.textContent = savePending ? 'SAVING…' : 'SUBMIT REQUEST';
       saveBtn.setAttribute('aria-busy', savePending ? 'true' : 'false');
     }
     modal.setAttribute('aria-busy', savePending ? 'true' : 'false');
@@ -4747,6 +4747,11 @@ async function showAddPlayerDialog(index,registrationUser){
         setSaveState(false, e.code === 'conflict' ? 'Name or account already linked. Check the Hub.' :
           e.status ? 'Save failed. Your details are still here.' :
           'Save could not be confirmed. Check the Hub before trying again.');
+        return;
+      }
+      if(receipt.pending){
+        finish('Registration submitted');
+        await window.SQ_PLAYER.requested();
         return;
       }
       const refreshed = window.SQ_PLAYER.refresh();

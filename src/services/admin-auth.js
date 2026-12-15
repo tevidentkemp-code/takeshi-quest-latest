@@ -64,6 +64,7 @@
       google.onclick=async()=>{
         google.disabled=true;
         try {
+          sessionStorage.setItem('sq.entry.admin','1');
           const redirectTo=location.origin+location.pathname+'?sqAdminLogin=1';
           const result=await client().auth.signInWithOAuth({provider:'google',
             options:{redirectTo,queryParams:{prompt:'select_account'}}});

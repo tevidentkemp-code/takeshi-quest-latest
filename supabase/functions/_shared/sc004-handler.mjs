@@ -9,16 +9,16 @@
  * not certify production Edge/PostgREST/Auth/Realtime or cutover acceptance.
  */
 
-const PUBLIC_ACTIONS = new Set(['create_match', 'create_training', 'visit', 'qr_open','qr_claim','qr_read','qr_close']);
+const PUBLIC_ACTIONS = new Set(['visit','qr_claim']);
 const ISSUE_ACTIONS = new Set(['create_match', 'create_training']);
 const CONTROLLER_ACTIONS = new Set([
   'reserve_game', 'reset_game', 'complete_game', 'cleanup_game', 'cleanup_match', 'log_go', 'list_roster',
   'update_roster', 'resume', 'renew', 'revoke_controller', 'complete_training', 'resume_training', 'renew_training', 'append_event',
 ]);
 const ADMIN_ACTIONS = new Set(['admin_action']);
-const PLAYER_ACTIONS = new Set(['qr_finish','hub_edit','hub_pause','hub_delete','create_player','link_status','link_claim','link_remove','link_choices']);
+const PLAYER_ACTIONS = new Set([...CONTROLLER_ACTIONS,...ISSUE_ACTIONS,'qr_open','qr_read','qr_close','qr_finish','hub_edit','hub_pause','hub_delete','create_player','link_status','link_claim','link_remove','link_choices']);
 const REGISTER_FIELDS = new Set([
-  'name', 'initials', 'first_name', 'last_name', 'nickname', 'avatar_id',
+  'name', 'initials', 'first_name', 'last_name', 'nickname', 'avatar_id','invite','proof',
 ]);
 const FORBIDDEN_AUTHORITY_FIELDS = new Set([
   'capability', 'capability_hash', 'controller_hash', 'controller_token', 'token', 'token_hash',
