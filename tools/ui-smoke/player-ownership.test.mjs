@@ -7,7 +7,11 @@ import {createSc004Handler} from '../../supabase/functions/_shared/sc004-handler
 const db = new PGlite();
 const pin = process.env.SQ_FRIENDS_PLAYER_PIN ?? '0123';
 const sql = file => readFileSync('supabase/migrations/'+file+'.sql','utf8');
-const person = (method='otp') => ({id:uuid(),session:uuid(),method});
+function person(method='oauth') {
+  const id=uuid(),email=id+'@gmail.com';
+  const providerData=method==='oauth'?{email,identities:[{provider:'google',user_id:id,identity_data:{email,email_verified:true}}]}:{};
+  return {id,session:uuid(),method,providerData};
+}
 const a=person(), b=person(), admin=person('password'), guest=person(), target=uuid();
 function token(user) {
   const payload = {sub:user.id,session_id:user.session,iss:'fixture',role:'authenticated',
@@ -69,8 +73,12 @@ before(async()=>{
 after(()=>db.close());
 test('only verified live sessions, enrolled password admins, no client authority',async()=>{
   assert.equal((await run(null,'link_status')).status,401);
-  const google={...a,method:'oauth'};
-  assert.equal((await run(google,'link_status')).needsEmailCode,true);
+  const google={...a,method:'oauth',providerData:{}};
+  for(const method of ['otp','password','magiclink','email/signup']) {
+    assert.equal((await run({...a,method},'link_status')).needsGoogle,true);
+    assert.equal((await run({...a,method},'create_player',{name:'Unverified'})).status,403);
+  }
+  assert.equal((await run(google,'link_status')).needsGoogle,true);
   assert.equal((await run(google,'link_claim',{player_id:target})).status,403);
   assert.equal((await run(google,'create_player',{name:'No code'})).status,403);
   assert.equal((await run({...a,session:uuid()},'link_status')).status,403);
@@ -90,13 +98,13 @@ test('Google confirmation requires matching authoritative provider data',async()
     email,app_metadata:{provider:'google'},identities:[{provider:'google',user_id:a.id,
       identity_data:{email,email_verified:verified,hd}}]}});
   for(const user of [login('a@gmail.com'),login('a@team.test','team.test')]){
-    assert.ok(!(await run(user,'link_status')).needsEmailCode);
+    assert.ok(!(await run(user,'link_status')).needsGoogle);
     assert.equal((await run(user,'link_claim',{player_id:target,pin:'000000'})).linked,false);
   }
   const mismatch=login('a@gmail.com');
   mismatch.providerData.email='other@gmail.com';
   for(const user of [mismatch,login('a@other.test'),login('a@gmail.com',null,false)]){
-    assert.equal((await run(user,'link_status')).needsEmailCode,true);
+    assert.equal((await run(user,'link_status')).needsGoogle,true);
     assert.equal((await run(user,'link_claim',{player_id:target})).status,403);
   }
 });

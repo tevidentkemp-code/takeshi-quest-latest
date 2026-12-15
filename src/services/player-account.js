@@ -174,60 +174,6 @@
       options:{redirectTo:home+'?sqLogin=1', queryParams:{prompt:'select_account'}}});
     if (error) throw error;
   }
-  function emailLogin() {
-    const {add} = screen('Log in with email','We’ll send you a sign-in code.');
-    const email = element('input');
-    email.type='email';
-    email.autocomplete='email';
-    email.required=true;
-    email.placeholder='Email address';
-    email.setAttribute('aria-label',email.placeholder);
-    const next=button('Send code',()=>{
-      if (email.reportValidity()) confirmEmail(true,email.value.trim());
-    },true);
-    email.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click();}};
-    add(email,next);
-    email.focus();
-  }
-  function confirmEmail(autoSend, signupAddress='') {
-    const address = signupAddress || identity.email;
-    const {add,status} = screen('Check your email','Enter the code sent to ' + address,signupAddress ? emailLogin : close);
-    const input = element('input');
-    input.required = true;
-    input.type = 'text';
-    input.placeholder = 'Email code';
-    input.setAttribute('aria-label',input.placeholder);
-    input.autocomplete = 'one-time-code';
-    input.inputMode = 'numeric';
-    input.pattern = '[0-9]{6,10}';
-    const resend = button('Resend code',send);
-    async function send() {
-      resend.disabled = true;
-      status.textContent = 'Sending…';
-      try {
-        const {error} = await client().signInWithOtp({email:address,options:{shouldCreateUser:!!signupAddress}});
-        if (error) throw error;
-        status.textContent = '';
-      } catch {
-        status.textContent = 'Could not send a code. Try Resend code in a minute.';
-      } finally { resend.disabled = false; }
-    }
-    const submit = button('Confirm', async () => {
-      if (!input.reportValidity() || (signupAddress ? !!identity : address !== identity?.email)) return;
-      status.textContent = 'Checking…';
-      try {
-        exchanging = true;
-        const {error} = await client().verifyOtp({email:address,token:input.value.trim(),type:'email'});
-        if (error) status.textContent = 'Invalid or expired code. Try again or request a new one.';
-        else await refresh();
-      } finally { exchanging=false; input.value=''; }
-    },true);
-    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit.click(); } };
-    add(input,submit,resend);
-    if (!signupAddress) add(button('Sign out',signOut,false,'sq-signout'));
-    if (autoSend) void send();
-    input.focus();
-  }
   function profileList(items) {
     const list = element('select');
     list.setAttribute('aria-label','Choose player');
@@ -308,7 +254,7 @@
     },true),button('Cancel',hub));
   }
   function createCharacter() {
-    if (!identity || !account || account.needsEmailCode || account.profile) return hub();
+    if (!identity || !account || account.needsGoogle || account.profile) return hub();
     close();
     return showAddPlayerDialog(0,identity.id);
   }
@@ -419,14 +365,18 @@
     if (error) throw error;
     await refresh();
   }
-  function hub(autoSend=false) {
+  function hub() {
     if (!identity) {
       const {add,status} = screen('Player Hub','',close);
       if (problem) { status.textContent = problem; add(button('Retry',refresh)); }
-      else add(button('Log in with Google',google,true,'sq-connect'),button('Log in with email',emailLogin,false,'sq-email'));
+      else add(button('Log in with Google',google,true,'sq-connect'));
       return;
     }
-    if (account?.needsEmailCode) return confirmEmail(autoSend === true);
+    if (account?.needsGoogle) {
+      const {add} = screen('Player Hub','Use a verified Gmail or Google Workspace account.',close);
+      add(button('Switch Google account',google,true,'sq-connect'),button('Sign out',signOut,false,'sq-signout'));
+      return;
+    }
     if (account && !account.profile) return choose();
     const {add,status} = screen(account?.profile?.name || 'Player Hub','',close);
     if (account?.profile) {
@@ -452,7 +402,7 @@
       hub();
     },
     refresh, token, currentProfile, register, finishPlace,
-    canCreate(id) { return !!account && !account.needsEmailCode && !account.profile && identity?.id === id; }
+    canCreate(id) { return !!account && !account.needsGoogle && !account.profile && identity?.id === id; }
   });
   document.addEventListener('DOMContentLoaded', async () => {
     if (returning) {
@@ -467,6 +417,6 @@
     }
     await Promise.all([refresh(),reservePlace()]);
     if (returning && joining && account?.profile) return finishPlace();
-    if (returning || invite || joining) hub(returning);
+    if (returning || invite || joining) hub();
   },{once:true});
 })();

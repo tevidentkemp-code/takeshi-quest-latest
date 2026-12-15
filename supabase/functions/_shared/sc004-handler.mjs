@@ -177,7 +177,6 @@ export function createSc004Handler({
     let issueHash = null;
     let adminUser = null;
     let adminSession = null;
-    let emailVerified = false;
     try {
       if (CONTROLLER_ACTIONS.has(action)) {
         const token = request.headers.get('x-sq-match-controller');
@@ -191,12 +190,10 @@ export function createSc004Handler({
         const verify = ADMIN_ACTIONS.has(action) ? verifyAdminIdentity : verifyIdentity;
         const identity = await verify(bearer, getUser, expectedAuthIssuer, now());
         if (!identity) return response({ ok: false, code: 'invalid_credentials' }, 401);
-        // Only verified Auth provider data can replace the initial inbox challenge.
-        if (PLAYER_ACTIONS.has(action)) {
-          const methods = parseClaims(bearer).amr;
-          emailVerified = identity.googleVerified || Array.isArray(methods) && methods.some(m => ['otp','magiclink','email/signup'].includes(m.method));
-          if (!emailVerified && ['link_claim','link_remove','create_player'].includes(action))
-            return response({ok:false,code:'email_confirmation_required'},403);
+        // Player access is Google-only. Keep the existing password path for enrolled administrators.
+        if (PLAYER_ACTIONS.has(action) && !identity.googleVerified) {
+          if (action === 'link_status') return response({ok:true,needsGoogle:true});
+          return response({ok:false,code:'permission_denied'},403);
         }
         adminUser = identity.userId;
         adminSession = identity.sessionId;
@@ -227,8 +224,6 @@ export function createSc004Handler({
         return response({ ok: false, code: 'invalid_server_response' }, 500);
       }
       if (!result.ok) return response(result, statusFor(result.code));
-      if (action === 'link_status' && !result.profile && !emailVerified)
-        return response({...result,needsEmailCode:true});
       return response(issuedCapability ? { ...result, capability: issuedCapability } : result);
     } catch (error) {
       // Error messages/SQL/request fields can contain credentials. Return only

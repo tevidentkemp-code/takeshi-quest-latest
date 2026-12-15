@@ -13,10 +13,10 @@
     {
       "version": "0.26.0",
       "releaseId": "PLAYER-ACCOUNTS",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "title": "Player Hub sign-in",
       "changes": [
-        "Sign in with Google or email. Link an existing player with the friends PIN or create a new one.",
+        "Sign in with Google. Link an existing player with the friends PIN or create a new one.",
         "The Hub remembers your player, shows recent scores and selects you for new games.",
         "Invite players by QR or add a guest. Classic matches count as official with two or more saved players."
       ]

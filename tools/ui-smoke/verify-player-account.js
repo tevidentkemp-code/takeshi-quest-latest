@@ -29,20 +29,9 @@ const {randomUUID} = require('node:crypto');
         return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(target.href)+')</script>'});
       }
       if (op==='token') assert.ok(req.postDataJSON().code_verifier);
-      if (op==='otp') {
-        assert.equal(req.postDataJSON().email,user.email);
-        assert.equal(req.postDataJSON().create_user,false);
-        sent++;
-      }
-      if (op==='logout') await page.evaluate(()=>sessionStorage.removeItem('fixtureVerified'));
-      if (op==='verify') {
-        assert.equal(req.postDataJSON().email,user.email);
-        if (req.postDataJSON().token!=='123456') return route.fulfill({status:400,headers,json:{msg:'expired'}});
-        // The verified session survives a page reload just like the Auth token.
-        await page.evaluate(()=>sessionStorage.setItem('fixtureVerified','1'));
-      }
-      assert.ok(['user','logout','verify','token','otp'].includes(op));
-      return route.fulfill({headers,json:op==='user'?user:['verify','token'].includes(op)?session:{}});
+      if (op==='otp') sent++;
+      assert.ok(['user','logout','token'].includes(op));
+      return route.fulfill({headers,json:op==='user'?user:op==='token'?session:{}});
     });
     await ctx.route('**/rest/v1/rpc/sq_rank_score*',route=>{
       const headers={'access-control-allow-origin':'*','access-control-allow-headers':route.request().headers()['access-control-request-headers'] || '*'};
@@ -95,7 +84,7 @@ const {randomUUID} = require('node:crypto');
           }
           if (action.startsWith('link_')) {
             if (!options.headers.Authorization) return Response.json({ok:false},{status:401});
-            if (action==='link_status' && !sessionStorage.getItem('fixtureVerified') && !localStorage.getItem('fixtureApproved')) return Response.json({ok:true,needsEmailCode:true});
+            if (action==='link_status' && sessionStorage.getItem('fixtureUnverified')) return Response.json({ok:true,needsGoogle:true});
             const sample = {id:'00000000-0000-4000-8000-000000000001',name:'Casey'};
             if (action==='link_claim') {
               const linked=body.player_id===sample.id && body.pin==='0123';
@@ -125,30 +114,20 @@ const {randomUUID} = require('node:crypto');
       if (process.env.SQ_ACCOUNT_SHOTS) await page.screenshot({path:process.env.SQ_ACCOUNT_SHOTS+'/'+name+'.png'});
     };
     await capture('hub');
-    assert.deepEqual(await page.locator('#sqAccount section button').allTextContents(),['Log in with Google','Log in with email']);
+    assert.deepEqual(await page.locator('#sqAccount section button').allTextContents(),['Log in with Google']);
     assert.equal(await page.locator('#sqAccount input').count(),0);
     await click('Log in with Google');
-    await button('Resend code').waitFor();
-    await page.waitForSelector('#sqAccount section button:enabled:text("Resend code")');
-    assert.equal(sent,1);
+    await button('Link existing player').waitFor();
+    assert.equal(sent,0);
     assert.ok(!page.url().includes('code='));
-    assert.match(await page.locator('#sqAccount').innerText(),/player@example.test/);
-    assert.equal(await page.locator('#sqAccount input[type=email],#sqAccount select').count(),0);
-    await capture('code');
-    await click('Close');
-    // The callback returns to the public entry. Re-enter the retained card for its checks.
+    await page.evaluate(()=>sessionStorage.setItem('fixtureUnverified','1'));
     await page.goto(H.APP_URL);
     await open();
-    await button('Resend code').waitFor();
-    assert.equal(sent,1);
-    await click('Resend code');
-    await page.waitForSelector('#sqAccount section button:enabled:text("Resend code")');
-    assert.equal(sent,2);
-    await page.getByPlaceholder('Email code').fill('999999');
-    await click('Confirm');
-    await page.getByText(/Invalid or expired/).waitFor();
-    await page.fill('#sqAccount input','123456');
-    await click('Confirm');
+    await button('Switch Google account').waitFor();
+    assert.equal(await button('Create new player').count(),0);
+    await page.evaluate(()=>sessionStorage.removeItem('fixtureUnverified'));
+    await page.reload();
+    await open();
     await click('Link existing player');
     await page.selectOption('#sqAccount select',{label:'Casey'});
     await capture('choose');
@@ -232,7 +211,7 @@ const {randomUUID} = require('node:crypto');
     await click('Sign out');
     await click('Log in with Google');
     await button('My stats').waitFor();
-    assert.equal(sent,2);
+    assert.equal(sent,0);
     assert.ok(!page.url().includes('code='));
     await click('Sign out');
     await button('Log in with Google').waitFor();
@@ -285,7 +264,7 @@ const {randomUUID} = require('node:crypto');
     });
     await page.locator('#liveV2Panel [aria-label="Casey"]').first().waitFor({timeout:12000});
     assert.equal(await page.locator('#liveV2Panel [aria-label="Casey"]').first().textContent(),'CA');
-    assert.equal(sent,2);
+    assert.equal(sent,0);
     await capture('live');
     await phone.close();
     // Smaller Classic boards also support the optional name display. Check both
@@ -311,7 +290,7 @@ const {randomUUID} = require('node:crypto');
     await page.locator('.v3-name').filter({hasText:/Taylor/i}).first().waitFor({timeout:5000});
     await capture('updated');
     assert.deepEqual(consoleErrs.filter(x=>!x.includes('400 (Bad Request)')),[]);
-    console.log('PASS Google PKCE, automatic email code, rejected code, resend, reload, logout, registration, QR reservations, overflow, live 3/5-player labels, guest fast start, PIN claim, reload, unlink, scores, 3 rosters, removal, admin isolation, mobile fit');
+    console.log('PASS Google PKCE, no email code, unverified account denied, reload, logout, registration, QR reservations, overflow, live 3/5-player labels, guest fast start, PIN claim, reload, unlink, scores, 3 rosters, removal, admin isolation, mobile fit');
   } catch (e) {
     console.log(await page.locator('#sqAccount').allTextContents(),consoleErrs.slice(-5));
     console.log((await H.domSnapshot(page)).buttons.slice(0,14).map(x=>x.id)); throw e;

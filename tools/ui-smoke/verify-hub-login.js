@@ -10,7 +10,7 @@ const {randomUUID}=require('node:crypto');
   const jwt=['{}',JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600}),'fixture']
     .map(s=>Buffer.from(s).toString('base64url')).join('.');
   const session={user,access_token:jwt,refresh_token:'fixture',token_type:'bearer',expires_in:3600};
-  let authorised=false,codes=0;
+  let authorised=false,redirects=0;
   const screenshot=async name=>{if(process.env.SQ_ACCOUNT_SHOTS) await page.screenshot({path:process.env.SQ_ACCOUNT_SHOTS+'/'+name+'.png'});};
   const frame=page.frameLocator('#sqSetup');
   const admin=page.locator('#sqAdminSignInOverlay');
@@ -26,18 +26,13 @@ const {randomUUID}=require('node:crypto');
       if(op==='authorize'){
         assert.equal(url.searchParams.get('provider'),'google');
         assert.equal(url.searchParams.get('code_challenge_method'),'s256');
-        assert.equal(url.searchParams.get('redirect_to'),H.PUBLIC_URL+'?sqAdminLogin=1');
-        return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(H.PUBLIC_URL+'?sqAdminLogin=1&code=fixture')+')</script>'});
+        const target=H.PUBLIC_URL+(redirects++===0?'?sqLogin=1':'?sqAdminLogin=1');
+        assert.equal(url.searchParams.get('redirect_to'),target);
+        return route.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(target+'&code=fixture')+')</script>'});
       }
       if(op==='token')assert.ok(req.postDataJSON().code_verifier);
-      if(op==='otp'){
-        assert.equal(req.postDataJSON().email,user.email);
-        assert.equal(req.postDataJSON().create_user,true);
-        codes++;
-      }
-      if(op==='verify')assert.equal(req.postDataJSON().token,'123456');
-      assert.ok(['user','logout','verify','token','otp'].includes(op));
-      return route.fulfill({headers,json:op==='user'?user:['verify','token'].includes(op)?session:{}});
+      assert.ok(['user','logout','token'].includes(op));
+      return route.fulfill({headers,json:op==='user'?user:op==='token'?session:{}});
     });
     await ctx.exposeFunction('enrolled',()=>authorised);
     await ctx.addInitScript(()=>{
@@ -73,16 +68,8 @@ const {randomUUID}=require('node:crypto');
       await fits(hub);
       assert.ok(await hub.evaluate(el=>el.clientHeight<=el.firstElementChild.offsetHeight+1),'Hub fits its contents');
     }
-    await hub.getByText('Log in with email').click();
-    await fits(hub);
-    await hub.getByRole('button',{name:'Back'}).click();
-    await hub.getByText('Log in with email').click();
-    await screenshot('register');
-    await page.getByPlaceholder('Email address').fill(user.email);
-    await page.getByText('Send code',{exact:true}).click();
-    await page.waitForSelector('#sqAccount button:enabled:text("Resend code")');
-    await page.getByPlaceholder('Email code').fill('123456');
-    await page.locator('#sqAccount').getByText('Confirm',{exact:true}).click();
+    assert.deepEqual(await hub.locator('section button').allTextContents(),['Log in with Google']);
+    await hub.getByText('Log in with Google').click();
     await page.locator('#sqAccount').getByText('Create new player',{exact:true}).waitFor();
     await fits(hub);
     await screenshot('studio-choose');
@@ -119,7 +106,7 @@ const {randomUUID}=require('node:crypto');
       labels.length>0 && labels.every(l=>l.scrollWidth<=l.clientWidth+1)), 'Admin labels wrap on narrow screens');
     assert.equal(await page.evaluate(()=>localStorage.getItem('sq.player.auth.v1')),player);
     assert.ok(await page.evaluate(()=>!!localStorage.getItem('sq.admin.auth.v1')));
-    assert.equal(codes,1);
+    assert.equal(redirects,3);
     assert.equal(page.url(),H.PUBLIC_URL);
     assert.deepEqual(consoleErrs,[]);
     console.log('PASS Studio registration, separate Google admin redirect, recovery, denied and enrolled access, unchanged player session');
