@@ -16,7 +16,7 @@ const CONTROLLER_ACTIONS = new Set([
   'update_roster', 'resume', 'renew', 'revoke_controller', 'complete_training', 'resume_training', 'renew_training', 'append_event',
 ]);
 const ADMIN_ACTIONS = new Set(['admin_action']);
-const PLAYER_ACTIONS = new Set(['qr_finish','create_player','link_status','link_claim','link_remove','link_choices']);
+const PLAYER_ACTIONS = new Set(['qr_finish','hub_edit','hub_pause','hub_delete','create_player','link_status','link_claim','link_remove','link_choices']);
 const REGISTER_FIELDS = new Set([
   'name', 'initials', 'first_name', 'last_name', 'nickname', 'avatar_id',
 ]);
@@ -117,6 +117,7 @@ function statusFor(code) {
  * friendsPin?: string, mutationsEnabled?: (() => boolean)}} options */
 export function createSc004Handler({
   command,
+  deleteAuthUser,
   getUser,
   expectedAuthIssuer,
   allowedOrigins = [],
@@ -224,6 +225,12 @@ export function createSc004Handler({
         return response({ ok: false, code: 'invalid_server_response' }, 500);
       }
       if (!result.ok) return response(result, statusFor(result.code));
+      if (action === 'hub_delete' && result.removeLogin === true) {
+        // Never accept an auth target from the request. A failed deletion remains retryable.
+        try { await deleteAuthUser(adminUser); }
+        catch { return response({ok:false,code:'deletion_pending'},503); }
+        return response({ok:true});
+      }
       return response(issuedCapability ? { ...result, capability: issuedCapability } : result);
     } catch (error) {
       // Error messages/SQL/request fields can contain credentials. Return only

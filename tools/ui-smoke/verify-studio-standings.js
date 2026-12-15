@@ -1,4 +1,4 @@
-// Exercise only Studio's two home routes with the existing offline data sets.
+// Exercise only Studio's three home routes with the existing offline data sets.
 const assert = require('node:assert/strict');
 const H = require('./harness');
 const players = require('./pstats-fixture');
@@ -29,22 +29,41 @@ const league = require('./league-fixture');
         const list=window.cloudListPlayers;
         window.cloudListPlayers=async()=> (await list()).map((p,i)=>({...p,avatar_id:[4,17,11,10][i]}));
       });
-      await nav.last().click();
+      assert.equal(await nav.count(),3);
+      await nav.nth(1).click();
       const hub = page.locator('.sq-player-stats-hub');
       await hub.locator('.sq-chart').waitFor();
       await page.waitForTimeout(240);
       await shot('stats');
+      const fitsHeight = () => hub.locator('.menu-modal-body').evaluate(el=>el.scrollHeight<=el.clientHeight+2);
+      assert.ok(await fitsHeight(),'Stats overview height');
       const fits = root => root.evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
         [...el.querySelectorAll('.sq-sections button,.sq-change,.sq-board-header button,.sq-player-stats-picker,.pw-row,.pl-row')]
           .every(item=>item.getBoundingClientRect().height>=44));
       assert.ok(await fits(hub),'Stats controls fit');
       assert.deepEqual(await hub.locator('.sq-chart text').allTextContents(),['168','77','130','115','140']);
       assert.equal(await hub.locator('.sq-outcomes').textContent(),'WLWLW');
+      if(width===390) {
+        for(const [selector,check] of [['.sq-progress','.sq-total'],['.sq-awards','.pp-misfire-xp'],['.sq-actions .sq-full','.pp-card']]){
+          await hub.locator(selector).click();
+          const detail=page.locator('.sq-detail');
+          await detail.locator(check).first().waitFor({state:'attached'});
+          await shot(selector.split('.').at(-1));
+          await detail.locator('[aria-label=Back]').click();
+          await hub.locator('.sq-chart').waitFor();
+        }
+      }
+      await hub.locator('.sq-reports').click();
+      assert.equal(await hub.locator('.menu-row:visible').count(),8);
+      await shot('reports');
+      assert.ok(await fitsHeight(),'Reports height');
+      await hub.locator('[aria-label="Back"]').click();
       await hub.locator('select').first().selectOption({label:'Sam T'});
       await page.waitForFunction(()=>document.querySelector('.sq-chart text')?.textContent==='120');
       await shot('sam');
       await league.install(page);
-      await hub.locator('.sq-sections button').click();
+      await hub.locator('[aria-label="Close"]').click();
+      await nav.last().click();
       await page.locator('.pw-row').first().waitFor();
       await shot('power');
       assert.ok(await fits(page.locator('.sq132-modal')),'Power controls fit');

@@ -5,6 +5,8 @@ import {randomUUID as uuid} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {createSc004Handler} from '../../supabase/functions/_shared/sc004-handler.mjs';
 const db = new PGlite();
+const deleted=[];
+let failDeletion=false;
 const pin = process.env.SQ_FRIENDS_PLAYER_PIN ?? '0123';
 const sql = file => readFileSync('supabase/migrations/'+file+'.sql','utf8');
 function person(method='oauth') {
@@ -24,6 +26,11 @@ async function run(actor, action, body={}, request_id=uuid(), held=false, friend
     friendsPin,expectedAuthIssuer:'fixture',mutationsEnabled:()=>!held,
     getUser:async jwt=>({data:{user:actor && jwt===bearer ?
       {id:actor.id,is_anonymous:false,email_confirmed_at:'verified',...actor.providerData} : null}}),
+    deleteAuthUser:async id=>{
+      if(failDeletion) throw Error('offline');
+      deleted.push(id);
+      await db.query('delete from auth.users where id=$1',[id]);
+    },
     command:async p=>{
       if(p.p_action==='link_claim' && ('pin' in p.p_body || typeof p.p_body.pin_verified!=='boolean'))
         throw new Error('unexpected claim payload');
@@ -63,6 +70,25 @@ before(async()=>{
   await db.exec(sql('20261214201435_player_ownership'));
   await db.exec(sql('20261214201928_verified_registration'));
   await db.exec(sql('20261214205700_match_invitations'));
+  await db.exec(base.slice(base.indexOf('CREATE OR REPLACE FUNCTION private.sc004_rename_json('),
+    base.indexOf('CREATE OR REPLACE FUNCTION private.sc004_rename_player(')));
+  await db.exec(`
+    ALTER TABLE private.sc004_controllers ADD match_id uuid, ADD expires_at timestamptz, ADD revoked_at timestamptz, ADD roster jsonb;
+    ALTER TABLE public.games ADD state jsonb, ADD match_id uuid, ADD finished boolean;
+    ALTER TABLE public.matches ADD players jsonb;
+    CREATE TABLE public.match_players(match_id uuid,player_index int,player_id uuid,player_name text);
+    CREATE TABLE public.high_scores(player_id uuid,name text,score int);
+    CREATE TABLE public.high_scores_sp(LIKE public.high_scores);
+    CREATE TABLE public.game_events(player_id text,player_name text);
+    CREATE TABLE public.game_events_archive(LIKE public.game_events);
+    CREATE TABLE public.match_tiebreaks(winner_player_id uuid,winner_player_name text,loser_player_id uuid,loser_player_name text);
+    CREATE TABLE public.game_commentary(game_id uuid,player_name text,line text);
+    CREATE TABLE public.player_match_stats(player_name text,opponent_name jsonb);
+    CREATE TABLE public.training_sessions(player_name text,player_key text);
+    CREATE TABLE public.player_round_highs(saved_player_id uuid,display_name text);
+    CREATE TABLE public.player_bucket_map(LIKE public.player_round_highs);
+    CREATE TABLE public.player_aliases(saved_player_id uuid,alias text);`);
+  await db.exec(sql('20261215014500_personal_hub'));
   for(const u of [a,b,admin,guest]){
     await db.query('insert into auth.users(id,email) values($1,$2)',[u.id,u.id+'@example.test']);
     await db.query('insert into auth.sessions values($1,$2,null)',[u.session,u.id]);
@@ -218,6 +244,50 @@ test('QR respects existing selections, repeat scans, host close, ownership and e
     finally { await db.exec('reset role'); }
   }
 });
+test('own edits, pause, history choices, retry and separate administration',async()=>{
+  for (const history of ['anon','keep']) {
+    const u=person();
+    const name='Fixture '+history;
+    await db.query('insert into auth.users(id) values($1)',[u.id]);
+    await db.query('insert into auth.sessions values($1,$2,null)',[u.session,u.id]);
+    if(history==='keep') await db.query('insert into private.sc004_admins values($1,true,null)',[u.id]);
+    const p=await run(u,'create_player',{name});
+    assert.equal(p.ok,true,JSON.stringify(p));
+    const link_id=(await run(u,'link_status')).linkId;
+    const change={link_id,first_name:'New'+history,last_name:'Score',nickname:'Ace',avatar_id:32};
+    await db.query('insert into public.games(state) values($1)',[{players:[{id:p.id,name,nickname:'Old'},'Rival',name],totals:[17,44,55]}]);
+    await db.query('insert into public.high_scores values($1,$2,17)',[p.id,name]);
+    assert.equal((await run(u,'hub_edit',{...change,link_id:uuid()})).status,403);
+    assert.equal((await run(u,'hub_edit',{...change,avatar_id:33})).status,400);
+    assert.equal((await run(u,'hub_edit',change)).ok,true);
+    const label=change.first_name+' S';
+    assert.equal((await run(u,'link_status')).profile.name,label);
+    assert.equal((await run(u,'hub_pause',{link_id,paused:true})).ok,true);
+    assert.equal((await run(u,'link_status')).profile,null);
+    assert.equal((await run(u,'hub_edit',change)).ok,false);
+    assert.equal((await run(u,'hub_pause',{link_id,paused:false})).ok,true);
+    assert.equal((await run(u,'hub_delete',{link_id,confirm:'DELETE'})).ok,false);
+    const del={link_id,confirm:'DELETE',history};
+    failDeletion=history==='anon';
+    if(failDeletion){
+      assert.equal((await run(u,'hub_delete',del)).code,'deletion_pending');
+      assert.equal((await run(u,'link_status')).deletionPending,true);
+      assert.equal((await run(u,'create_player',{name:'Again'})).ok,false);
+      failDeletion=false;
+    }
+    assert.equal((await run(u,'hub_delete',del)).ok,true);
+    assert.equal(deleted.includes(u.id),history==='anon');
+    const {state}=(await db.query("select state from public.games where state#>>'{players,0,id}'=$1",[p.id])).rows[0];
+    assert.deepEqual(state.totals,[17,44,55]);
+    assert.equal(state.players[1],'Rival');
+    const display=state.players[0].name;
+    assert.equal(state.players[2],display);
+    if(history==='keep') assert.equal(display,label);
+    else {assert.match(display,/^Former player /);assert.equal(state.players[0].nickname,undefined);}
+    assert.deepEqual((await db.query('select name,score from public.high_scores where player_id=$1',[p.id])).rows,[{name:display,score:17}]);
+  }
+});
+
 test('recovery removes hooks without losing profiles or links',async()=>{
   await db.exec(readFileSync('supabase/rollbacks/player_accounts.sql','utf8'));
   assert.equal((await db.query('select count(*) n from private.sq_player_links')).rows[0].n,2);

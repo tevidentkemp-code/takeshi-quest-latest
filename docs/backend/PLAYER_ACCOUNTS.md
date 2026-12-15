@@ -47,3 +47,34 @@ select held from private.sc004_write_control where singleton;
 ```
 
 If a check fails, hold writes and registration. Restore the reviewed preimage of the dispatcher if only the first migration ran. If the fourth migration ran, first finish mixed matches under the reviewed build and apply supabase/rollbacks/official_pairs.sql under the write hold. Keep the four guest filters for accepted mixed games. Before reapplying, review the retained filters against the captured preimages. For the account migrations, review and run supabase/rollbacks/player_accounts.sql against the matching dispatcher. The script removes the feature hooks and retains private records. Restore the previous Edge, provider settings and web build. Verify grants, existing admin login, gameplay and profile counts. Reopening old anonymous registration requires a separate explicit decision. Reapplying requires review of retained private data.
+
+## v3.07.00 · Personal Hub and player statistics
+
+On a portrait phone, check the three Home buttons in order. Hub opens Google sign-in or the linked profile. Check Edit profile, both pages of Shateki avatars, Cancel, My stats and Back. Recent official scores are in Account settings. Pause keeps the link reserved and removes automatic selection and QR entry until resumed. The saved player and past scores remain public.
+
+Stats opens directly. Wait for the last five scores, change player, open XP and Awards, then use Reports to reach all eight existing reports. The overview and report grid should fit at 320 × 568 and 390 × 844. Full history and expanded lists can scroll. League opens Power Rankings. Tap a ranked player and use Back to restore the board.
+
+Only exercise deletion with disposable fixtures. Keep my name leaves a linkable saved player. Hide my name retires the player with a unique Former player label. Shared score slots and totals remain. Enrolled administrators retain their independent login. Other logins are removed by the authorised server after the profile transaction. If Auth fails, the Hub offers a retry and blocks new links until the login has been removed.
+
+### Release checks and recovery
+
+Use the ownership fixture and the Studio standings check. Inspect the following aggregate checks before and after deployment where applicable. Only the service role should have dispatcher access. The pending table requires row security.
+
+```sql
+select
+  has_function_privilege('service_role','public.sq_sc004_command(text,text,jsonb,text,uuid,uuid)','execute') as service_access,
+  has_function_privilege('anon','public.sq_sc004_command(text,text,jsonb,text,uuid,uuid)','execute') as anon_access,
+  has_function_privilege('authenticated','public.sq_sc004_command(text,text,jsonb,text,uuid,uuid)','execute') as browser_access,
+  (select relrowsecurity from pg_class where oid='private.sq_hub_deletions'::regclass) as queue_rls,
+  (select count(*) from private.sq_hub_deletions) as pending,
+  (select count(*) from private.sq_player_links) as linked,
+  (select count(*) from public.games) as games,
+  (select count(*) from public.matches) as matches,
+  (select held from private.sc004_write_control where singleton) as held;
+```
+
+To disable the feature, restore web assets and the match handler from 610e8620. Keep the additive migration in place to preserve paused links and pending requests. Check for pending deletions before withdrawing the retry flow. A rollback cannot undo a completed deletion or restore a removed identity. Do not apply the earlier full account rollback for this UI release.
+
+### Creative references
+
+The approved 3.0 walk-on uses Blender and Remotion. PixelLab Arcade Art is also recorded in the creative workflow. This release reuses the existing arena, player portraits and Home icons. No new video render is required.

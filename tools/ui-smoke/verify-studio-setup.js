@@ -204,8 +204,8 @@ async function verifyStudio(page) {
     await frame.locator('#gameSelect .prev').click();
     assert(await newGame.evaluate(el=>el===document.activeElement));
   }
-  await frame.locator('.nav>div').last().click();
-  await page.locator('.sq-player-stats-hub [aria-label="Back"]').click();
+  await frame.locator('.nav>div').nth(1).click();
+  await page.locator('.sq-player-stats-hub [aria-label="Close"]').click();
   await newGame.click();
   await pick('turbo').click();
   await action('profile').click();

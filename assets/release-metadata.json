@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.06.02",
-  "currentReleaseId": "PLAYER-PRIVACY",
+  "currentVersion": "3.07.00",
+  "currentReleaseId": "PLAYER-CENTRE",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.07.00",
+      "releaseId": "PLAYER-CENTRE",
+      "date": "2026-12-15",
+      "title": "Your player centre",
+      "changes": [
+        "Open Hub, Stats and League directly from the home screen.",
+        "See recent form, XP and awards together. Find all eight player reports under Reports.",
+        "Edit your details and avatar, pause your Hub or delete your account and choose how past results appear."
+      ]
+    },
     {
       "version": "3.06.02",
       "releaseId": "PLAYER-PRIVACY",

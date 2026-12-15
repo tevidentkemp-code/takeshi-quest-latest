@@ -3334,6 +3334,7 @@ function __sqBuildAchievementPanel(achState, misfireState, xpRow, reducedMotion,
     // included in v_player_xp, so the client never retroactively deducts XP.
     const mfCard = __sqMisfireCase(misfireState, xpRow);
     achPanel.appendChild(mfCard);
+    window.SQStandings?.awards(achPanel,achState,misfireState,xpRow);
 
     let timers = [];
     achPanel.__ppReplay = () => {
@@ -3453,6 +3454,10 @@ window.openPlayerStatsDialog = async function openPlayerStatsDialog(playerName, 
   // SC-028: both child controls return to the profile hub; hub Close exits.
   const closeBtn = document.createElement('button'); closeBtn.className = 'btn sq-pill'; closeBtn.textContent = 'Close';
   closeBtn.onclick = returnToHub; footer.appendChild(closeBtn);
+  if (window.SQStandings && opts.onReturn) {
+    window.SQStandings.detail(modal,body,name,Number(opts.tab)||0,backBtn,closeBtn);
+    footer.remove();
+  }
   try{ if (window.sqModal && window.sqModal.register) window.sqModal.register(overlay, modal, returnToHub); }catch(_){}
   overlay.addEventListener('click', e => { if (e.target === overlay) returnToHub(); });
   overlay.addEventListener('keydown', e => { if (e.key === 'Escape') returnToHub(); });
@@ -3701,6 +3706,7 @@ function __sqBuildPlayerXpPanel(xpRow){
     const lb = document.createElement('button'); lb.className = 'btn sq-pill'; lb.textContent = 'Open Level Ladder';
     lb.onclick = () => { try{ if (typeof openXpLeaderboard === 'function') openXpLeaderboard(); }catch(_){ } };
     ladderCard.appendChild(lb); xpPanel.appendChild(ladderCard);
+    window.SQStandings?.points(xpPanel,xpRow,xpProg,lb);
   }
 
   return xpPanel;
@@ -4897,7 +4903,13 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
     const wireView = (view, hydrated) => {
       if (request !== profileRequest || !overlay.isConnected || !view || !view.profile) return;
       profileHost.replaceChildren(view.profile);
-      if (studio) studio.profile(view.profile, playerLine, view.primary, n);
+      if (studio) studio.profile(view, playerLine, n, () => {
+        studio.reports(list, profileHost, n);
+        modal.classList.add('show-reports');
+        title.textContent = 'Player reports';
+        body.scrollTop = 0;
+        backBtn.focus();
+      });
       let presentedXp = view.primary && view.primary.xp;
       (view.tabs || []).forEach((button, tab) => {
         button.classList.toggle('active', tab === activeTab);
@@ -4927,7 +4939,9 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
             document.body.appendChild(overlay);
             modal.focus();
             wireView(returnedView, !!hydratedView || hydrated);
-            (returnedView.tabs || [])[activeTab]?.focus();
+            if (studio) modal.querySelector(modal.classList.contains('show-reports') ? '.menu-list .sq-full' :
+              ['.sq-actions .sq-full','.sq-progress','.sq-awards'][activeTab])?.focus();
+            else (returnedView.tabs || [])[activeTab]?.focus();
             if (!hydratedView && !hydrated) scheduleHydration();
           } });
         };
@@ -5111,9 +5125,25 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
   const close = () => { clearTimeout(profileHydrateTimer); ++profileRequest; releaseProfileHistory(); try{ overlay.remove(); }catch(_){ overlay.parentNode && overlay.parentNode.removeChild(overlay); } };
   // From the picker, Back returns to the name list so you can switch player.
   if (studio) {
-    title.textContent = 'League + Stats';
+    title.textContent = 'Stats';
+    modal.classList.toggle('direct', !(options?.returnToBoard || options?.fromAccount || __fromPicker));
     playerLabel.textContent = 'Change player';
-    header.after(studio.tabs('stats', () => { close(); window.openPowerRankingsDialog('official'); }));
+    const labels = [['Level ladder','XP & levels'],['Latest matches','Results & averages'],['High scores','Full game history'],['Progression','Scores over time'],['Practice stats','Training sessions'],['Target hit %','Hits per round'],['Target points %','Points per round'],['Head to head','Compare players']];
+    list.querySelector('.is-disabled')?.remove();
+    const rows = [...list.children];
+    rows.forEach((row,i)=>{
+      row.querySelector('.menu-row-title').textContent = labels[i][0];
+      row.querySelector('.menu-row-sub').textContent = labels[i][1];
+    });
+    rows[5].before(rows[7]);
+    backBtn.addEventListener('click', event=>{
+      if (!modal.classList.contains('show-reports')) return;
+      event.stopImmediatePropagation();
+      modal.classList.remove('show-reports');
+      title.textContent = 'Stats';
+      body.scrollTop = 0;
+      profileHost.querySelector('.sq-reports')?.focus();
+    });
   }
   backBtn.onclick = options?.returnToBoard ? () => { close(); options.returnToBoard(); } : options?.fromAccount ? () => { close(); window.openPlayerHubGate(); } : __fromPicker
     ? () => { close(); try{ if (typeof window.openPlayerStatsSelect === 'function') window.openPlayerStatsSelect(); }catch(_){ } }

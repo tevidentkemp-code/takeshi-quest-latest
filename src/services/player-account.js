@@ -185,7 +185,7 @@
   function choose() {
     const {add}=screen('Player Hub','',close);
     add(button('Link existing player',connectProfile,true,'sq-connect'),
-      button('Create new player',createCharacter,false,'sq-new'),button('Sign out',signOut,false,'sq-signout'));
+      button('Create new player',createCharacter,false,'sq-new'),button('Delete account',removeAccount,false,'sq-danger'),button('Sign out',signOut,false,'sq-signout'));
   }
   async function connectProfile() {
     const {body,add,status} = screen('Link player','',choose);
@@ -365,6 +365,180 @@
     if (error) throw error;
     await refresh();
   }
+  function personal(title, back=hub) {
+    const ui=screen(title,'',back);
+    ui.body.classList.add('sq-personal');
+    return ui;
+  }
+  function caption(body,title,sub='') {
+    const line=element('div',null,'sq-caption');
+    line.append(element('b',title),element('small',sub));
+    body.add(line);
+  }
+  function face(id) {
+    const photo=element('div',null,'pp-identity-avatar');
+    photo.setAttribute('aria-hidden','true');
+    __sqApplyAvatarSprite(photo,id);
+    return photo;
+  }
+  function portrait(ui,profile,label) {
+    const bio=element('div',null,'sq-bio');
+    const details=element('div',null,'pp-identity-copy');
+    const name=element('div',profile.name,'pp-hero-name');
+    const nick=element('div',profile.nickname,'pp-hero-nick');
+    details.append(element('small',label),name,nick);
+    bio.append(details,face(profile.avatar_id || __sqAvatarIdForPlayer(profile)));
+    ui.add(bio);
+    return {name,nick};
+  }
+  function profilePage(profile) {
+    const ui=personal('Player Hub',close);
+    portrait(ui,profile,'My profile');
+    caption(ui,'My details','Google linked');
+    const facts=element('div',null,'sq-facts');
+    const full=[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.name;
+    for (const [key,value] of [['Name',full],['Nickname',profile.nickname||'—'],['Avatar','No. '+__sqAvatarIdForPlayer(profile)]]) {
+      const row=element('div',key);
+      row.append(element('b',value));
+      facts.append(row);
+    }
+    ui.add(facts,button('Edit profile',()=>editProfile(),true));
+    caption(ui,'Your account');
+    const links=element('div',null,'sq-links');
+    links.append(button('My stats',()=>{
+      close();
+      window.openPlayerStatsHub(profile.name,{fromAccount:true});
+    }),button('Account settings',settings));
+    for(const link of links.children) link.setAttribute('aria-label',link.textContent);
+    ui.add(links,button('Sign out',signOut,false,'sq-signout'));
+  }
+  function editProfile(draft) {
+    const profile=account.profile;
+    const link_id=account.linkId;
+    draft ||= {first_name:profile.first_name||profile.name,last_name:profile.last_name||'',
+      nickname:profile.nickname||'',avatar_id:__sqAvatarIdForPlayer(profile)};
+    const ui=personal('Edit profile');
+    const preview=portrait(ui,{...profile,avatar_id:draft.avatar_id},'Preview');
+    const change=button('Change avatar',()=>avatars(draft));
+    change.classList.add('sq-change-avatar');
+    change.setAttribute('aria-label','Change avatar');
+    change.prepend(face(draft.avatar_id));
+    const fields=element('div',null,'sq-fields');
+    const update=()=>{
+      const first=draft.first_name.trim(), last=draft.last_name.trim();
+      preview.name.textContent=first===(profile.first_name||profile.name) && last===(profile.last_name||'')
+        ?profile.name:(first+' '+last.slice(0,1)).trim();
+      preview.nick.textContent=draft.nickname;
+    };
+    for(const [key,title] of [['first_name','First name'],['last_name','Last name'],['nickname','Nickname']]){
+      const label=element('label',title);
+      const input=element('input');
+      input.name=key;
+      input.value=draft[key];
+      input.required=key==='first_name';
+      input.maxLength=80;
+      input.oninput=()=>{draft[key]=input.value;update();};
+      label.append(input);
+      fields.append(label);
+    }
+    update();
+    ui.add(change,fields,element('p','Your first name and surname initial appear on the scoreboard. Use an alias or leave your surname blank. Player details are public.'),
+      button('Save changes',async()=>{
+        if(!draft.first_name.trim() || Object.values(draft).some(v=>/[<>]/.test(v)) || preview.name.textContent.length>80) {
+          ui.status.textContent='Enter a first name and use up to 80 characters without angle brackets.';
+          return;
+        }
+        try { await command('hub_edit',{link_id,...draft}); }
+        catch(e) {
+          ui.status.textContent=e.status===409?'That name is already in use. Try a different name.':'Could not save. Finish any active match and try again.';
+          return;
+        }
+        invalidateProfile(profile);
+        await refresh();
+      },true),button('Cancel',hub,false,'sq-signout'));
+  }
+  function invalidateProfile(profile) {
+    window.__sqInvalidatePlayersFetchCache?.('hub');
+    if (window.__sqPlayerStatsSelectedName===profile?.name) window.__sqPlayerStatsSelectedName='';
+    window.__sqPlayerStatsPlayers=[];
+  }
+  function avatars(draft,page=Math.floor((draft.avatar_id-1)/16),selected=draft.avatar_id) {
+    const ui=personal('Choose avatar',()=>editProfile(draft));
+    caption(ui,'Shateki characters','Page '+(page+1)+' of 2');
+    const grid=element('div',null,'sq-faces');
+    for(let id=page*16+1;id<=page*16+16;id++){
+      const pick=button('',()=>{
+        selected=id;
+        for(const item of grid.children) item.setAttribute('aria-pressed',String(item===pick));
+      });
+      pick.setAttribute('aria-label','Avatar '+id);
+      pick.setAttribute('aria-pressed',String(selected===id));
+      pick.append(face(id));
+      grid.append(pick);
+    }
+    ui.add(grid,button(page?'Previous 16':'Next 16',()=>avatars(draft,1-page,selected)),
+      button('Use avatar',()=>editProfile({...draft,avatar_id:selected}),true));
+  }
+  function settings() {
+    const ui=personal('My account');
+    caption(ui,'Player access','Active');
+    ui.add(button('Pause account',()=>{
+      const review=personal('Pause account',settings);
+      review.add(element('p','Your player stays linked. Automatic selection and QR entry stop until you resume. Your scores stay public.'),
+        button('Confirm pause',()=>pause(true),true),button('Cancel',settings));
+    }),button('Unlink player',unlink),
+    element('p','Unlink to disconnect this player and keep their scores available for another link.'));
+    const results=element('div',null,'sq-recent');
+    showScores(results);
+    ui.add(results);
+    if(recent===false) ui.add(button('Retry',refresh));
+    caption(ui,'Account deletion');
+    ui.add(button('Delete account',removeAccount,false,'sq-danger'));
+  }
+  async function pause(paused) {
+    await command('hub_pause',{link_id:account.linkId,paused});
+    await refresh();
+  }
+  function removeAccount() {
+    if (!account.linkId) return reviewDeletion('keep');
+    const ui=personal('Delete account',account.paused?hub:settings);
+    caption(ui,'Past results');
+    ui.add(element('p','Choose how you appear in shared match history. Scores stay in place either way.'));
+    let choice;
+    const review=button('Review deletion',()=>reviewDeletion(choice),false,'sq-danger');
+    review.disabled=true;
+    const options=element('div',null,'sq-links');
+    for(const [value,label,description] of [['anon','Hide my name','Replace my name with a unique Former player label.'],['keep','Keep my name','Keep my named saved player available to link again.']]){
+      const pick=button(label,()=>{
+        choice=value;
+        for(const el of options.children) el.setAttribute('aria-pressed',String(el===pick));
+        review.disabled=false;
+      });
+      pick.setAttribute('aria-pressed','false');
+      pick.append(element('small',description));
+      options.append(pick);
+    }
+    ui.add(options,review,button('Cancel',hub));
+  }
+  function reviewDeletion(history) {
+    const ui=personal('Final check',account.linkId?removeAccount:hub);
+    caption(ui,'Delete your Hub account?');
+    if(account.linkId) ui.add(element('p',history==='anon'?'Your shared scores will show a Former player label.':'Your saved player and results will keep your scoreboard name.'));
+    ui.add(element('p','This permanently removes your Hub account. Your Google account and separate Admin access are unaffected.'),
+      button('Confirm deletion',()=>deleteHub(history),false,'sq-danger'),button('Cancel',hub));
+  }
+  async function deleteHub(history) {
+    const profile=account.profile;
+    try { await command('hub_delete',{link_id:account.linkId,history,confirm:'DELETE'}); }
+    catch(e) {
+      if (e.code==='deletion_pending') return refresh();
+      throw e;
+    }
+    invalidateProfile(profile);
+    account=null;
+    recent=null;
+    await signOut();
+  }
   function hub() {
     if (!identity) {
       const {add,status} = screen('Player Hub','',close);
@@ -383,25 +557,28 @@
       add(button('Sign in with Google',google,true,'sq-connect'),button('Sign out',signOut,false,'sq-signout'));
       return;
     }
+    if (account?.deletionPending) {
+      const ui=personal('Finish deletion',close);
+      ui.add(element('p','Your player is disconnected. Retry to finish removing your Hub login.'),
+        button('Retry deletion',()=>deleteHub('keep'),false,'sq-danger'),button('Sign out',signOut));
+      return;
+    }
+    if (account?.paused) {
+      const ui=personal('Player Hub',close);
+      caption(ui,'Account paused');
+      ui.add(element('p','Resume to restore automatic player selection and QR entry. Your results are unchanged.'),
+        button('Resume account',()=>pause(false),true),button('Delete account',removeAccount,false,'sq-danger'),button('Sign out',signOut));
+      return;
+    }
     if (account && !account.profile) return choose();
     const showBio = !joining && document.body.classList.contains('sq-studio');
+    if (showBio && account?.profile) return profilePage(account.profile);
     const {add,status} = screen(showBio ? 'Player Hub' : account?.profile?.name || 'Player Hub','',close);
     if (account?.profile) {
       const profile = account.profile;
       if (joining) {
         add(button('Join as '+profile.name,finishPlace,true),button('Sign out',signOut,false,'sq-signout'));
         return;
-      }
-      if (showBio) {
-        const bio = element('div',null,'sq-bio');
-        const photo = element('div',null,'pp-identity-avatar');
-        photo.setAttribute('aria-hidden','true');
-        __sqApplyAvatarSprite(photo, __sqAvatarIdForPlayer(profile));
-        const details = element('div', null, 'pp-identity-copy');
-        details.append(element('small','Player bio'), element('div',profile.name,'pp-hero-name'));
-        if (profile.nickname) details.append(element('div',profile.nickname,'pp-hero-nick'));
-        bio.append(details,photo);
-        add(bio);
       }
       const results = element('div',null,'sq-recent');
       showScores(results);
@@ -420,7 +597,7 @@
       hub();
     },
     refresh, token, currentProfile, register, finishPlace,
-    canCreate(id) { return !!account && !account.needsGoogle && !account.profile && identity?.id === id; }
+    canCreate(id) { return !!account && !account.needsGoogle && !account.paused && !account.deletionPending && !account.profile && identity?.id === id; }
   });
   document.addEventListener('DOMContentLoaded', async () => {
     if (returning) {

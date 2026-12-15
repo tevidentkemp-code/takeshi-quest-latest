@@ -701,7 +701,7 @@ document.documentElement.style.setProperty('--rim-plate','url("'+metalPlate+'")'
 Promise.all([document.fonts.load('800 54px SQIntroDisplay'),document.fonts.load('800 54px SQIntroBody')]).catch(()=>{}).then(()=>requestAnimationFrame(()=>auditorium.prepare()))
 
 // The host owns the feed, navigation and the entire secure game lifecycle.
-const [hub,stats]=home.querySelectorAll('.nav>div')
+const [hub,stats,league]=home.querySelectorAll('.nav>div')
 const [admin,version]=home.querySelectorAll('footer span')
 const pause=home.querySelector('.pause'),pauseIcon=pause.innerHTML
 const resume=document.createElement('button')
@@ -710,7 +710,8 @@ resume.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor
 resume.onclick=()=>game.open('resume')
 home.querySelector('section').append(resume)
 wire(hub,()=>game.open('playerHubBtn'),'Player Hub')
-wire(stats,()=>game.open('playerStatsBtn'),'League and stats')
+wire(stats,()=>game.open('playerStatsBtn'),'Stats')
+wire(league,()=>game.open('leagueRankingsBtn'),'League')
 wire(admin,()=>game.open('admin'),'Admin')
 wire(version,()=>game.open('sqReleaseVersionBtn'),'Release notes')
 wire(pause,()=>game.open('homeLivePauseBtn'),'Pause live updates')

@@ -346,7 +346,7 @@ function createSc004Client({
     async visit(body) {return publicReceipt(await send('visit',body));},
     async playerAccount(action, body = {}) {
       if (['qr_open','qr_claim','qr_read','qr_close'].includes(action)) return publicReceipt(await send(action,body));
-      if (!['qr_finish','link_status','link_claim','link_remove','link_choices'].includes(action))
+      if (!['qr_finish','hub_edit','hub_pause','hub_delete','link_status','link_claim','link_remove','link_choices'].includes(action))
         throw new Sc004Error('invalid_request');
       return publicReceipt(await send(action, body, {player:true}));
     },

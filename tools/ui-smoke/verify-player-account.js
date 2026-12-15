@@ -82,10 +82,19 @@ const {randomUUID} = require('node:crypto');
             localStorage.setItem('fixtureApproved','yes');
             return Response.json({ok:true,id:'00000000-0000-4000-8000-000000000001',name:body.name});
           }
+          if(action==='hub_pause'){
+            sessionStorage.setItem('fixturePaused',String(body.paused));
+            return Response.json({ok:true});
+          }
+          if(action==='hub_edit'){
+            sessionStorage.setItem('fixtureEdit',JSON.stringify(body));
+            return Response.json({ok:true});
+          }
           if (action.startsWith('link_')) {
             if (!options.headers.Authorization) return Response.json({ok:false},{status:401});
             if (action==='link_status' && sessionStorage.getItem('fixtureUnverified')) return Response.json({ok:true,needsGoogle:true});
-            const sample = {id:'00000000-0000-4000-8000-000000000001',name:'Casey'};
+            if(sessionStorage.getItem('fixturePaused')==='true')return Response.json({ok:true,linkId:'fixture-link',paused:true,profile:null});
+            const sample = {...JSON.parse(sessionStorage.getItem('fixtureEdit')||'{}'),id:'00000000-0000-4000-8000-000000000001',name:'Casey'};
             if (action==='link_claim') {
               const linked=body.player_id===sample.id && body.pin==='0123';
               if (linked) localStorage.setItem('fixtureApproved','yes');
@@ -173,9 +182,33 @@ const {randomUUID} = require('node:crypto');
     await page.goto(H.PUBLIC_URL);
     await page.frameLocator('#sqSetup').getByRole('button',{name:'Player Hub'}).click();
     await page.locator('#sqAccount .sq-bio').waitFor();
-    await page.locator('#sqAccount .sq-recent strong').waitFor();
     await page.locator('.sq-bio').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     await capture('studio-bio');
+    await click('Edit profile');
+    await page.locator('[name=nickname]').fill('Ace');
+    await click('Change avatar');
+    await click('Next 16');
+    await click('Avatar 32');
+    await capture('faces');
+    await click('Use avatar');
+    await capture('editor');
+    await click('Save changes');
+    await page.locator('.sq-facts').getByText('No. 32').waitFor();
+    await click('Account settings');
+    await page.locator('#sqAccount .sq-recent strong').waitFor();
+    await capture('settings');
+    await click('Delete account');
+    assert.ok(await button('Review deletion').isDisabled());
+    await page.locator('#sqAccount button').filter({hasText:'Hide my name'}).click();
+    await click('Review deletion');
+    await button('Confirm deletion').waitFor();
+    await click('Cancel');
+    await click('Account settings');
+    await click('Pause account');
+    await click('Confirm pause');
+    await button('Resume account').waitFor();
+    assert.equal(await page.evaluate(()=>SQ_PLAYER.currentProfile()),null);
+    await click('Resume account');
     await click('My stats');
     await page.locator('.sq-player-stats-hub [aria-label="Back"]').click();
     await page.locator('#sqAccount .sq-bio').waitFor();

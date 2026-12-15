@@ -20,5 +20,9 @@ export async function command(args: Record<string, unknown>) {
 export async function matchHandler() {
   const issueCapability = await createCapabilityIssuer(Deno.env.get('SQ_SC004_ISSUANCE_KEY'));
   const friendsPin = Deno.env.get('SQ_FRIENDS_PLAYER_PIN');
-  return createSc004Handler({ friendsPin, command, getUser, expectedAuthIssuer, allowedOrigins, issueCapability, mutationsEnabled: writesEnabled });
+  const deleteAuthUser = async (id: string) => {
+    const { error } = await server.auth.admin.deleteUser(id, false);
+    if (error) throw error;
+  };
+  return createSc004Handler({ friendsPin, command, deleteAuthUser, getUser, expectedAuthIssuer, allowedOrigins, issueCapability, mutationsEnabled: writesEnabled });
 }

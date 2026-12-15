@@ -137,6 +137,7 @@
       if (!home()) return;
       if (id === 'resume') return resumeBtn.click();
       if (id === 'admin') return (byId('adminCodeBtn') || byId('adminBtn'))?.click();
+      if (id === 'leagueRankingsBtn') return window.openPowerRankingsDialog('official');
       if (id === 'playerStatsBtn') return window.openPlayerStatsHub();
       if (['playerHubBtn','leagueRankingsBtn','homeLivePauseBtn','sqReleaseVersionBtn'].includes(id)) byId(id)?.click();
     },
@@ -207,17 +208,6 @@
     el.onclick = click;
     return el;
   }
-  function tabs(active, change) {
-    const nav = node('nav','sq-sections');
-    nav.setAttribute('aria-label','League and stats');
-    for (const [id,label] of [['stats','Player stats'],['league','Leagues']]) {
-      const current = id === active;
-      const item = current ? node('span','current',label) : action('',label,change);
-      if (current) item.setAttribute('aria-current','page');
-      nav.append(item);
-    }
-    return nav;
-  }
   function heading(parent, title, sub) {
     const row = node('div','sq-caption');
     row.append(node('b','',title), node('small','',sub));
@@ -238,9 +228,7 @@
         p => String(p).trim().toLowerCase() === name.toLowerCase())] == null)) return;
     const wins = results.filter(v=>v==='W').length;
     const decided = results.every(v=>v==='W'||v==='L');
-    const caption = decided ? wins+'W / '+(scores.length-wins)+'L · '+Math.round(wins*100/scores.length)+'% wins'
-      : 'Scores before countback';
-    heading(host, scores.length === 1 ? 'Last game' : 'Last '+scores.length+' games', caption);
+    heading(host, scores.length === 1 ? 'Last game' : 'Last '+scores.length+' games', 'Official • Classic');
     const panel = node('div','sq-chart');
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 320 100');
@@ -270,24 +258,120 @@
     });
     panel.append(svg,outcomes);
     host.append(panel);
-    heading(host,'Scoring','Official • Classic');
     const range = node('div','sq-range');
-    for (const [label,value] of [['Highest score',summary.PB],['Lowest score',summary.LOW]]) {
+    const record = decided ? wins+'W / '+(scores.length-wins)+'L' : '—';
+    const rate = decided ? Math.round(wins*100/scores.length)+'%' : '—';
+    for (const [label,value] of [['Best',high],['Low',low],['Form',record],['Win rate',rate]]) {
       const line = node('div','',label);
       line.append(node('b','',value));
       range.append(line);
     }
     host.append(range);
   }
-  function profile(root, picker, primary, name) {
+  function profile(view, picker, name, reports) {
+    const {profile:root, primary, tabs} = view;
     const hero = root.querySelector('.pp-hero');
     const copy = hero.querySelector('.pp-identity-copy');
-    if (!copy.querySelector('small')) copy.prepend(node('small','','Official • Classic'));
     copy.append(picker);
-    if (hero.querySelector('.sq-form') || !primary) return;
-    const host = node('div','sq-form');
-    hero.querySelector('.pp-tiles').after(host);
-    primary.games.then(summary=>form(host,name,summary),()=>{}); // The canonical tiles own errors and retries.
+    if (!hero.querySelector('.sq-form') && primary) {
+      const host = node('div','sq-form');
+      hero.querySelector('.pp-tiles').after(host);
+      primary.games.then(summary=>form(host,name,summary),()=>{});
+    }
+    // Keep the original tab handlers and their lazy data sources for full detail.
+    root.querySelector('.sq-actions')?.remove();
+    const nav = node('div','sq-actions');
+    const xp = action('sq-progress','XP',()=>tabs[1].click());
+    const awards = action('sq-awards','Awards',()=>tabs[2].click());
+    const go = action('sq-reports','Reports',reports);
+    nav.append(xp,awards,action('sq-full','Full stats',()=>tabs[0].click()),go);
+    root.append(nav);
+    primary?.xp.then(source=>{
+      const row = source?.row;
+      if (!source?.available || row?.total_xp == null) return;
+      const p = SQ_XP.progress(row.total_xp);
+      const bar = node('progress');
+      bar.max=1;
+      bar.value=p.pct;
+      bar.setAttribute('aria-label','Progress towards next level');
+      const top = node('span');
+      top.append(node('b','',SQ_XP.fmt(p.xp)+' XP'),node('small','','Level '+p.level+' · '+p.title));
+      xp.replaceChildren(top,bar,node('small','',p.atMax?'Max level':SQ_XP.fmt(p.toNext)+' XP to Level '+(p.level+1)));
+      awards.append(node('small','',(row.badges||0)+' earned'));
+    },()=>{});
+  }
+  function reports(list, root, name) {
+    list.querySelectorAll('.sq-report-head,.sq-full').forEach(el=>el.remove());
+    const top = node('div','sq-report-head');
+    const player = node('div','sq-report-player');
+    portrait(player,name);
+    player.append(node('b','',name),node('small','',root.querySelector('.pp-hero-nick')?.textContent));
+    top.append(player);
+    heading(top,'Match centre','8 reports');
+    list.prepend(top);
+    list.append(action('sq-full','Full player stats',()=>root.querySelector('.sq-full').click()));
+  }
+  function detail(modal, body, name, tab, back, close) {
+    modal.classList.add('sq-detail');
+    const header=node('div','sq-board-header');
+    back.textContent='‹';
+    close.textContent='×';
+    for(const [control,label] of [[back,'Back'],[close,'Close']]){
+      control.className='';
+      control.setAttribute('aria-label',label);
+    }
+    header.append(back,node('b','',['Full stats','Player XP','Awards'][tab]),close);
+    const strip=node('div','sq-report-player');
+    portrait(strip,name);
+    strip.append(node('b','',name));
+    const raw=window.__sqPlayerStatsPlayers?.find(item=>item.name===name)?.raw;
+    if(raw?.nickname) strip.append(node('small','',raw.nickname));
+    body.before(header,strip);
+  }
+  function breakdown(parent,title,rows,sub) {
+    heading(parent,title,sub);
+    const list=node('div','sq-breakdown');
+    for(const [label,value] of rows) {
+      const row=node('div','',label);
+      row.append(node('b','',value ?? '—'));
+      list.append(row);
+    }
+    parent.append(list);
+  }
+  function points(panel,row,p,ladder) {
+    const summary=node('div','sq-detail-summary');
+    const hero=node('div','sq-total');
+    hero.append(node('small','','Level '+p.level+' • '+p.title),node('b','',SQ_XP.fmt(p.xp)+' XP'));
+    const bar = node('progress');
+    bar.value=p.pct;
+    bar.setAttribute('aria-label','Level progress');
+    summary.append(hero,bar,node('span','',p.atMax?'Max level':SQ_XP.fmt(p.toNext)+' XP to Level '+(p.level+1)));
+    breakdown(summary,'XP breakdown',[
+      ['Points scored',row.points_scored],['Games played',row.games_played],['Games won',row.games_won],
+      ['Matches won',row.matches_won],['Milestones',row.milestones],['Award XP',row.ach_xp],['Misfire XP',row.misfire_xp]
+    ]);
+    summary.append(action('sq-full','Level ladder',()=>ladder.click()));
+    expand(panel,summary,'XP calculations');
+  }
+  function awards(panel,earned,misfires,row) {
+    if (!earned?.available || !misfires?.available) return;
+    const summary=node('div','sq-detail-summary');
+    const hero=node('div','sq-total medal');
+    const records=(catalog,map)=>catalog.map(a=>[a,Number(map?.[a.code]?.cnt||0)]).filter(([,n])=>n>0);
+    const wins=records(SQ_ACH.CATALOG,earned.map);
+    const misses=records(SQ_MISFIRE.CATALOG,misfires.map);
+    hero.append(node('small','',wins.length+' unlocked'),node('b','',row?.ach_xp==null?'Awards':'+'+row.ach_xp+' XP'));
+    summary.append(hero);
+    if(wins.length) breakdown(summary,'Awards earned',wins.map(([a,n])=>[a.name+(n>1?' ×'+n:''),earned.map[a.code].xp==null?'—':'+'+earned.map[a.code].xp+' XP']));
+    else summary.append(node('span','','No awards earned yet.'));
+    if(misses.length) breakdown(summary,'Misfires',misses.map(([a,n])=>[a.name,n]),misses.reduce((sum,[,n])=>sum+n,0)+' total');
+    else summary.append(node('span','','No misfires recorded.'));
+    expand(panel,summary,'All awards & misfires');
+  }
+  function expand(panel,summary,label) {
+    const more=node('details','sq-more');
+    more.append(node('summary','',label),...panel.childNodes);
+    panel.append(summary,more);
   }
   function portrait(col, name) {
     const p = window.__sqPlayerStatsPlayers?.find(item=>item.name===name)?.raw ||
@@ -321,12 +405,12 @@
     const header = node('div','sq-board-header');
     const back = modal.querySelector('.sq132-back,.sq136-back');
     const close = modal.querySelector('.sq132-close,.sq136-close');
-    header.append(action('','‹',()=>back.click()), node('b','','League + Stats'), action('','×',()=>close.click()));
+    header.append(action('','‹',()=>back.click()), node('b','','League'), action('','×',()=>close.click()));
     header.firstChild.setAttribute('aria-label','Back');
     header.lastChild.setAttribute('aria-label','Close');
     const change = action('sq-change',title,()=>back.click());
     change.append(node('small','','Change  ﹀'));
-    head.before(header,tabs('league',()=>{overlay.remove();window.openPlayerStatsHub();}),change);
+    head.before(header,change);
     const filters = modal.querySelector('.sq136-pl-filters');
     if (filters) {
       const period = document.createElement('details');
@@ -359,7 +443,7 @@
       el.querySelector('.pw-row-name,.pl-name').textContent===target.name);
     row?.focus({preventScroll:true});
   }
-  const presentation = Object.freeze({tabs,profile,board,link,portrait,premier,heading,restore});
+  const presentation = Object.freeze({detail,points,awards,reports,profile,board,link,portrait,premier,heading,restore});
   Object.defineProperty(window,'SQStandings',{
     get: () => document.body.classList.contains('sq-studio') ? presentation : undefined
   });

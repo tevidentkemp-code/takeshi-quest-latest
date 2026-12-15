@@ -137,13 +137,18 @@ main.B.saved .resume svg{width:min(5.4vw,3.4vh)}
 }
 
 /* Home secondary actions share the launch artwork and the existing hit areas. */
+body .B .nav{display:grid;grid-template-columns:.92fr 1fr 1.08fr;gap:2.65vw}
+body .B .nav>div svg{width:5.3vw;height:5.3vw}
 body .B .nav>div{
+ width:auto;min-width:0;padding:0;
  --trim:#60e5ff;--glow:#097bd8;gap:1.75vw;overflow:hidden;
  background:radial-gradient(ellipse at 10% 46%,color-mix(in srgb,var(--glow) 52%,transparent),transparent 58%),
  radial-gradient(#fff2 .16vw,transparent .24vw) center/1vw 1vw,linear-gradient(115deg,#1a385e,#08142e 87%);
  border:1px solid var(--trim);box-shadow:inset 0 1px #fff9,inset 0 -3px #030711aa,0 2px var(--glow),0 0 13px color-mix(in srgb,var(--glow) 60%,transparent);
- font-size:5.1vw;text-shadow:0 2px 3px #000;white-space:nowrap
+ font-size:4.8vw;text-shadow:0 2px 3px #000;white-space:nowrap
 }
-body .B .nav>div+div{--trim:#ffb441;--glow:#b75313}
+body .B .nav>div:nth-child(2){--trim:#66f2ca;--glow:#037b76}
+body .B .nav>div:last-child{--trim:#ffb441;--glow:#b75313}
 .B .nav>div::before{content:'';position:absolute;inset:0 auto 0 0;width:2.8vw;background:repeating-linear-gradient(90deg,var(--trim) 0 .5vw,transparent .5vw 1vw);opacity:.65}
 .B .nav>div span{color:var(--trim);font:600 6vw/1 sans-serif;transform:skewX(11deg)}
+body .B .nav>div svg{color:var(--trim)}
