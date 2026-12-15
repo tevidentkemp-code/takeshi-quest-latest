@@ -5,11 +5,22 @@
     "scheme": "semver",
     "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
   },
-  "currentVersion": "0.27.0",
-  "currentReleaseId": "HUB-LEAGUES",
+  "currentVersion": "0.27.1",
+  "currentReleaseId": "PLAYER-PRIVACY",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
   "releases": [
+    {
+      "version": "0.27.1",
+      "releaseId": "PLAYER-PRIVACY",
+      "date": "2026-12-15",
+      "title": "Player privacy",
+      "changes": [
+        "Read the privacy policy before signing in to Player Hub or Admin.",
+        "Use an alias when creating a player. Surnames are optional and match results are public.",
+        "Stopped daily device tracking and restricted access to past visit and archived player records."
+      ]
+    },
     {
       "version": "0.27.0",
       "releaseId": "HUB-LEAGUES",

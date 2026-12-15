@@ -202,3 +202,12 @@
   background: transparent;
   box-shadow: none;
 }
+
+:is(#sqAccount,#sqAdminSignInOverlay) .sq-policy-link {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: #b8deff;
+  text-underline-offset: 3px;
+  font: 700 15px/1.35 SQAccountBody, system-ui, sans-serif;
+}

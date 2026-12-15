@@ -369,7 +369,13 @@
     if (!identity) {
       const {add,status} = screen('Player Hub','',close);
       if (problem) { status.textContent = problem; add(button('Retry',refresh)); }
-      else add(button('Log in with Google',google,true,'sq-connect'));
+      else {
+        const privacy = element('a','Privacy policy','sq-policy-link');
+        privacy.href = './privacy/';
+        privacy.target = '_blank';
+        privacy.rel = 'noopener noreferrer';
+        add(button('Log in with Google',google,true,'sq-connect'),privacy);
+      }
       return;
     }
     if (account?.needsGoogle) {

@@ -70,10 +70,10 @@ export async function runExtendedCases({check,client,sql,invoke,cap,read,must,se
     must(await service.auth.admin.updateUserById(claims.sub,{user_metadata:{role:'admin',is_admin:true,__sqAdminAuthed:true}}));
     assert.equal((await invoke('admin_action',{operation:'status'},null,ordinaryJWT)).status,403);
   });
-  await check('Visit telemetry is create-only and deduplicated by server day and device',async()=>{
+  await check('Old clients can still send visits without recording device identifiers',async()=>{
     const device_id=crypto.randomUUID();
     await client.visit({device_id});await client.visit({device_id});
-    assert.equal(sql(`SELECT count(*) FROM public.app_logons WHERE device_id=${ql(device_id)}`),'1');
+    assert.equal(sql(`SELECT count(*) FROM public.app_logons WHERE device_id=${ql(device_id)}`),'0');
     const denied=await invoke('visit',{device_id,created_at:'2000-01-01'});assert.equal(denied.status,400);
   });
   for(const mode of ['standard','tdb','select'])await check(`Actual ${mode} training persists partial-go aggregates once and denies cross-session control`,async()=>{

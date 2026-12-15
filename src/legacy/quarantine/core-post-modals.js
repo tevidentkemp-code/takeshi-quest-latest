@@ -5,14 +5,6 @@
 (function(){
   const DAY_MS = 24*60*60*1000;
 
-  // ---- Supabase analytics tables ----
-  // This code expects (or you should create) the following table in Supabase:
-  //   app_logons(day date not null, device_id text not null, created_at timestamptz default now(),
-  //             primary key (day, device_id))
-  // And (recommended) players table has either created_at or joined_at timestamptz.
-
-  // NOTE: we keep a local fallback for offline/dev, but the source of truth is cloud.
-
   function isoDay(d){
     const dt = new Date(d);
     const y = dt.getFullYear();
@@ -31,50 +23,6 @@
     try { if (typeof sb !== 'undefined') return sb; } catch(e){}
     return null;
   }
-
-  // Table name constant (safe if you already defined it elsewhere)
-  try {
-    if (typeof TABLE_APP_LOGONS === 'undefined') {
-      // eslint-disable-next-line no-var
-      var TABLE_APP_LOGONS = 'app_logons';
-    }
-  } catch(e){}
-
-  function getDeviceId(){
-    try {
-      let id = localStorage.getItem('sq_device_id');
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||'')) {
-        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('dev_' + Math.random().toString(16).slice(2) + Date.now());
-        localStorage.setItem('sq_device_id', id);
-      }
-      return id;
-    } catch(e){
-      return crypto.randomUUID();
-    }
-  }
-
-  // ---- Cloud logon tracking (device/day) ----
-  async function logDailyVisitToCloud(){
-    try{await window.SQ_SECURITY.visit({device_id:getDeviceId()});}
-    catch(error){console.info('[SQ] Visit telemetry unavailable',error.code||error.message);}
-  }
-
-  // ---- Local fallback logon tracking (kept for offline/dev) ----
-  function logDailyVisitLocal(){
-    try {
-      const key = 'sq_daily_logons';
-      const raw = JSON.parse(localStorage.getItem(key) || '{}');
-      const day = isoDay(new Date());
-      const did = getDeviceId();
-      raw[day] = raw[day] || {};
-      raw[day][did] = true;
-      localStorage.setItem(key, JSON.stringify(raw));
-    } catch(e){}
-  }
-
-  // Log on page load
-  try { logDailyVisitLocal(); } catch(_){ }
-  try { logDailyVisitToCloud(); } catch(_){ }
 
   // ---- Saved players stats ----
   function getSavedPlayersSafe(){
@@ -187,75 +135,6 @@
     return { labels, counts };
   }
 
-  // ---- Unique logons series (cloud) ----
-  async function getUniqueLogonsSeriesCloud(daysBack){
-    daysBack = daysBack || 30;
-    const labels = [];
-    const counts = [];
-    const today = new Date();
-    for (let i=daysBack-1; i>=0; i--){
-      const d = new Date(today.getTime() - i*DAY_MS);
-      labels.push(isoDay(d));
-      counts.push(0);
-    }
-
-    const client = getSb();
-    if (!client) return { labels, counts };
-
-    const from = labels[0];
-
-    try {
-      const { data, error } = await client
-        .from(TABLE_APP_LOGONS)
-        .select('day, device_id')
-        .gte('day', from)
-        .order('day', { ascending: true });
-      if (error) throw error;
-
-      // Aggregate distinct device_id per day client-side
-      const setByDay = new Map(labels.map(d=>[d, new Set()]));
-      for (const row of (data||[])){
-        const day = row.day;
-        const did = row.device_id;
-        if (!day || !did) continue;
-        const s = setByDay.get(day);
-        if (s) s.add(did);
-      }
-      for (let i=0;i<labels.length;i++){
-        counts[i] = setByDay.get(labels[i]).size;
-      }
-    } catch(e){
-      console.warn('Unique logons cloud fetch failed', e);
-    }
-
-    return { labels, counts };
-  }
-
-  // ---- Unique logons fallback (local) ----
-  function getUniqueLogonsSeriesLocal(daysBack){
-    daysBack = daysBack || 30;
-    const labels = [];
-    const counts = [];
-    const today = new Date();
-    for (let i=daysBack-1; i>=0; i--){
-      const d = new Date(today.getTime() - i*DAY_MS);
-      labels.push(isoDay(d));
-      counts.push(0);
-    }
-
-    try {
-      const raw = JSON.parse(localStorage.getItem('sq_daily_logons') || '{}');
-      const idxByDay = new Map(labels.map((d,i)=>[d,i]));
-      for (const day in raw){
-        const idx = idxByDay.get(day);
-        if (idx == null) continue;
-        counts[idx] = Object.keys(raw[day] || {}).length;
-      }
-    } catch(e){}
-
-    return { labels, counts };
-  }
-
   function drawBarChart(canvas, labels, values){
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
@@ -357,9 +236,7 @@
     if (chartClose) chartClose.onclick = () => { closeModal('dataChartModal'); };
 
     const dailyBtn = document.getElementById('dataDailyGamesBtn');
-    const logonsBtn= document.getElementById('dataUniqueLogonsBtn');
-
-    let currentKind = null;
+    let chartOpen = false;
     let currentRange = 'daily';
 
     function setRangeActive(range){
@@ -414,37 +291,11 @@
       return { labels: outLabels, counts: outCounts };
     }
 
-    async function getSeriesFor(kind, range){
-      // Fetch enough daily data, then aggregate client-side.
-      if (range === 'daily'){
-        if (kind === 'games') return await getDailyGamesSeries(30);
-        const s = await getUniqueLogonsSeriesCloud(30);
-        const any = (s.counts || []).some(v => (v||0) > 0);
-        return any ? s : getUniqueLogonsSeriesLocal(30);
-      }
-
-      if (range === 'weekly'){
-        const days = 84; // 12 weeks
-        const raw = (kind === 'games') ? await getDailyGamesSeries(days) : await getUniqueLogonsSeriesCloud(days);
-        const any = (raw.counts || []).some(v => (v||0) > 0);
-        const base = (kind === 'logons' && !any) ? getUniqueLogonsSeriesLocal(days) : raw;
-        return aggregateSeries(base.labels, base.counts, 'weekly');
-      }
-
-      if (range === 'monthly'){
-        const days = 365; // 12 months-ish
-        const raw = (kind === 'games') ? await getDailyGamesSeries(days) : await getUniqueLogonsSeriesCloud(days);
-        const any = (raw.counts || []).some(v => (v||0) > 0);
-        const base = (kind === 'logons' && !any) ? getUniqueLogonsSeriesLocal(days) : raw;
-        return aggregateSeries(base.labels, base.counts, 'monthly');
-      }
-
-      // yearly
-      const days = 365 * 5;
-      const raw = (kind === 'games') ? await getDailyGamesSeries(days) : await getUniqueLogonsSeriesCloud(days);
-      const any = (raw.counts || []).some(v => (v||0) > 0);
-      const base = (kind === 'logons' && !any) ? getUniqueLogonsSeriesLocal(days) : raw;
-      return aggregateSeries(base.labels, base.counts, 'yearly');
+    async function getGamesSeries(range){
+      if (range === 'daily') return getDailyGamesSeries(30);
+      const days = range === 'weekly' ? 84 : range === 'monthly' ? 365 : 365 * 5;
+      const base = await getDailyGamesSeries(days);
+      return aggregateSeries(base.labels, base.counts, range);
     }
 
     async function renderChart(){
@@ -456,27 +307,21 @@
         return;
       }
 
-      const k = currentKind;
       const r = currentRange;
-
-      if (k === 'games'){
-        if (title) title.textContent = (r[0].toUpperCase()+r.slice(1)) + ' Games';
-      } else {
-        if (title) title.textContent = (r[0].toUpperCase()+r.slice(1)) + ' Unique Log Ons';
-      }
+      if (title) title.textContent = (r[0].toUpperCase()+r.slice(1)) + ' Games';
 
       if (hint){
         const x = (r === 'daily') ? 'Date' : (r === 'weekly') ? 'Week' : (r === 'monthly') ? 'Month' : 'Year';
-        const y = (k === 'games') ? 'Games played' : 'Unique device log ons';
+        const y = 'Games played';
         hint.textContent = 'Horizontal: ' + x + ', Vertical: ' + y;
       }
 
-      const series = await getSeriesFor(k, r);
+      const series = await getGamesSeries(r);
       drawBarChart(canvas, series.labels, series.counts);
     }
 
-    async function openChart(kind){
-      currentKind = (kind === 'games') ? 'games' : 'logons';
+    async function openChart(){
+      chartOpen = true;
       setRangeActive('daily');
       await renderChart();
       closeModal('dataAdminModal');
@@ -491,7 +336,7 @@
     function hookRange(btn, range){
       if (!btn) return;
       btn.onclick = async () => {
-        if (!currentKind) return;
+        if (!chartOpen) return;
         setRangeActive(range);
         await renderChart();
       };
@@ -501,8 +346,7 @@
     hookRange(bMonthly, 'monthly');
     hookRange(bYearly, 'yearly');
 
-    if (dailyBtn) dailyBtn.onclick = () => { openChart('games'); };
-    if (logonsBtn) logonsBtn.onclick = () => { openChart('logons'); };
+    if (dailyBtn) dailyBtn.onclick = () => { openChart(); };
 
     // If you add a saved player, refresh the stats when returning to DATA.
     document.addEventListener('sq:savedPlayersUpdated', () => {

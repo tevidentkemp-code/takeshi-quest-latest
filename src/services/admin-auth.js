@@ -50,6 +50,9 @@
       const enter=document.createElement('button');enter.className='btn primary';enter.textContent='Sign in';
       const google=document.createElement('button');google.className='btn primary sq-connect';google.textContent='Connect with Google';
       const fallback=document.createElement('button');fallback.className='btn sq-password';fallback.textContent='Use admin password';
+      const privacy=document.createElement('a');
+      privacy.className='sq-policy-link';privacy.textContent='Privacy policy';
+      privacy.href='./privacy/';privacy.target='_blank';privacy.rel='noopener noreferrer';
       const fields=[emailLabel,email,passwordLabel,password,enter];
       fields.forEach(el=>el.style.display='none');
       error.textContent=message;
@@ -100,13 +103,13 @@
         if(event.key==='Escape'){event.preventDefault();cancel.click();}
         if(event.key==='Enter' && event.target.tagName==='INPUT'){event.preventDefault();submit();}
         if(event.key==='Tab'){
-          const focusables=[google,fallback,email,password,cancel,enter].filter(el=>el.isConnected&&el.style.display!=='none'&&!el.disabled);
+          const focusables=[google,fallback,email,password,cancel,enter,privacy].filter(el=>el.isConnected&&el.style.display!=='none'&&!el.disabled);
           const first=focusables[0],last=focusables.at(-1);
           if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
           else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
         }
       });
-      body.append(google,fallback,emailLabel,email,passwordLabel,password,cancel,enter,error);
+      body.append(google,fallback,emailLabel,email,passwordLabel,password,cancel,enter,error,privacy);
       modal.append(header,body);overlay.append(modal);document.body.append(overlay);google.focus();
     });
     return dialogPromise;
