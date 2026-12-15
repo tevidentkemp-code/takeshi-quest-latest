@@ -12,6 +12,22 @@ assert(Array.isArray(meta.releases) && meta.releases.length >= 20);
 assert.equal(meta.releases[0].version,meta.currentVersion);
 assert.equal(meta.releases[0].releaseId,meta.currentReleaseId);
 
+// The match walk-on starts the major.feature.tweak numbering era.
+const intro = meta.releases.findIndex(row=>row.releaseId === 'MATCH-INTRO-02');
+assert(intro >= 0 && meta.releases[intro].version === '3.00.00', 'Keep the first video intro at v3.00.00');
+for (let i = intro - 1; i >= 0; i--){
+  const { version } = meta.releases[i];
+  assert.match(version, /^[1-9]\d*\.\d{2}\.\d{2}$/, 'Use major.XX.XX for public game versions');
+  const [major, feature, tweak] = version.split('.').map(Number);
+  const [m, f, t] = meta.releases[i+1].version.split('.').map(Number);
+  assert(
+    (major === m + 1 && feature === 0 && tweak === 0) ||
+    (major === m && feature === f + 1 && tweak === 0) ||
+    (major === m && feature === f && tweak === t + 1),
+    'Check v' + version + ' against the previous release. Increment the game, feature or tweak number and reset lower numbers.'
+  );
+}
+
 const runningVersionMatch = core.match(/const RUNNING_VERSION = '([^']+)'/);
 assert(runningVersionMatch,'running build version constant missing');
 assert.equal(runningVersionMatch[1],meta.currentVersion,'running build version must match release metadata at build time');

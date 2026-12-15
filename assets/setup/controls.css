@@ -146,8 +146,4 @@ body .B .nav>div{
 }
 body .B .nav>div+div{--trim:#ffb441;--glow:#b75313}
 .B .nav>div::before{content:'';position:absolute;inset:0 auto 0 0;width:2.8vw;background:repeating-linear-gradient(90deg,var(--trim) 0 .5vw,transparent .5vw 1vw);opacity:.65}
-.B .nav i{height:min(100%,14vw);aspect-ratio:1;transform:skewX(11deg);flex:none;display:block}
-.B .nav .league-cup{background:url(classic.webp) center/contain no-repeat;filter:drop-shadow(0 2px 3px #05091f)}
-.B .nav .hub-photo{background:url(../avatars/avatar-sprite.webp) 60% 0/600% 500% no-repeat}
 .B .nav>div span{color:var(--trim);font:600 6vw/1 sans-serif;transform:skewX(11deg)}
-.B .nav .hub-photo{--subject:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M66%20256L76%20216Q72%20193%2087%20172L88%20164Q70%20163%2066%20146L58%20137%2056%20126%2049%20118%2048%2099%2045%2091%2048%2089%2045%2080%2050%2076%2049%2065%2053%2062%2055%2049%2062%2044%2060%2042%2068%2039%2072%2029%2078%2029%2083%2021%2091%2020%2095%2015%20100%2016%20108%2010%20114%2011%20118%207%20130%209%20137%205%20155%2010%20164%2017%20170%2027%20177%2032%20179%2042%20185%2048%20185%2061%20190%2069%20187%2073%20195%2085%20194%2095%20199%20108Q210%20117%20203%20135L197%20159Q206%20183%20190%20188L224%20204%20244%20235%20250%20256Z%22%2F%3E%3C%2Fsvg%3E"); -webkit-mask:var(--subject) center/contain no-repeat;mask:var(--subject) center/contain no-repeat}

@@ -2,16 +2,27 @@
   "schemaVersion": 1,
   "product": "Shateki Quest",
   "versioning": {
-    "scheme": "semver",
-    "policy": "Public product versioning begins with SC-050 at v0.1.0. Patch releases fix behaviour, minor releases add user-visible capability, and major releases require an explicitly approved stable milestone."
+    "scheme": "major.feature.tweak",
+    "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "0.27.0",
-  "currentReleaseId": "HUB-LEAGUES",
+  "currentVersion": "3.06.01",
+  "currentReleaseId": "HOME-ICONS",
   "historyCoverage": "SC-015 onward",
-  "historyNote": "Formal production release history is shown from SC-015 onward, where the current Git history uses identifiable Shateki release IDs. Earlier development commits are intentionally not assigned invented public version numbers.",
+  "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
     {
-      "version": "0.27.0",
+      "version": "3.06.01",
+      "releaseId": "HOME-ICONS",
+      "date": "2026-12-15",
+      "title": "Home button icons",
+      "changes": [
+        "Restored the people icon on Hub and the outline trophy on League + Stats.",
+        "Release numbers now start at v3.00.00 for the match walk-on."
+      ]
+    },
+    {
+      "version": "3.06.00",
+      "previousVersion": "0.27.0",
       "releaseId": "HUB-LEAGUES",
       "date": "2026-12-15",
       "title": "Player Hub, leagues and stats",
@@ -22,7 +33,8 @@
       ]
     },
     {
-      "version": "0.26.0",
+      "version": "3.05.00",
+      "previousVersion": "0.26.0",
       "releaseId": "PLAYER-ACCOUNTS",
       "date": "2026-12-15",
       "title": "Player Hub sign-in",
@@ -33,7 +45,8 @@
       ]
     },
     {
-      "version": "0.25.0",
+      "version": "3.04.00",
+      "previousVersion": "0.25.0",
       "releaseId": "STUDIO-VIDE",
       "date": "2026-12-14",
       "title": "Game Select and live updates",
@@ -44,7 +57,8 @@
       ]
     },
     {
-      "version": "0.24.0",
+      "version": "3.03.00",
+      "previousVersion": "0.24.0",
       "releaseId": "STUDIO-SETUP",
       "date": "2026-12-14",
       "title": "New match setup",
@@ -55,7 +69,8 @@
       ]
     },
     {
-      "version": "0.23.1",
+      "version": "3.02.01",
+      "previousVersion": "0.23.1",
       "releaseId": "APP-ICON-1213",
       "date": "2026-12-13",
       "title": "Shateki dart app icon",
@@ -64,7 +79,8 @@
       ]
     },
     {
-      "version": "0.23.0",
+      "version": "3.02.00",
+      "previousVersion": "0.23.0",
       "releaseId": "SECONDARY-SCORER",
       "date": "2026-12-12",
       "title": "Secondary scorer",
@@ -73,7 +89,8 @@
       ]
     },
     {
-      "version": "0.22.0",
+      "version": "3.01.00",
+      "previousVersion": "0.22.0",
       "releaseId": "HOME-OPENING-1212",
       "date": "2026-12-12",
       "title": "A new opening for Shateki Quest",
@@ -82,7 +99,8 @@
       ]
     },
     {
-      "version": "0.21.0",
+      "version": "3.00.00",
+      "previousVersion": "0.21.0",
       "releaseId": "MATCH-INTRO-02",
       "date": "2026-12-12",
       "title": "Match walk-on",
