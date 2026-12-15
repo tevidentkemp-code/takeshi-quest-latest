@@ -42,6 +42,7 @@ const {randomUUID}=require('node:crypto');
       if(action==='link_choices')return {ok:true,items:[profile]};
       if(action==='create_player'){pending=true;return {ok:true,pending:true,id:profile.id};}
       if(action==='link_claim'){linked=body.pin==='4321';return {ok:true,linked};}
+      if(action==='admin_action'&&body.operation==='portrait_list')return {ok:true,portraits:[],access:{}};
       if(action==='admin_action'&&body.operation==='applications')return {ok:true,items:[{id:profile.id,email:'test@example.test',host:'Lee',requested:new Date().toISOString(),name:'Quinn'}]};
       if(action==='admin_action'&&body.operation==='review_application')return {ok:true,decision:body.decision};
       return null;
@@ -132,6 +133,8 @@ const {randomUUID}=require('node:crypto');
     await hub.getByText('Quinn').click();
     await hub.getByText('Invited by Lee').waitFor();
     await screenshot('application');
+    await hub.getByRole('switch').click();
+    await hub.getByRole('button',{name:'Private 3',exact:true}).click();
     await hub.getByText('Approve',{exact:true}).click();
     await hub.getByText('Confirm approval').click();
     await hub.getByText('Quinn').waitFor();

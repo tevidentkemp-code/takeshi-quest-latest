@@ -86,3 +86,13 @@ To disable the feature, restore web assets and the match handler from 610e8620. 
 ### Creative references
 
 The approved 3.0 walk-on uses Blender and Remotion. PixelLab Arcade Art is also recorded in the creative workflow. This release reuses the existing arena, player portraits and Home icons. No new video render is required.
+
+## Admin and portraits · 3.09.00
+
+Open Admin with an enrolled account. Registrations is grey when empty. A count in VIDE opens the same queue. Review the applicant, switch VVIP on if appropriate and use Amend avatar before confirming approval. A failed request check leaves a manual retry.
+
+Use Saved Player Admin to find a player, change first name, nickname, surname or initials, and save. VVIP grants access to the whole private set. Switching off replaces a private selection with a public portrait. Choose another public image before saving if preferred. Existing selections are preserved on unrelated edits.
+
+Use Add Avatar to select a JPG, PNG or WebP up to 10 MB. Check the square crop. The default is VVIP. Select Normal and confirm to make a public upload. Approved players can pick uploaded images in Hub after refreshing. Chosen pictures are visible to other players in games. Canva edits do not automatically publish.
+
+The two Canva designs share 20 pages, mapped to sprite IDs 10–29. IDs 1–9 are private, 30–32 retain legacy display only. Uploaded artwork has a separate server mapping with ID 10 for compatibility. Restore prior functions with supabase/rollbacks/admin_portraits.sql only after reverting the web client. Retain all private data and review any subsequent migration before restoring.

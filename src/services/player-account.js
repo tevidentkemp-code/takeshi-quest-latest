@@ -494,7 +494,7 @@
   }
   function avatars(draft,page=0,selected=draft.avatar_id) {
     const ids=[...standard,...(account.choices||[])];
-    if(account.vvip)ids.push(1,2,3,4,5,6,7,8,9,30,31,32);
+    if(account.vvip)ids.push(1,2,3,4,5,6,7,8,9);
     const pages=Math.ceil(ids.length/16);
     const ui=personal('Choose avatar',()=>editProfile(draft));
     caption(ui,account.vvip?'Public + VVIP':'Public avatars','Page '+(page+1)+' of '+pages);
@@ -611,12 +611,13 @@
   let artwork=new Map(), display={}, queueTurn=0;
   function images(rows){
     return new Map((rows||[]).filter(p=>/^[A-Za-z0-9+/]+=*$/.test(p.image))
-      .map(p=>[p.id,'data:image/webp;base64,'+p.image]));
+      .map(p=>[p.id,'data:image/'+(p.image.startsWith('/9j/')?'jpeg':'webp')+';base64,'+p.image]));
   }
   window.sqPortraitUrl=id=>artwork.get(id);
   window.sqPortraitFor=pid=>display[pid];
   const reviewRow=document.querySelector('[data-review-players]');
   function showCount(n){
+    window.dispatchEvent(new CustomEvent('sq:requests',{detail:n}));
     if(!reviewRow)return;
     reviewRow.disabled=n===0;
     reviewRow.classList.toggle('sq-waiting',n>0);
@@ -630,6 +631,7 @@
       if(turn===queueTurn)showCount(items.length);
     }catch{if(turn===queueTurn)showCount(null);}
   };
+  window.addEventListener('sq:admin-exit',()=>{++queueTurn;showCount(null);});
   function adminBack(){close();window.sqAdminCount();}
   function controls(ui,record,library){
     const access=library.access[record.id];
@@ -643,7 +645,7 @@
     label.append(toggle);
     const grid=element('div',null,'sq-faces');
     const normal=[...standard,...library.portraits.filter(p=>!p.special).map(p=>p.id)];
-    const special=[1,2,3,4,5,6,7,8,9,30,31,32,...library.portraits.filter(p=>p.special).map(p=>p.id)];
+    const special=[1,2,3,4,5,6,7,8,9,...library.portraits.filter(p=>p.special).map(p=>p.id)];
     const render=id=>{
       const el=face(id);
       if(files.has(id))el.style.background='center / cover url("'+files.get(id)+'")';
@@ -763,10 +765,11 @@
         ctx.fillStyle='#0b182e';ctx.fillRect(0,0,256,256);
         ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);
         bitmap.close();
-        const data=canvas.toDataURL('image/webp',.84);
-        if(!data.startsWith('data:image/webp;')||data.length>90000)throw Error();
+        let data=canvas.toDataURL('image/webp',.84);
+        if(!data.startsWith('data:image/webp;'))data=canvas.toDataURL('image/jpeg',.84);
+        if(!/^data:image\/(webp|jpeg);/.test(data)||data.length>90000)throw Error();
         image=data.split(',')[1];canvas.hidden=false;ui.status.textContent='';
-      }catch{ui.status.textContent='Could not convert this image. Try a smaller photo in Chrome.';}
+      }catch{ui.status.textContent='Could not convert this image. Try a smaller photo.';}
     };
     ui.add(file,canvas,kind,button('Upload avatar',async()=>{
       if(!image){ui.status.textContent='Choose an image first.';return;}
@@ -795,7 +798,11 @@
   }
   async function review(item){
     const ui=screen('Review player',item.name,reviewPlayers);
-    const library=await window.sqAdminAction({operation:'portrait_list'});
+    ui.status.textContent='Loading avatars…';
+    let library;
+    try{library=await window.sqAdminAction({operation:'portrait_list'});}
+    catch{ui.status.textContent='Could not load avatars.';ui.add(button('Retry',()=>review(item)));return;}
+    ui.status.textContent='';
     if(!ui.body.isConnected)return;
     const choice=controls(ui,item,library);
     ui.add(element('p',item.email||'Email unavailable'),

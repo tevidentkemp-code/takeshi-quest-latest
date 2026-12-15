@@ -29,8 +29,10 @@ BEGIN
    img:=b->>'image';
    IF jsonb_typeof(b->'special') IS DISTINCT FROM 'boolean' OR img IS NULL OR length(img)>90000 OR img !~ '^[a-zA-Z0-9+/]+=*$' THEN RAISE invalid_parameter_value; END IF;
    raw:=decode(img,'base64');
-   IF length(raw)<30 OR substring(raw,1,4)<>decode('52494646','hex') OR substring(raw,9,8)<>decode('5745425056503820','hex')
-      OR substring(raw,24,3)<>decode('9d012a','hex') OR substring(raw,27,4)<>decode('00010001','hex') THEN RAISE invalid_parameter_value; END IF;
+   IF length(raw)<30 OR ((substring(raw,1,4)<>decode('52494646','hex') OR substring(raw,9,8)<>decode('5745425056503820','hex')
+      OR substring(raw,24,3)<>decode('9d012a','hex') OR substring(raw,27,4)<>decode('00010001','hex'))
+     AND (substring(raw,1,3)<>decode('ffd8ff','hex') OR substring(raw,length(raw)-1,2)<>decode('ffd9','hex')
+       OR position(decode('ffc00011080100010003','hex') in substring(raw,1,4096))=0)) THEN RAISE invalid_parameter_value; END IF;
    INSERT INTO private.sq_portraits(special,image,digest_key) VALUES((b->>'special')::boolean,img,sha256(raw))
      ON CONFLICT(special,digest_key) DO UPDATE SET image=excluded.image RETURNING id INTO pick;
    RETURN jsonb_build_object('ok',true,'id',pick);
@@ -57,6 +59,7 @@ BEGIN
  IF v IS NULL OR pick IS NULL OR pick<1 THEN RAISE invalid_parameter_value; END IF;
  IF pick>32 THEN SELECT p.special INTO STRICT is_special FROM private.sq_portraits p WHERE id=pick;
  ELSE is_special:=pick NOT BETWEEN 10 AND 29; END IF;
+ IF pick BETWEEN 30 AND 32 AND pick IS DISTINCT FROM old_id THEN RAISE insufficient_privilege; END IF;
  IF is_special AND NOT v AND NOT (pick=coalesce(old_id,0) AND NOT EXISTS(SELECT FROM private.sq_portrait_access a WHERE a.pid=target_pid AND a.vvip)) THEN RAISE insufficient_privilege; END IF;
  IF v THEN
    IF is_special THEN own:=pick;
@@ -110,7 +113,7 @@ BEGIN
       BEGIN
         IF choice IS NULL OR NOT (choice BETWEEN 10 AND 29 OR choice=coalesce(profile.avatar_id,0) AND choice>0
           OR EXISTS(SELECT FROM private.sq_portraits WHERE id=choice AND NOT special)
-          OR EXISTS(SELECT FROM private.sq_portrait_access a WHERE a.pid=profile.id AND a.vvip AND (choice BETWEEN 1 AND 32 OR EXISTS(SELECT FROM private.sq_portraits WHERE id=choice)))) THEN RAISE insufficient_privilege; END IF;
+          OR EXISTS(SELECT FROM private.sq_portrait_access a WHERE a.pid=profile.id AND a.vvip AND (choice BETWEEN 1 AND 9 OR EXISTS(SELECT FROM private.sq_portraits WHERE id=choice)))) THEN RAISE insufficient_privilege; END IF;
         avatar:=CASE WHEN choice>32 THEN 10 ELSE choice END;
         INSERT INTO private.sq_portrait_access(pid,vvip,chosen) VALUES(profile.id,false,CASE WHEN choice>32 THEN choice END)
           ON CONFLICT(pid) DO UPDATE SET chosen=excluded.chosen;
