@@ -1026,7 +1026,7 @@ TOC (CTRL+F)
           <span class="np-top-spacer" aria-hidden="true"></span>
           <div class="np-head">
             <div id="npTitle" class="np-title">NEW PLAYER</div>
-            <div class="np-sub">SAVED TO THE PLAYER HUB</div>
+            <div class="np-sub">NAMES AND SCORES ARE PUBLIC</div>
           </div>
           <button id="npCloseBtn" class="np-close" type="button" aria-label="Close">×</button>
         </div>
@@ -1039,7 +1039,7 @@ TOC (CTRL+F)
 
           <div class="np-field">
             <label class="np-label" for="newPlayerFirst">FIRST NAME</label>
-            <input id="newPlayerFirst" type="text" autocomplete="given-name" placeholder="e.g. Luke" />
+            <input id="newPlayerFirst" type="text" autocomplete="off" placeholder="Use a name or alias" />
           </div>
 
           <div class="np-field np-nick">
@@ -1052,7 +1052,7 @@ TOC (CTRL+F)
 
           <div class="np-field">
             <label class="np-label" for="newPlayerLast">LAST NAME</label>
-            <input id="newPlayerLast" type="text" autocomplete="family-name" placeholder="e.g. Littler" />
+            <input id="newPlayerLast" type="text" autocomplete="off" placeholder="Optional" />
           </div>
 
           <div class="np-field">
@@ -1305,7 +1305,7 @@ TOC (CTRL+F)
       <hr style="margin:10px 0; border:0; border-top:1px solid #23284a;">
       <div class="column" style="align-items:center; gap:8px;">
         <button id="dataDailyGamesBtn" class="btn" style="width:min(360px,92%);">Daily Games</button>
-        <button id="dataUniqueLogonsBtn" class="btn" style="width:min(360px,92%);">Unique Log Ons</button>
+        <button id="dataUniqueLogonsBtn" hidden disabled class="btn" style="display:none">Unique Log Ons</button>
       </div>
     </div>
     <div class="modal-footer">

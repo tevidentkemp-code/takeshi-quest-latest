@@ -109,7 +109,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
       await page.locator('#adminCodeBtn').tap();
       await page.locator('#sqAdminSignInOverlay').waitFor({ state:'visible' });
       assert.equal(await page.evaluate(()=>window.__sqAdminAuthed), false, 'Admin opens its unauthenticated account sign-in gate');
-      assert.equal(await page.evaluate(()=>document.activeElement?.textContent), 'Connect with Google', 'Google is the primary admin action');
+      assert.equal(await page.evaluate(()=>document.activeElement?.textContent), 'Sign in with Google', 'Google is the primary admin action');
       const authGeometry=await page.locator('#sqAdminSignInOverlay .modal').evaluate(n=>{
         const r=n.getBoundingClientRect();return {left:r.left,right:r.right,controls:Array.from(n.querySelectorAll('input,button')).filter(c=>c.getClientRects().length).map(c=>c.getBoundingClientRect().height)};
       });
