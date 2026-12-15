@@ -187,7 +187,7 @@
     return 'Official Power Rank = saved players only; latest 4 clean official games divided by 56. Inactive players are greyed out at the bottom.';
   }
 
-  function __sqOpenPowerRankingsCurrentClean(initialMode){
+  function __sqOpenPowerRankingsCurrentClean(initialMode, target){
     var mode = ['official','turbo','practice'].indexOf(String(initialMode||'').toLowerCase()) >= 0 ? String(initialMode).toLowerCase() : 'official';
     try{if(typeof window.__sqCleanupLeagueRankingsOverlays==='function')window.__sqCleanupLeagueRankingsOverlays();}catch(_){}
     var bd = document.createElement('div');
@@ -200,6 +200,7 @@
     try{if(window.sqModal&&window.sqModal.register)window.sqModal.register(bd,modal,function(){bd.remove();});}catch(_){}
     var body = modal.querySelector('.sq132-body');
     var tabs = modal.querySelector('.sq132-tabs');
+    window.SQStandings?.board(bd, modal.querySelector('.sq132-head'), 'Power Rankings');
     function syncTabs(){ Array.prototype.forEach.call(tabs.querySelectorAll('button'), function(b){ b.classList.toggle('active', b.dataset.mode === mode); }); }
     var reduced = false;
     try{ reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){ }
@@ -226,6 +227,10 @@
       var arena = body.querySelector('.pw-arena');
       var rows = [];
       try{ rows = await fetchPowerRows(mode); }catch(e){ try{ console.warn('[SQ] Power Rankings modal source unavailable', mode, e); }catch(_){ } rows = []; }
+      if (!rows.length && window.SQStandings) {
+        arena.textContent = 'No rankings available for '+mode+' right now.';
+        return;
+      }
       if (!rows.length){
         arena.innerHTML = '<p class="tag">Power Rankings data is not available yet for '+esc(mode)+'. Required clean Supabase view/data source is missing or empty.</p>';
         return;
@@ -257,6 +262,7 @@
           var blk = document.createElement('div'); blk.className = 'pw-pod-block';
           var rk = document.createElement('div'); rk.className = 'pw-pod-rank'; rk.textContent = String(r.rankPos || (ix + 1));
           blk.appendChild(rk);
+          window.SQStandings?.portrait(col, r.player);
           col.append(nm, av, blk);
           pod.appendChild(col);
         });
@@ -273,7 +279,7 @@
         row.className = 'pw-row' + (!isBenched && pos <= 3 ? ' top3' : '') + (isBenched ? ' benched' : '');
         row.style.animationDelay = Math.min(700, rowIx * 45) + 'ms';
         var rank = document.createElement('div'); rank.className = 'pw-rank' + (!isBenched && pos <= 3 ? ' g' + pos : '');
-        rank.textContent = '#' + pos;
+        rank.textContent = isBenched && window.SQStandings ? '–' : '#' + pos;
         var main = document.createElement('div'); main.className = 'pw-row-main';
         var top = document.createElement('div'); top.className = 'pw-row-top';
         var nm = document.createElement('div'); nm.className = 'pw-row-name'; nm.textContent = r.player;
@@ -303,12 +309,25 @@
         var av = document.createElement('div'); av.className = 'pw-avg';
         pwCount(av, Number(r.powerRank)||0, 2, 750);
         row.append(rank, main, av);
+        if (!isBenched) window.SQStandings?.link(row, r.player, bd, state => __sqOpenPowerRankingsCurrentClean(mode, state));
         list.appendChild(row);
         rowIx++;
       }
       ranked.forEach(function(r, i){ addRow(r, i, false); });
       benched.forEach(function(r, i){ addRow(r, ranked.length + i, true); });
+      window.SQStandings?.heading(arena, 'Standings', 'Average per round');
+      if (window.SQStandings) {
+        var columns = document.createElement('div');
+        columns.className = 'sq-columns';
+        for (const title of ['Pos','Player','Latest scores','Avg/rd']) {
+          const cell = document.createElement('span');
+          cell.textContent = title;
+          columns.append(cell);
+        }
+        arena.append(columns);
+      }
       arena.appendChild(list);
+      window.SQStandings?.restore(bd,target); target=null;
     }
     tabs.onclick = function(e){ var b = e.target.closest && e.target.closest('button[data-mode]'); if (!b) return; mode = b.dataset.mode; render(); };
     modal.querySelector('.sq132-back').onclick = function(){ bd.remove(); try{ if (typeof window.openLeagueRankingsDialog === 'function') window.openLeagueRankingsDialog(); }catch(_){ } };

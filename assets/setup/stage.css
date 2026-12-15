@@ -669,11 +669,6 @@ box-shadow:inset 0 0 0 1.5px #64edc1,inset 0 2px #fff,0 4px #013734,0 6px 1px #0
 .B .paused .display:after{display:none}
 .B .hero img{pointer-events:none}
 .ps .cover .drawer .replay{width:calc(100% - 2 * var(--side));height:max(44px,6.2vh);min-height:44px;margin:1.9vh var(--side) 0;font-size:5.5vw}
-#notice{width:87vw;border:1px solid #5182bb;border-radius:14px;color:white;text-align:center;padding:5vw;background:linear-gradient(145deg,#183359,#081429 80%)}
-#notice::backdrop{background:#010819c7;backdrop-filter:blur(4px)}
-#notice h2{font-size:7vw}
-#notice p{font:700 3.8vw/1.45 Barlow;color:#c2d6f2}
-#notice button{width:94%;margin:6vw 3% 1vw;font-size:6vw;height:max(44px,6.8vh);min-height:44px}
 .reveal{position:fixed;inset:0;z-index:40;isolation:isolate;overflow:hidden;touch-action:manipulation}
 .reveal canvas{width:100%;height:100%;display:block}
 .filmSkip{position:absolute;right:4vw;bottom:max(15px,env(safe-area-inset-bottom));min-height:44px;padding:0 14px;color:white;text-shadow:0 1px 4px #010617;font:800 12px system-ui;letter-spacing:.15em}
@@ -793,7 +788,7 @@ body .ps .cover.small .drawer{border-radius:10px}
 body .ps .drawer .sheethead:after{background:linear-gradient(90deg,transparent,var(--edge) 36%,#fff,var(--edge) 61%,transparent) 100% 0/220% 100%;animation:edgeRun 4s ease-in-out infinite}
 body .ps .filters button.on{background:linear-gradient(115deg,var(--tone),color-mix(in srgb,var(--tone) 38%,#10192e));box-shadow:inset 0 1px #ffffff6e,inset 0 0 0 1px var(--edge)}
 .B .panel,.ps .panel,.B .nav>div{border-radius:3px}
-.B .choices .hot:first-child,.ps.classic .panel.hot,#notice .hot{
+.B .choices .hot:first-child,.ps.classic .panel.hot{
  background:linear-gradient(116deg,transparent 29%,#ffe59a63 45%,transparent 54%),linear-gradient(174deg,#ffbf56 0%,#ff9b32 36%,#ff701d 83%,#f3620a);
  box-shadow:inset 0 1.5px #ffe9a8,inset 0 -1px #ffb252,0 3px #a03909,0 5px 1px #060819,0 5px 22px #ff620e4a}
 .B .choices .hot:last-child,.ps.turbo .panel.hot{

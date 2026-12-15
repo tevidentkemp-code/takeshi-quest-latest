@@ -378,12 +378,24 @@
       return;
     }
     if (account && !account.profile) return choose();
-    const {add,status} = screen(account?.profile?.name || 'Player Hub','',close);
+    const showBio = !joining && document.body.classList.contains('sq-studio');
+    const {add,status} = screen(showBio ? 'Player Hub' : account?.profile?.name || 'Player Hub','',close);
     if (account?.profile) {
       const profile = account.profile;
       if (joining) {
         add(button('Join as '+profile.name,finishPlace,true),button('Sign out',signOut,false,'sq-signout'));
         return;
+      }
+      if (showBio) {
+        const bio = element('div',null,'sq-bio');
+        const photo = element('div',null,'pp-identity-avatar');
+        photo.setAttribute('aria-hidden','true');
+        __sqApplyAvatarSprite(photo, __sqAvatarIdForPlayer(profile));
+        const details = element('div', null, 'pp-identity-copy');
+        details.append(element('small','Player bio'), element('div',profile.name,'pp-hero-name'));
+        if (profile.nickname) details.append(element('div',profile.nickname,'pp-hero-nick'));
+        bio.append(details,photo);
+        add(bio);
       }
       const results = element('div',null,'sq-recent');
       showScores(results);

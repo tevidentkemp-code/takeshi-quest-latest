@@ -253,7 +253,7 @@ function setupAction(a){
   }
 }
 
-const home=document.querySelector('main.B'), notice=document.querySelector('#notice');
+const home=document.querySelector('main.B');
 const pref=matchMedia('(prefers-reduced-motion: reduce)');
 let inView='opening';
 const preferenceSignal=Object.assign(new EventTarget(),{matches:pref.matches});
@@ -339,7 +339,6 @@ function returnHome(){
 function begin(m){
  if(home.hidden || !home.classList.contains('choosing') || !game.begin(m))return;
  if(screen)hide();
- if(notice.open)notice.close();
  roster.fill(null);order=[];snapshot=[];auto=true;games=3;selection=[]
  mode=m;solo=m==='practice';minimum=solo?1:2;
  root.className='ps '+m;stage='players';previous='';base.replaceChildren();
@@ -711,15 +710,10 @@ resume.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor
 resume.onclick=()=>game.open('resume')
 home.querySelector('section').append(resume)
 wire(hub,()=>game.open('playerHubBtn'),'Player Hub')
-wire(stats,()=>{notice.showModal();animateIn(notice,0,10)},'League and stats')
+wire(stats,()=>game.open('playerStatsBtn'),'League and stats')
 wire(admin,()=>game.open('admin'),'Admin')
 wire(version,()=>game.open('sqReleaseVersionBtn'),'Release notes')
 wire(pause,()=>game.open('homeLivePauseBtn'),'Pause live updates')
-notice.querySelector('[data-back]').onclick=()=>notice.close()
-notice.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{
-  notice.close()
-  game.open(el.dataset.open)
-})
 const display=home.querySelector('.display')
 const roll=display.appendChild(document.createElement('div'))
 roll.className='videRoll'
@@ -828,7 +822,6 @@ game.connect(window,{
     if(isHome){
       if(home.classList.contains('choosing')){ report('select');return }
       if(screen)hide()
-      if(notice.open)notice.close()
       root.hidden=true;home.hidden=false
       homeEntry()
     }else if(!root.hidden){

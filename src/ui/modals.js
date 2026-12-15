@@ -4793,6 +4793,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
   overlay.dataset.sqStatsMode = 'other';
   const modal = document.createElement('div');
   modal.className = 'modal menu-modal sq-player-stats-hub';
+  const studio = window.SQStandings;
 
   // Header
   const header = document.createElement('div');
@@ -4833,14 +4834,21 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
 
   // Identity, nickname and level now live in the canonical profile below.
   // Keep the selector for callers that enter without a chosen player.
-  if (__fromPicker) playerLine.style.display = 'none';
-  titleWrap.append(icon, title, playerLine);
+  if (__fromPicker && !studio) playerLine.style.display = 'none';
+  titleWrap.append(icon, title);
+  if (!studio) titleWrap.append(playerLine);
   header.append(backBtn, titleWrap, closeBtn);
 
   const body = document.createElement('div');
   body.className = 'menu-modal-body';
   const profileHost = document.createElement('div');
   profileHost.className = 'sq-player-stats-profile';
+  if (studio) {
+    const loading = document.createElement('p');
+    loading.setAttribute('role','status');
+    loading.textContent = 'Loading players…';
+    profileHost.append(loading);
+  }
   body.appendChild(profileHost);
 
   const list = document.createElement('div');
@@ -4889,6 +4897,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
     const wireView = (view, hydrated) => {
       if (request !== profileRequest || !overlay.isConnected || !view || !view.profile) return;
       profileHost.replaceChildren(view.profile);
+      if (studio) studio.profile(view.profile, playerLine, view.primary, n);
       let presentedXp = view.primary && view.primary.xp;
       (view.tabs || []).forEach((button, tab) => {
         button.classList.toggle('active', tab === activeTab);
@@ -5053,8 +5062,14 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
   };
 
   (async () => {
-    try{ hubPlayers = await __sqLoadPlayerStatsPlayers(true); }catch(_){
-      if (overlay.isConnected) __sqPlayerStatsSourceMessage(profileHost, 'Player list is unavailable right now.', () => { overlay.remove(); openPlayerStatsHub(currentName); });
+    let linked;
+    try{
+      [hubPlayers,linked] = await Promise.all([
+        __sqLoadPlayerStatsPlayers(true),
+        studio && !currentName ? window.SQ_PLAYER?.currentProfile().catch(()=>null) : null
+      ]);
+    }catch(_){
+      if (overlay.isConnected) __sqPlayerStatsSourceMessage(profileHost, 'Player list is unavailable right now.', () => { overlay.remove(); openPlayerStatsHub(currentName, options); });
       return;
     }
     if (!overlay.isConnected) return;
@@ -5076,8 +5091,16 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
       opt.textContent = p.name;
       playerSelect.appendChild(opt);
     });
+    if (studio && playerName && !hubPlayers.some(p=>__sqPlayerStatsKey(p.name)===__sqPlayerStatsKey(playerName))) {
+      const missing = document.createElement('p');
+      missing.textContent = 'No saved profile found for '+playerName+'.';
+      playerSelect.prepend(new Option('Select a player', '', true, true));
+      profileHost.replaceChildren(missing,playerLine);
+      currentName = '';
+      return;
+    }
     const activeName = __sqPlayerStatsActiveName();
-    const preferred = [currentName, window.__sqPlayerStatsSelectedName, window.__sqStatsReturnPlayer, activeName]
+    const preferred = [currentName, linked?.name, window.__sqPlayerStatsSelectedName, window.__sqStatsReturnPlayer, activeName]
       .map(x => String(x || '').trim())
       .find(x => hubPlayers.some(p => __sqPlayerStatsKey(p.name) === __sqPlayerStatsKey(x)));
     window.__sqPlayerStatsPlayers = hubPlayers;
@@ -5087,7 +5110,12 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
 
   const close = () => { clearTimeout(profileHydrateTimer); ++profileRequest; releaseProfileHistory(); try{ overlay.remove(); }catch(_){ overlay.parentNode && overlay.parentNode.removeChild(overlay); } };
   // From the picker, Back returns to the name list so you can switch player.
-  backBtn.onclick = options?.fromAccount ? () => { close(); window.openPlayerHubGate(); } : __fromPicker
+  if (studio) {
+    title.textContent = 'League + Stats';
+    playerLabel.textContent = 'Change player';
+    header.after(studio.tabs('stats', () => { close(); window.openPowerRankingsDialog('official'); }));
+  }
+  backBtn.onclick = options?.returnToBoard ? () => { close(); options.returnToBoard(); } : options?.fromAccount ? () => { close(); window.openPlayerHubGate(); } : __fromPicker
     ? () => { close(); try{ if (typeof window.openPlayerStatsSelect === 'function') window.openPlayerStatsSelect(); }catch(_){ } }
     : close;
   closeBtn.onclick = close;

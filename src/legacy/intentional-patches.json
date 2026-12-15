@@ -178,10 +178,10 @@
       "file": "src/legacy/scripts/inline-035.js",
       "originalSha256": "96986b83627b79605b6b86de281519ec98d8e18ccc53cfcf5c054030c79370a0",
       "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
-      "sha256": "ac50a7e6bebf2b972e4ae4711e25515698857db9b560d49087223191b46ad144",
-      "bytes": 11730,
-      "task": "Winter Arcade V2",
-      "reason": "Mark the Official-only Premier League backdrop."
+      "sha256": "298c7f6e6c3407b1e77f6d308a823b62c55e3d548099be412793db7b8ddc41ab",
+      "bytes": 12034,
+      "task": "HUB-LEAGUES",
+      "reason": "Add Studio player links and podium artwork, preserving board filters, rank sources and seasonal mode."
     },
     {
       "file": "src/legacy/scripts/inline-039.js",
@@ -196,10 +196,10 @@
       "file": "src/legacy/scripts/inline-044.js",
       "originalSha256": "9640d42fb0c31eb1dd53ce6616b874aa03a10febf2ed58a737c3a9b7d39d248c",
       "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
-      "sha256": "392a3ff165ab795cf2a42a765725ff0824eeb3eb06ea54f6c265ed6a108531b8",
-      "bytes": 18066,
-      "task": "Winter Arcade V2",
-      "reason": "Expose the current Power Rankings mode before loading its data."
+      "sha256": "2959ade7ff3a3cd3074790ee3bc69d04403936d08e7745c7c7246cce8ee9282f",
+      "bytes": 19042,
+      "task": "HUB-LEAGUES",
+      "reason": "Add Studio player links and podium artwork, preserving board filters, rank sources and seasonal mode."
     }
   ]
 }

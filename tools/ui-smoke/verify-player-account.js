@@ -169,6 +169,17 @@ const {randomUUID} = require('node:crypto');
     assert.deepEqual(await page.locator('#sqAccount section button').allTextContents(),['My stats','Unlink player','Sign out']);
     await capture('scores');
     await click('Close');
+    await page.goto(H.PUBLIC_URL);
+    await page.frameLocator('#sqSetup').getByRole('button',{name:'Player Hub'}).click();
+    await page.locator('#sqAccount .sq-bio').waitFor();
+    await page.locator('#sqAccount .sq-recent strong').waitFor();
+    await page.locator('.sq-bio').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    await capture('studio-bio');
+    await click('My stats');
+    await page.locator('.sq-player-stats-hub [aria-label="Back"]').click();
+    await page.locator('#sqAccount .sq-bio').waitFor();
+    await click('Close');
+    await H.boot(page);
     for (const [mode,variant] of [['questBtn','matchClassicBtn'],['questBtn','matchTurboBtn'],['practiceBtn','practiceClassicBtn']]) {
       await page.click('#startGameBtn');
       await page.click('#'+mode);

@@ -205,7 +205,7 @@ async function verifyStudio(page) {
     assert(await newGame.evaluate(el=>el===document.activeElement));
   }
   await frame.locator('.nav>div').last().click();
-  await frame.getByRole('button',{name:'BACK',exact:true}).click();
+  await page.locator('.sq-player-stats-hub [aria-label="Back"]').click();
   await newGame.click();
   await pick('turbo').click();
   await action('profile').click();
