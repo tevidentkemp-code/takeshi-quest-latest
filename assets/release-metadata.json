@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.06.01",
-  "currentReleaseId": "HOME-ICONS",
+  "currentVersion": "3.06.02",
+  "currentReleaseId": "PLAYER-PRIVACY",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.06.02",
+      "releaseId": "PLAYER-PRIVACY",
+      "date": "2026-12-15",
+      "title": "Player privacy",
+      "changes": [
+        "Read the privacy policy before signing in to Player Hub or Admin.",
+        "Use an alias when creating a player. Surnames are optional and match results are public.",
+        "Stopped daily device tracking and restricted access to past visit and archived player records."
+      ]
+    },
     {
       "version": "3.06.01",
       "releaseId": "HOME-ICONS",

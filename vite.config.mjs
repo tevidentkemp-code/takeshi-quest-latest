@@ -23,6 +23,8 @@ function shatekiCompatibilityRuntime() {
       copyTreeIfPresent('src/styles', 'dist/src/styles');
       copyTreeIfPresent('src/services', 'dist/src/services');
       copyTreeIfPresent('assets', 'dist/assets');
+      copyTreeIfPresent('about', 'dist/about');
+      copyTreeIfPresent('privacy', 'dist/privacy');
       fs.writeFileSync(path.join(root, 'dist', '.nojekyll'), '', 'utf8');
     },
   };
