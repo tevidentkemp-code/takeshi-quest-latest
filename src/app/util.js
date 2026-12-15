@@ -350,6 +350,7 @@ function openAdminHub(){
     });
   } catch(_) {}
   hub.classList.remove('hidden');
+  window.sqAdminCount?.();
   if(!hub.querySelector('#sqAdminSignOut')){
     const signOut=document.createElement('button');signOut.id='sqAdminSignOut';signOut.className='btn';signOut.textContent='Sign out';signOut.style.minHeight='44px';
     signOut.onclick=async()=>{try{await window.SQ_ADMIN_AUTH.signOut();hub.classList.add('hidden');toast('Signed out of Admin.');}catch(e){toast(e.message||'Sign out failed.');}};
@@ -376,16 +377,7 @@ if (btnLLS)  btnLLS.onclick  = () => {
   hub.classList.add('hidden');
   openLeagueLowsAdminDialog();
 };
-if (btnSave) btnSave.onclick = ()=>{ hub.classList.add('hidden'); openSavedPlayersAdminDialog(); };
-  if (btnSave && !hub.querySelector('#sqEditProfiles')) {
-    const row=document.createElement('button');
-    row.id='sqEditProfiles';
-    row.type='button';
-    row.className='menu-row';
-    row.textContent='Edit profiles';
-    row.onclick=()=>{ hub.classList.add('hidden'); window.sqEditPlayerProfiles(); };
-    btnSave.before(row);
-  }
+if (btnSave) btnSave.onclick = () => window.sqSavedAdmin();
   if (btnPBGR) btnPBGR.onclick = ()=>{ hub.classList.add('hidden'); openPBGRAdminDialog(); };
 
   if (btnFix) btnFix.onclick = async ()=>{
@@ -1969,13 +1961,13 @@ const SQ_AVATAR_ROWS = 5;
 // The later photo-derived catalogue entries remain available for explicit manual selection.
 function __sqAvatarFallbackId(seed=''){
   const s = String(seed || '').trim().toLowerCase();
-  if (!s) return 1;
+  if (!s) return 10;
   let h = 2166136261;
   for (let i = 0; i < s.length; i++){
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return (Math.abs(h >>> 0) % SQ_AVATAR_AUTO_ASSIGN_COUNT) + 1;
+  return (Math.abs(h >>> 0) % SQ_AVATAR_AUTO_ASSIGN_COUNT) + 10;
 }
 function __sqAvatarAutoAssignId(seed=''){
   return __sqAvatarFallbackId(seed);
@@ -1996,12 +1988,19 @@ function __sqAvatarSpritePosition(value){
 }
 function __sqAvatarIdForPlayer(playerOrName){
   if (playerOrName && typeof playerOrName === 'object'){
-    return __sqNormalizeAvatarId(playerOrName.avatar_id, playerOrName.id || playerOrName.name || '');
+    return window.sqPortraitFor?.(playerOrName.id) || __sqNormalizeAvatarId(playerOrName.avatar_id, playerOrName.id || playerOrName.name || '');
   }
   return __sqNormalizeAvatarId(null, playerOrName);
 }
 function __sqApplyAvatarArtwork(el, avatarId, celebration=false){
   if (!el) return el;
+  const custom=window.sqPortraitUrl?.(Number(avatarId));
+  if(custom){
+    el.dataset.avatarId=String(avatarId);
+    el.dataset.avatarLayout='standalone';
+    el.style.background='center / cover no-repeat url("'+custom+'")';
+    return el;
+  }
   const id = __sqNormalizeAvatarId(avatarId);
   const standalone = id > SQ_AVATAR_SPRITE_COUNT;
   const kind = celebration ? 'winner' : 'avatar';
@@ -2022,12 +2021,14 @@ function __sqApplyAvatarSprite(el, avatarId){
 function __sqApplyCelebrationSprite(el, avatarId){
   return __sqApplyAvatarArtwork(el, avatarId, true);
 }
-function __sqBuildAvatarPicker(selectedId, onChange){
+function __sqBuildAvatarPicker(selectedId, onChange, admin=false){
   const root = document.createElement('div');
   root.className = 'sq-avatar-picker';
   root.setAttribute('role', 'radiogroup');
   root.setAttribute('aria-label', 'Choose player avatar');
   let selected = __sqNormalizeAvatarId(selectedId);
+  const first=admin?1:10,last=admin?32:29,count=last-first+1;
+  if(selected<first||selected>last)selected=first;
   const refresh = () => {
     root.querySelectorAll('.sq-avatar-choice').forEach(btn => {
       const active = Number(btn.dataset.avatarId) === selected;
@@ -2036,7 +2037,7 @@ function __sqBuildAvatarPicker(selectedId, onChange){
       btn.tabIndex = active ? 0 : -1;
     });
   };
-  for (let id = 1; id <= SQ_AVATAR_COUNT; id++){
+  for (let id = first; id <= last; id++){
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sq-avatar-choice';
@@ -2053,8 +2054,8 @@ function __sqBuildAvatarPicker(selectedId, onChange){
       const step = { ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1 }[event.key];
       if (!step && event.key !== 'Home' && event.key !== 'End') return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 1 : event.key === 'End' ? SQ_AVATAR_COUNT
-        : ((id - 1 + step + SQ_AVATAR_COUNT) % SQ_AVATAR_COUNT) + 1;
+      const next = event.key === 'Home' ? first : event.key === 'End' ? last
+        : ((id - first + step + count) % count) + first;
       const target = root.querySelector('[data-avatar-id="' + next + '"]');
       target.click();
       target.focus();
@@ -2085,7 +2086,7 @@ function __sqEnhancePlayerHubAvatarEditor(overlay, player){
   label.textContent = 'Avatar';
   wrap.append(label, __sqBuildAvatarPicker(Number(overlay.dataset.sqAvatarId), id => {
     overlay.dataset.sqAvatarId = String(id);
-  }));
+  },true));
   body.insertBefore(wrap, body.querySelector('label'));
 }
 function __sqAvatarSaveError(error){

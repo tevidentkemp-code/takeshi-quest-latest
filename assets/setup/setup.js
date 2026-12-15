@@ -8,7 +8,7 @@ let people=[],directoryStatus=''
 function ranks(p){return rank.replace('Power Rank <b>–','Power Rank <b>'+html(p.power||'–'))}
 function player(p){
   const pos=p.sprite
-  const photo=pos?'background-position:'+pos.x+'% '+pos.y+'%':'--photo:url(../avatars/avatar-'+Number(p.avatar_id)+'.webp);--size:100% 100%'
+  const photo=/^data:image\/webp;base64,[a-zA-Z0-9+/]+=*$/.test(p.custom)?'--photo:url('+p.custom+');--size:100% 100%':pos?'background-position:'+pos.x+'% '+pos.y+'%':'--photo:url(../avatars/avatar-'+Number(p.avatar_id)+'.webp);--size:100% 100%'
   return {...p,avatar:'<i aria-hidden="true" class="portrait" data-cell="'+Number(p.avatar_id)+'" style="'+photo+'"></i>'}
 }
 const {back,chevs,trophy,turbo,target,lock,group,rank,x,pencil,user,plus,qr,tick,find,go,alert:warning,arrow}=icons;

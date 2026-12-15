@@ -43,11 +43,11 @@ for(const id of [30,31,32]){
 }
 for(const value of [null,undefined,0,-1,33,1.5,'1oops',{},true]){
   const id=api.__sqNormalizeAvatarId(value,'stable-id');
-  assert(id>=1&&id<=20,'invalid/missing identities remain in the original automatic pool');
+  assert(id>=10&&id<=29,'invalid/missing identities remain in the original automatic pool');
 }
 for(let seed=0;seed<1000;seed++){
   const id=api.__sqAvatarAutoAssignId('seed-'+seed);
-  assert(id>=1&&id<=20);
+  assert(id>=10&&id<=29);
 }
 const reusable={dataset:{},style:{}};
 api.__sqApplyAvatarSprite(reusable,32);

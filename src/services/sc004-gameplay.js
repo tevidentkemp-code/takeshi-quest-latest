@@ -130,7 +130,7 @@
       const item = id ? {id, name} : {name};
       if (display) {
         for (const key of ['initials','avatar_id','nickname','display_name']) {
-          if (player[key] != null) item[key] = player[key];
+          if (player[key] != null) item[key] = key==='avatar_id' && player[key]>32 ? 10 : player[key];
         }
       }
       return item;

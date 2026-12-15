@@ -34,16 +34,16 @@ const api = context.window;
 const seed = '11111111-1111-4111-8111-111111111111';
 const fallback = api.__sqAvatarIdForPlayer({id:seed,avatar_id:null});
 assert.equal(api.SQ_AVATAR_AUTO_ASSIGN_COUNT,20);
-assert(fallback >= 1 && fallback <= 20,'automatic fallback must stay inside AI-generated pool');
+assert(fallback >= 10 && fallback <= 29,'automatic fallback must stay inside AI-generated pool');
 assert.equal(api.__sqAvatarIdForPlayer({id:seed,name:'Renamed',avatar_id:null}),fallback);
 for (const sample of ['',seed,'alpha','beta','guest-player','another-player']){
   const id = api.__sqAvatarAutoAssignId(sample);
-  assert(id >= 1 && id <= 20,'automatic assignment escaped AI-generated pool: '+id);
+  assert(id >= 10 && id <= 29,'automatic assignment escaped AI-generated pool: '+id);
 }
 for (const value of [null,undefined,0,-1,33,1.5,'1oops',{},true]){
   const id = api.__sqNormalizeAvatarId(value,seed);
   assert.equal(id,fallback);
-  assert(id >= 1 && id <= 20,'invalid avatar fallback escaped AI-generated pool');
+  assert(id >= 10 && id <= 29,'invalid avatar fallback escaped AI-generated pool');
 }
 for (let id=21; id<=29; id++){
   assert.equal(api.__sqNormalizeAvatarId(id,seed),id,'explicit/manual photo-derived selection must remain stable');
@@ -58,4 +58,4 @@ for(let id=1;id<=29;id++){
 }
 assert.equal(positions.size,29);
 assert(!positions.has('5:4'),'reserved blank sprite cell must never be selected');
-console.log('SC-040 identity contracts PASS: 29 paired positions, AI-only automatic fallback (1-20), explicit 21-29 preserved, blank excluded.');
+console.log('SC-040 identity contracts PASS: 29 paired positions, PUBLIC automatic fallback (10-29), explicit 21-29 preserved, blank excluded.');

@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
     await page.locator('#sqAdminSignInOverlay').getByText('Cancel',{exact:true}).click();
     await enterAdmin(page);
     assert.equal(await page.locator('#sqPlayerPins').count(),0);
-    assert.equal(await page.locator('#sqEditProfiles:visible').count(),1);
+    assert.equal(await page.locator('#openSavedPlayersAdminBtn:visible').count(),1);
     assert.doesNotMatch(await page.locator('#adminHubModal').innerText(),/player pins|generate pin/i);
     console.log('PASS separate admin sign-in, profile editing retained and no PIN generator');
   } finally { await browser.close(); }

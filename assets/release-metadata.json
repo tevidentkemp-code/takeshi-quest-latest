@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.08.00",
-  "currentReleaseId": "ENTRY-APPROVAL",
+  "currentVersion": "3.09.00",
+  "currentReleaseId": "ADMIN-PORTRAITS",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.09.00",
+      "releaseId": "ADMIN-PORTRAITS",
+      "date": "2026-12-15",
+      "title": "Player portraits and Admin",
+      "changes": [
+        "Review registrations from the top of Admin and manage VVIP access in Saved Player Admin.",
+        "Choose a public portrait in Player Hub. VVIP players can also choose personalised portraits.",
+        "Administrators can upload a Public or VVIP avatar."
+      ]
+    },
     {
       "version": "3.08.00",
       "releaseId": "ENTRY-APPROVAL",

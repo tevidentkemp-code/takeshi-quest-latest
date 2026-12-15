@@ -14,7 +14,7 @@
   const players = () => settingUp && document.body.dataset.page === 'players';
   const playerData = p => {
     const avatar_id = __sqAvatarIdForPlayer(p);
-    return {...p, type:'registered', avatar_id, sprite:__sqAvatarSpritePosition(avatar_id),
+    return {...p, type:'registered', avatar_id, custom:window.sqPortraitUrl?.(avatar_id), sprite:__sqAvatarSpritePosition(avatar_id),
       power:window.__ms2PowerRanks?.get(p.name.trim().toLowerCase())};
   };
   // Never pass markup, presentation fields or synthetic IDs to the match builder.
