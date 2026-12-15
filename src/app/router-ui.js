@@ -4645,7 +4645,7 @@ async function showAddPlayerDialog(index,registrationUser){
     savePending = !!pending;
     if (saveBtn) {
       saveBtn.disabled = savePending || saveBtn.disabled;
-      saveBtn.textContent = savePending ? 'SENDING…' : 'SUBMIT REQUEST';
+      saveBtn.textContent = savePending ? 'SAVING…' : 'SUBMIT REQUEST';
       saveBtn.setAttribute('aria-busy', savePending ? 'true' : 'false');
     }
     modal.setAttribute('aria-busy', savePending ? 'true' : 'false');
