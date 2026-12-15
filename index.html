@@ -56,6 +56,7 @@
 -->
 <html lang="en">
 <head>
+<script src="./src/services/entry.js"></script>
 <script src="./src/legacy/scripts/halloween-window.js" id="sq-halloween-window"></script>
 <script src="./src/legacy/scripts/halloween-effects.js" id="sq-halloween-effects"></script>
 <link rel="stylesheet" href="./src/styles/seasonal/halloween-effects.css" id="sq-halloween-effects-css">
@@ -1026,7 +1027,7 @@ TOC (CTRL+F)
           <span class="np-top-spacer" aria-hidden="true"></span>
           <div class="np-head">
             <div id="npTitle" class="np-title">NEW PLAYER</div>
-            <div class="np-sub">NAMES AND SCORES ARE PUBLIC</div>
+            <div class="np-sub">PLAYERS CAN SEE NAMES AND SCORES</div>
           </div>
           <button id="npCloseBtn" class="np-close" type="button" aria-label="Close">×</button>
         </div>
@@ -1063,7 +1064,7 @@ TOC (CTRL+F)
 
         <div id="npSaveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="modal-footer np-footer">
-          <button id="savePlayerBtn" class="btn np-save" type="button" disabled>SAVE PLAYER</button>
+          <button id="savePlayerBtn" class="btn np-save" type="button" disabled>SUBMIT REQUEST</button>
         </div>
       </div>
     </div>
@@ -1265,6 +1266,12 @@ TOC (CTRL+F)
 
       <div class="menu-section-label">DATA</div>
       <div class="menu-list">
+        <button data-review-players class="menu-row" type="button">
+          <span class="menu-row-icon" aria-hidden="true">✓</span>
+          <span class="menu-row-text"><span class="menu-row-title">REGISTRATIONS</span>
+            <span class="menu-row-sub">Review player requests</span></span>
+          <span class="menu-row-chev">›</span>
+        </button>
         <button id="openDataAdminBtn" class="menu-row" type="button">
           <span class="menu-row-icon">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

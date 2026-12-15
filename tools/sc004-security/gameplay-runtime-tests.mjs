@@ -12,6 +12,7 @@ const elements=new Map();
 const document={readyState:'loading',body:{appendChild(e){elements.set(e.id,e);}},getElementById:id=>elements.get(id)||null,createElement:()=>({style:{},remove(){elements.delete(this.id);},setAttribute(){},appendChild(){},textContent:''}),addEventListener(){}};
 const sandbox={document,console,URL,AbortController,Response,atob,setTimeout,clearTimeout,crypto:{...webcrypto,randomUUID},localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},SQ_SECURITY_CONFIG:{supabaseUrl:'https://fixture.invalid',publicKey:'sb_publishable_fixture'},save(){},toast(){},__sqRealPlayersOnly:players=>players.filter(p=>!p.isShadow),__sqRealOnlyTotals:(totals,players)=>totals.filter((_,i)=>!players[i].isShadow),__sqRealOnlyBoard:(board,players)=>structuredClone(board.filter((_,i)=>!players[i].isShadow)),__sqIsShadowPlayer:p=>!!p.isShadow,__sqIsVsShadowRuntime:()=>sandbox.state.match.practiceType==='vsShadow',__sqComputeGameMode:()=>sandbox.state.expectedMode,totalScoreForPlayer:i=>sandbox.state.score[i].reduce((sum,r)=>sum+r.roundTotal,0),addEventListener(){}};
 sandbox.window=sandbox;
+sandbox.SQ_PLAYER={token:async()=>'fixture-session'};
 sandbox.fetch=async(url,options)=>{
  const {action,body}=JSON.parse(options.body);calls.push({action,body,headers:options.headers});let result;
  if(action==='create_match'){const mid=uuid();result={ok:true,match_id:mid,roster:body.roster.map(p=>({id:p.id||null,name:p.name})),mode:body.mode,expires_at:'2099-01-01T00:00:00Z',capability:'sqmc1_'+ 'A'.repeat(43)};matches.set(mid,result);}

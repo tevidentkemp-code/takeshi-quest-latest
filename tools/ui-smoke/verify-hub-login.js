@@ -3,7 +3,7 @@ const H=require('./harness');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 (async()=>{
-  const {browser,ctx,page,consoleErrs}=await H.launch(undefined,{emptyCloudReads:true});
+  const {browser,ctx,page,consoleErrs}=await H.launch(undefined,{emptyCloudReads:true,firstVisit:true});
   page.setDefaultTimeout(14000);
   await ctx.route("**/sounds/23923970-voldemort-laugh*",route=>route.fulfill({status:204}));
   const user={id:randomUUID(),email:'new@example.test',email_confirmed_at:new Date().toISOString(),is_anonymous:false};
@@ -35,6 +35,17 @@ const {randomUUID}=require('node:crypto');
       return route.fulfill({headers,json:op==='user'?user:op==='token'?session:{}});
     });
     await ctx.exposeFunction('enrolled',()=>authorised);
+    let pending=false,linked=false;
+    await ctx.exposeFunction('accountCommand',({action,body})=>{
+      const profile={id:'592509f3-9308-40b4-8d64-8927aa698ce1',name:'Taylor',avatar_id:1};
+      if(action==='link_status')return {ok:true,pending,profile:linked?profile:null};
+      if(action==='link_choices')return {ok:true,items:[profile]};
+      if(action==='create_player'){pending=true;return {ok:true,pending:true,id:profile.id};}
+      if(action==='link_claim'){linked=body.pin==='4321';return {ok:true,linked};}
+      if(action==='admin_action'&&body.operation==='applications')return {ok:true,items:[{id:profile.id,email:'test@example.test',host:'Lee',requested:new Date().toISOString(),name:'Quinn'}]};
+      if(action==='admin_action'&&body.operation==='review_application')return {ok:true,decision:body.decision};
+      return null;
+    });
     await ctx.addInitScript(()=>{
       const base=window.fetch;
       window.fetch=async(url,options)=>{
@@ -44,17 +55,19 @@ const {randomUUID}=require('node:crypto');
             if(!options.headers.Authorization || !await window.enrolled()) return Response.json({ok:false,code:'permission_denied'},{status:403});
             return Response.json({ok:true});
           }
-          if(action==='link_status'||action==='link_choices')return Response.json({ok:true,items:[],profile:null});
+          const result=await window.accountCommand({action,body});if(result)return Response.json(result);
         }
         return base(url,options);
       };
     });
-    const visits=[];
+    const visits=[],reads=[];
     page.on('request',req=>{
+      if(req.url().includes('/rest/v1/')&&req.method()==='GET')reads.push(req.headers().authorization==='Bearer '+jwt);
       if(req.url().includes('/app_logons') || /"action"\s*:\s*"visit"/.test(req.postData()||'')) visits.push(req.method());
     });
     await page.goto(H.PUBLIC_URL);
-    await frame.getByRole('button',{name:'Player Hub'}).click();
+    const gate=page.locator('#sqOpening');
+    await gate.locator('[data-choice=register]').click();
     const hub=page.locator('#sqAccount');
     const fits=async panel=>{
       await page.evaluate(()=>document.fonts.ready);
@@ -67,29 +80,35 @@ const {randomUUID}=require('node:crypto');
           });
       }), 'Account sheet fits and has accessible touch targets');
     };
-    for(const width of [320,390]){
-      await page.setViewportSize({width,height:width===320 ? 568 : 844});
-      await fits(hub);
-      assert.ok(await hub.evaluate(el=>el.clientHeight<=el.firstElementChild.offsetHeight+1),'Hub fits its contents');
-    }
-    assert.deepEqual(await hub.locator('section button').allTextContents(),['Sign in with Google']);
-    assert.equal(await hub.getByRole('link',{name:'Privacy policy'}).getAttribute('href'),'./privacy/');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('sq_device_id')||localStorage.getItem('sq_daily_logons')),null);
-    await hub.getByText('Sign in with Google').click();
-    await page.locator('#sqAccount').getByText('Create new player',{exact:true}).waitFor();
-    await fits(hub);
-    await screenshot('studio-choose');
-    await hub.getByText('Link existing player').click();
-    await hub.getByText(/No unlinked profiles/).waitFor();
-    await hub.getByRole('button',{name:'Back'}).click();
-    await hub.getByText('Create new player',{exact:true}).click();
-    await page.waitForSelector('#addPlayerModal:not(.hidden)');
-    await page.getByText('Names and scores are public',{exact:false}).waitFor();
     await page.locator('#newPlayerFirst').fill('Taylor');
-    await screenshot('studio-player');
-    await page.locator('#npCloseBtn').click();
+    await screenshot('registration');
+    await page.locator('#savePlayerBtn').click();
+    await hub.getByText('Awaiting approval').waitFor();
+    assert(pending);
+    assert.deepEqual(reads,[]);
+    await hub.locator('.sq-close').click();
+    await gate.locator('.sq-play').click();
+    await hub.getByText('Awaiting approval').waitFor();
+    await hub.locator('.sq-close').click();
+    pending=false;
+    await page.reload();
+    await gate.locator('.sq-play').click();
+    await hub.locator('select').selectOption({label:'Taylor'});
+    const pin=hub.getByLabel('Player PIN');
+    await pin.fill('0000');
+    await hub.getByRole('button',{name:'Link player'}).click();
+    await hub.getByText(/PIN incorrect/).waitFor();
+    await screenshot('pin');
+    await pin.fill('4321');
+    await hub.getByRole('button',{name:'Link player'}).click();
+    await gate.waitFor({state:'detached'});
+    await page.reload();
+    await gate.getByText('Continue as Taylor',{exact:false}).click();
+    await gate.waitFor({state:'detached'});
     const player=await page.evaluate(()=>localStorage.getItem('sq.player.auth.v1'));
     assert.ok(player);
+    await page.waitForResponse(r=>r.url().includes('/rest/v1/'),{timeout:3000}).catch(()=>{});
+    assert.ok(reads.length>0&&reads.every(Boolean),'Roster and game reads carry the signed-in player token');
     await frame.getByRole('button',{name:'Admin',exact:true}).click();
     await google.waitFor();
     assert.ok(await admin.locator('#sqAdminEmail').isHidden());
@@ -109,6 +128,14 @@ const {randomUUID}=require('node:crypto');
     await google.click();
     await page.waitForSelector('#adminHubModal:not(.hidden)');
     await screenshot('admin-hub');
+    await page.locator('[data-review-players]').click();
+    await hub.getByText('Quinn').click();
+    await hub.getByText('Invited by Lee').waitFor();
+    await screenshot('application');
+    await hub.getByText('Approve',{exact:true}).click();
+    await hub.getByText('Confirm approval').click();
+    await hub.getByText('Quinn').waitFor();
+    await hub.locator('.sq-close').click();
     await page.setViewportSize({width:320,height:568});
     assert.ok(await page.locator('#adminHubModal .menu-row-text').evaluateAll(labels=>
       labels.length>0 && labels.every(l=>l.scrollWidth<=l.clientWidth+1)), 'Admin labels wrap on narrow screens');
@@ -121,6 +148,6 @@ const {randomUUID}=require('node:crypto');
     assert.equal(page.url(),H.PUBLIC_URL);
     assert.deepEqual(consoleErrs,[]);
     console.log('PASS Studio registration, separate Google admin redirect, recovery, denied and enrolled access, unchanged player session');
-  }catch(error){console.error(consoleErrs.slice(-4),await admin.allTextContents(),page.url());throw error;}
+  }catch(error){await screenshot('login-fail');console.log(await page.evaluate(()=>[SQ_ENTRY.adminReturn,SQ_ENTRY.active,!!localStorage.getItem('sq.player.auth.v1'),document.querySelector('.sq-play')?.textContent,!!document.querySelector('#sqAccount')])) ;console.error(consoleErrs.slice(-4),await admin.allTextContents(),page.url());throw error;}
   finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

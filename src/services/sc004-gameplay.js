@@ -6,8 +6,45 @@
   const clone=value=>JSON.parse(JSON.stringify(value));
   const current=()=>typeof state!=='undefined'?state:window.state;
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Use the canonical scoring engine with ephemeral IDs only. This adapter has
+  // no credentials, network calls, recovery queue or profile operations.
+  function guestBoard(){
+    const ids=new Set();
+    const validate=rows=>{
+      if(rows.some(p=>p.id!=null))throw new Error('Guest players only');
+      return rows;
+    };
+    return Object.freeze({
+      pendingCompletions:()=>[],pendingTraining:()=>[],retryGoEvents:async()=>{},
+      hasController:id=>ids.has(id),
+      async createMatch(body,key,begin){
+        const id=crypto.randomUUID();
+        const rows=validate(body.roster);
+        ids.add(id);
+        begin({match_id:id,roster:rows,mode:body.mode,local:true});
+      },
+      async command(action,id,body={}){
+        if(!ids.has(id))throw new Error('No local match');
+        switch(action){
+          case 'reserve_game':return {game_id:crypto.randomUUID(),game_number:body.game_number,status:'pending'};
+          case 'reset_game':return {game_id:body.game_id,status:'pending'};
+          case 'update_roster':return {roster:validate(body.roster)};
+          case 'resume':return {games:[]};
+          case 'cleanup_match': case 'revoke_controller':ids.delete(id);break;
+          case 'cleanup_game': case 'renew': break;
+          default:throw new Error('Unavailable in guest mode');
+        }
+        return {local:true};
+      },
+      async completeGame(id,body){
+        if(!ids.has(id))throw new Error('No local match');
+        return {local:true,match_id:id,game_id:body.game_id,id:body.game_id};
+      }
+    });
+  }
   function client(){
     if(transport) return transport;
+    if(window.SQ_ENTRY?.guest)return transport=guestBoard();
     const cfg=window.SQ_SECURITY_CONFIG||{};
     const base=cfg.supabaseUrl||(typeof SUPABASE_URL!=='undefined'?SUPABASE_URL:'');
     const key=cfg.publicKey||(typeof SUPABASE_ANON!=='undefined'?SUPABASE_ANON:'');

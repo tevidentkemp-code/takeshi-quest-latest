@@ -145,7 +145,7 @@ function createSc004Client({
       }
       headers['X-SQ-Match-Controller'] = cached.capability;
     }
-    if (player) {
+    if (player || (!admin && !['qr_claim','visit'].includes(action))) {
       const jwt = await getPlayerToken(expectedUser);
       if (!jwt) throw new Sc004Error('player_sign_in_required');
       headers.Authorization = 'Bearer ' + jwt;

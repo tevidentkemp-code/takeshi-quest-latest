@@ -29,16 +29,16 @@ const places=()=>[at,...[1,2,3,4].map(n=>(at+n)%5).filter(i=>!roster[i])];
 function line(i,first){
   let p=roster[i],value=p?html(p.name):'';
   let core='<span class="slotno">'+label(i)+'</span>';
-  core+=p?p.avatar+'<span class="info"><span class="playername">'+value+'</span>'+(p.guest?'<span class="guesttag">'+pencil+'Guest · This game only</span>':ranks(p))+'</span>':'<i class="placeholder">'+plus+'</i><span class="open">SELECT PLAYER</span><span class="more">'+arrow+'</span>';
+  core+=p?p.avatar+'<span class="info"><span class="playername">'+value+'</span>'+(p.guest?'<span class="guesttag">'+pencil+'Guest · This game only</span>':p.pending?'<span class="guesttag">Awaiting approval</span>':ranks(p))+'</span>':'<i class="placeholder">'+plus+'</i><span class="open">SELECT PLAYER</span><span class="more">'+arrow+'</span>';
   return '<div class="slot '+(p?'in':'out')+(first===i?' focus':'')+'">'+btn('row'+i,'cell',core,(p?'Change '+p.name:'Select player')+' in row '+(i+1))+(p?btn('remove'+i,'remove',x,'Remove '+p.name):'')+'</div>';
 }
 function draw(focus=-1){
   if(stage!=='players')return drawSetup();
   root.dataset.stage=stage;
   let n=occupied(),need=minimum-n,ready=need<=0;
-  const note=ready && mode==='classic' ? (roster.filter(p=>p?.id&&!p.guest).length>=2
+  const note=game.guest&&ready?'Guest game · Scores stay on this device until you exit.':roster.some(p=>p?.pending)?'Provisional · Results held for approval.':ready && mode==='classic' ? (roster.filter(p=>p?.id&&!p.guest).length>=2
     ? 'Official game · '+n+' players ready.' : 'Practice game · 2 saved players needed for official scores.') : ready?(n===5?'5 players ready. Tap a row to change a player.':n+' player'+(n===1?'':'s')+' ready.'):'Add '+need+(n?' more':'')+' player'+(need===1?'':'s')+' to continue.';
-  const meta='<div class="meta"><div class="mode">'+({classic:trophy,turbo,practice:target})[mode]+titles[mode]+'</div>'+(solo?'':btn('profile','panel register night',qr+'JOIN BY QR','',n===5))+'</div>';
+  const meta='<div class="meta"><div class="mode">'+({classic:trophy,turbo,practice:target})[mode]+titles[mode]+'</div>'+(solo||game.guest?'':btn('profile','panel register night',qr+'JOIN BY QR','',n===5))+'</div>';
   const first=roster.indexOf(null);
   const board='<div class="board"><div class="scorehead"><strong>YOUR LINE-UP</strong><i></i><div class="total"><b>'+n+'</b><span>/</span>5</div></div><div class="grid">'+roster.map((_,i)=>line(i,first)).join('')+'</div></div>';
   const footer='<div class="hint '+(ready?'ready':'')+'" role="status">'+(ready?go:'')+note+'</div><div class="foot">'+btn('home','panel night prev',back+'BACK')+btn('length','panel progression '+(ready?(solo?'cool':'hot'):'dim'),(ready?'':lock)+'SELECT MATCH LENGTH'+(ready?chevs:''),'',!ready)+'</div>';
@@ -69,6 +69,7 @@ function show(what,title,markup,big=false,focus=''){
   (modals.querySelector(focus||'.return')||modals.querySelector('.return')).focus({preventScroll:true});
 }
 function choose(){
+  if(game.guest)return guest();
   const choice=(act,kind,icon,title,desc)=>btn(act,'panel action '+kind,icon+'<span class="labelblock">'+title+'<span>'+desc+'</span></span>'+arrow);
   show('choose','SELECT PLAYER','<div class="role">Player '+label(at)+'</div>'+choice('saved','hot',group,'SAVED PLAYER','Choose one or more')+choice('guest','cool',user,'GUEST PLAYER','Enter a name for this game'));
 }
@@ -122,7 +123,7 @@ function guest(){
   form.onsubmit=e=>{e.preventDefault();if(!validate())return;
   roster[at]={name:input.value.trim(),guest:true,type:'guest',avatar:'<i class="placeholder">'+user+'</i>'};game.card(roster.filter(Boolean));hide();draw(at)};
 }
-function goBack(){if(screen==='saved'||screen==='guest')choose();else hide()}
+function goBack(){if(game.guest)return hide();if(screen==='saved'||screen==='guest')choose();else hide()}
 root.addEventListener('click',e=>{
   const button=e.target.closest('button[data-action]');if(!button||button.disabled)return;
   const a=button.dataset.action;if(!screen)previous=a;
@@ -709,7 +710,22 @@ resume.type='button';resume.className='resume';resume.hidden=true
 resume.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3v18l15-9Z"/></svg>CONTINUE GAME'
 resume.onclick=()=>game.open('resume')
 home.querySelector('section').append(resume)
-wire(hub,()=>game.open('playerHubBtn'),'Player Hub')
+if(game.guest){
+  const nav=home.querySelector('.nav')
+  nav.replaceChildren(hub)
+  nav.style.gridTemplateColumns='1fr'
+  hub.style.cssText='width:100%;max-width:none;justify-content:center;flex:1'
+  hub.textContent='‹‹ EXIT GAME'
+  wire(hub,game.exitGuest,'Exit game')
+  admin.style.display='none'
+  const feed=home.querySelector('.vide')
+  feed.style.visibility='hidden'
+  feed.inert=true
+  const note=document.createElement('div')
+  note.textContent='GUEST MODE · RESULTS ARE NOT SAVED'
+  note.style.cssText='position:absolute;top:67%;width:100%;text-align:center;font:700 3vw system-ui;color:#9dbbdd;letter-spacing:.05em'
+  home.append(note)
+}else wire(hub,()=>game.open('playerHubBtn'),'Player Hub')
 wire(stats,()=>game.open('playerStatsBtn'),'Stats')
 wire(league,()=>game.open('leagueRankingsBtn'),'League')
 wire(admin,()=>game.open('admin'),'Admin')

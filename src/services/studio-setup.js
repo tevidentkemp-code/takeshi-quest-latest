@@ -29,6 +29,7 @@
 
   let linkedRecords = new Set();
   function updateFeed(){
+    if(window.SQ_ENTRY.guest)return;
     if (!view || !home()) return;
     // The printer already groups games by match (or Practice roster and day).
     // Keep every heading until the screen has fitted the wrapped visual rows.
@@ -107,6 +108,7 @@
     }
   }
   window.SQSetup = Object.freeze({
+    guest: window.SQ_ENTRY.guest, exitGuest:window.SQ_ENTRY.leave,
     connect(source, ui){
       if (source !== frame.contentWindow || view) return;
       view = ui;
@@ -134,6 +136,7 @@
     },
     home(){ if (players()) show('details'); },
     open(id){
+      if (window.SQ_ENTRY.guest) return;
       if (!home()) return;
       if (id === 'resume') return resumeBtn.click();
       if (id === 'admin') return (byId('adminCodeBtn') || byId('adminBtn'))?.click();
@@ -142,6 +145,7 @@
       if (['playerHubBtn','leagueRankingsBtn','homeLivePauseBtn','sqReleaseVersionBtn'].includes(id)) byId(id)?.click();
     },
     async directory(){
+      if(window.SQ_ENTRY.guest)return {synced:true,players:[]};
       // Refresh the directory on intent, as in the original saved-player picker.
       // A successful empty read wins over any stale cache. Ranks are optional.
       const ranks = __ms2EnsurePowerRanks();

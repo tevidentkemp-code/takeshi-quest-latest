@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.07.00",
-  "currentReleaseId": "PLAYER-CENTRE",
+  "currentVersion": "3.08.00",
+  "currentReleaseId": "ENTRY-APPROVAL",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.08.00",
+      "releaseId": "ENTRY-APPROVAL",
+      "date": "2026-12-15",
+      "title": "Choose how to play",
+      "changes": [
+        "Log in, play as a guest or register after the opening film.",
+        "Guest games stay on this device until you leave. Only approved hosts can save games.",
+        "Join an approved host by QR while you wait. Results are held until Admin reviews the registration."
+      ]
+    },
     {
       "version": "3.07.00",
       "releaseId": "PLAYER-CENTRE",

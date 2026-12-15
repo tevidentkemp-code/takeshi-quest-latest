@@ -2,9 +2,8 @@
 // loader, failure handling and navigation. The spectator has its own document.
 (() => {
   const key = 'sq.opening.entered';
-  try {
-    if (sessionStorage.getItem(key)) return;
-  } catch (_) {}
+  const entry=window.SQ_ENTRY;
+  if(entry.guest)return;
   const dialog = document.createElement('dialog');
   if (!dialog.showModal) return;
   dialog.id = 'sqOpening';
@@ -13,10 +12,16 @@
     <canvas aria-hidden="true"></canvas>
     <div class="sq-load">LOADING</div>
     <button type="button" class="sq-skip" hidden>SKIP ››</button>
-    <button type="button" class="sq-play" hidden>LET’S PLAY DARTS</button>`;
+    <section class="sq-choices" hidden aria-label="Choose how to play">
+      <button type="button" class="sq-play">LOG IN</button>
+      <button type="button" data-choice="guest">GUEST</button>
+      <button type="button" data-choice="register">REGISTER</button>
+      <small role="status"></small>
+      <a href="./privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+    </section>`;
   const canvas = dialog.querySelector('canvas');
   const c = canvas.getContext('2d');
-  if (!c) return;
+  const choices=dialog.querySelector('.sq-choices');
   const skip = dialog.querySelector('.sq-skip');
   const play = dialog.querySelector('.sq-play');
   const load = dialog.querySelector('.sq-load');
@@ -573,8 +578,18 @@
       }
       frame = requestAnimationFrame(render);
     } catch (_) {
-      close();
+      fallback();
     }
+  }
+
+  function fallback(){
+    if(entry.active)return close();
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    load.hidden=skip.hidden=true;
+    choices.hidden=false;
+    phase='hold';
+    canvas.hidden=true;
   }
 
   function hold() {
@@ -583,7 +598,8 @@
     const keyboard = document.activeElement === skip && skip.matches(':focus-visible');
     load.hidden = skip.hidden = true;
     phase = 'hold';
-    play.hidden = false;
+    choices.hidden = false;
+    try { sessionStorage.setItem(key,'1'); } catch {}
     if (keyboard) play.focus({ preventScroll: true });
     clock = previous = performance.now();
     draw(5);
@@ -596,7 +612,7 @@
     phase = 'wipe';
     clearTimeout(timer);
     cancelAnimationFrame(frame);
-    play.hidden = skip.hidden = load.hidden = true;
+    choices.hidden = skip.hidden = load.hidden = true;
     try {
       sessionStorage.setItem(key, '1');
     } catch (_) {}
@@ -616,12 +632,24 @@
     resize();
     addEventListener('resize', resize);
     motion.addEventListener('change', preference);
-    dialog.addEventListener('cancel', (event) => {
-      event.preventDefault();
-      enter();
-    });
+    dialog.addEventListener('cancel', event=>{event.preventDefault(); if(phase==='intro')hold();});
     skip.onclick = hold;
-    play.onclick = enter;
+    choices.onclick=async event=>{
+      const button=event.target.closest('button');
+      if(!button||choices.inert)return;
+      choices.inert=true;
+      try {
+        if(!window.SQ_PLAYER)throw Error();
+        await window.SQ_PLAYER.entry(button.dataset.choice||'login');
+      }catch{choices.querySelector('small').textContent='Unable to continue. Please retry.';}
+      finally{choices.inert=false;}
+    };
+    window.addEventListener('sq:entered',enter,{once:true});
+    window.addEventListener('sq:profile',event=>{
+      const name=event.detail;
+      play.classList.toggle('sq-returning',!!name);
+      play.textContent=name?'CONTINUE AS '+name:'LOG IN';
+    });
     phase = 'loading';
     const start = performance.now();
     const font = document.fonts.load('800 100px SQOpening').catch(() => {});
@@ -633,7 +661,7 @@
     if (phase !== 'loading') return;
     target = layer(1100, board);
     crest = layer(1240, emblem);
-    if (motion.matches) return hold();
+    if (motion.matches || entry.skip) return hold();
     timer = setTimeout(
       () => {
         load.hidden = true;
@@ -645,5 +673,5 @@
       Math.max(0, 680 - (performance.now() - start)),
     );
   }
-  open().catch(close);
+  open().catch(fallback);
 })();

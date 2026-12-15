@@ -1,11 +1,19 @@
 /* Player sessions are independent of the public read client and admin sign-in. */
 (() => {
   'use strict';
+  const gate=window.SQ_ENTRY;
+  if(gate.guest){
+    window.SQ_PLAYER=Object.freeze({currentProfile:async()=>null,open:()=>{},canCreate:()=>false,register:()=>{}});
+    return;
+  }
   const entry = new URL(location.href);
   const scan = entry.hash.match(/^#sqJoin=([0-9a-f-]{36})$/i)?.[1];
   const invite = !!scan || entry.searchParams.get('sqJoin') === '1';
   const returning = entry.searchParams.get('sqLogin') === '1';
   const code = returning && entry.searchParams.get('code');
+  const intentKey='sq.entry.intent';
+  let intent=sessionStorage.getItem(intentKey)||'login';
+  sessionStorage.removeItem(intentKey);
   const home = location.origin + location.pathname;
   if (returning || invite) history.replaceState(history.state, '', home);
 
@@ -101,13 +109,16 @@
         const result = await command('link_status');
         if (turn !== generation) return;
         account = result;
-        if (account.profile) void scores(account.profile,turn);
+        if (account.profile && gate.active) void scores(account.profile,turn);
       } catch {
         if (turn !== generation) return;
         errorText = 'Your character could not be loaded. Retry before registering.';
       }
     }
     problem = errorText;
+    window.dispatchEvent(new CustomEvent('sq:profile',{detail:account?.profile?.name}));
+    if(gate.adminReturn && account?.profile && !gate.active){admit();return;}
+    if(gate.active && !account?.profile){ gate.leave(); return; }
     if (dialog?.open && !dialog.dataset.invite) hub();
   }
   function element(tag, text, cls) {
@@ -170,6 +181,7 @@
     return {body, status, add:(...nodes) => status.before(...nodes)};
   }
   async function google() {
+    sessionStorage.setItem(intentKey,intent);
     const {error} = await client().signInWithOAuth({provider:'google',
       options:{redirectTo:home+'?sqLogin=1', queryParams:{prompt:'select_account'}}});
     if (error) throw error;
@@ -188,7 +200,7 @@
       button('Create new player',createCharacter,false,'sq-new'),button('Delete account',removeAccount,false,'sq-danger'),button('Sign out',signOut,false,'sq-signout'));
   }
   async function connectProfile() {
-    const {body,add,status} = screen('Link player','',choose);
+    const {body,add,status} = screen('Link player','',close);
     status.textContent = 'Loading players…';
     try {
       const {items} = await command('link_choices');
@@ -232,11 +244,12 @@
         }
         await refresh();
         if (joining && account?.profile) await finishPlace();
+        if (account?.profile) admit();
       },true);
       list.onchange=()=>{pin.value='';status.textContent='';};
       pin.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();proceed.click();}};
       status.textContent='';
-      add(element('p','Choose your profile and enter the friends PIN.'),list,pin,proceed);
+      add(element('p','Choose your profile and enter the friends PIN.'),list,pin,proceed,button('Continue as guest',gate.asGuest));
     } catch {
       status.textContent='Could not load players.';
       add(button('Retry',connectProfile));
@@ -256,6 +269,21 @@
   function createCharacter() {
     if (!identity || !account || account.needsGoogle || account.profile) return hub();
     close();
+    const modal=document.getElementById('addPlayerModal');
+    const shell=element('dialog');
+    shell.id='sqRegistration';
+    shell.setAttribute('aria-label','Register player');
+    modal.before(shell);
+    shell.append(modal);
+    shell.oncancel=e=>{e.preventDefault();modal.querySelector('#npCloseBtn').click();};
+    shell.showModal();
+    const observer=new MutationObserver(()=>{
+      if(!modal.classList.contains('hidden'))return;
+      observer.disconnect();
+      shell.close();
+      shell.replaceWith(modal);
+    });
+    observer.observe(modal,{attributes:true,attributeFilter:['class']});
     return showAddPlayerDialog(0,identity.id);
   }
   // A scan reserves a place before OAuth. Only the scanning browser retains its proof.
@@ -285,7 +313,7 @@
     } catch { joinMessage = 'Could not reserve a place. Ask the host to add you by name.'; }
   }
   async function finishPlace() {
-    if (!joining || !account?.profile) return;
+    if (!joining || !(account?.profile || account?.pending)) return;
     const {invite,proof} = joining;
     try {
       const result = await command('qr_finish',{invite,proof});
@@ -361,9 +389,8 @@
     schedule();
   }
   async function signOut() {
-    const {error} = await client().signOut({scope:'local'});
-    if (error) throw error;
-    await refresh();
+    await endSession();
+    gate.leave();
   }
   function personal(title, back=hub) {
     const ui=screen(title,'',back);
@@ -442,7 +469,7 @@
       fields.append(label);
     }
     update();
-    ui.add(change,fields,element('p','Your first name and surname initial appear on the scoreboard. Use an alias or leave your surname blank. Player details are public.'),
+    ui.add(change,fields,element('p','Your first name and surname initial appear on the scoreboard. Use an alias or leave your surname blank. Other players can see your details.'),
       button('Save changes',async()=>{
         if(!draft.first_name.trim() || Object.values(draft).some(v=>/[<>]/.test(v)) || preview.name.textContent.length>80) {
           ui.status.textContent='Enter a first name and use up to 80 characters without angle brackets.';
@@ -484,7 +511,7 @@
     caption(ui,'Player access','Active');
     ui.add(button('Pause account',()=>{
       const review=personal('Pause account',settings);
-      review.add(element('p','Your player stays linked. Automatic selection and QR entry stop until you resume. Your scores stay public.'),
+      review.add(element('p','Your player stays linked. Automatic selection and QR entry stop until you resume. Other players can still see your scores.'),
         button('Confirm pause',()=>pause(true),true),button('Cancel',settings));
     }),button('Unlink player',unlink),
     element('p','Unlink to disconnect this player and keep their scores available for another link.'));
@@ -539,6 +566,88 @@
     recent=null;
     await signOut();
   }
+  async function endSession(){
+    const {error}=await client().signOut({scope:'local'});
+    if(error)throw error;
+  }
+  function admit(){
+    if(!account?.profile || !identity || account.paused || account.deletionPending)return;
+    close();
+    gate.enter();
+    void scores(account.profile,generation);
+    window.syncSavedPlayersFromCloud?.().catch(()=>{});
+    window.__sqInvalidatePlayersFetchCache?.('entry');
+  }
+  async function start(kind){
+    if(kind==='guest')return gate.asGuest();
+    intent=kind;
+    await loading;
+    if(account?.pending||account?.refused)await refresh();
+    if(!identity)return google();
+    if(!account || account.paused || account.needsGoogle || account.deletionPending || account.pending)return hub();
+    if(account.profile){
+      if(kind==='register'){
+        const ui=screen('Already registered','This Google account has a player.',close);
+        ui.add(button('Continue as '+account.profile.name,admit,true),button('Switch account',google));
+      } else admit();
+      return;
+    }
+    if(account.refused && kind!=='register')return hub();
+    if(kind==='register')return createCharacter();
+    return connectProfile();
+  }
+  async function requested(){
+    await refresh();
+    if(account?.pending && joining)await finishPlace();
+    hub();
+  }
+  async function reviewPlayers(){
+    const ui=screen('Registrations','',close);
+    ui.status.textContent='Checking requests…';
+    try{
+      const {items}=await window.sqAdminAction({operation:'applications'});
+      if(!ui.body.isConnected)return;
+      ui.status.textContent=items.length?'':'No pending registrations.';
+      for(const item of items){
+        ui.add(button(item.name,()=>review(item)));
+      }
+    }catch{
+      ui.status.textContent='Could not check registrations.';
+      ui.add(button('Retry',reviewPlayers));
+    }
+  }
+  function review(item){
+    const ui=screen('Review player',item.name,reviewPlayers);
+    ui.add(element('p',item.email||'Email unavailable'),
+      element('p',item.host?'Invited by '+item.host:'Direct registration'),
+      element('p',new Date(item.requested).toLocaleString('en-GB')),
+      button('Approve',()=>decide(item,'approved'),true),
+      button('Decline',()=>decide(item,'refused'),false,'sq-danger'));
+  }
+  function decide(item,decision){
+    const yes=decision==='approved';
+    const ui=screen(yes?'Approve player?':'Decline player?',item.name,()=>review(item));
+    ui.add(element('p',yes?'This player can sign in and their provisional results will count.':
+      'They will count as a guest in their games and must register again.'),
+      button(yes?'Confirm approval':'Confirm decline',async()=>{
+        await window.sqAdminAction({operation:'review_application',application:item.id,decision});
+        window.__sqInvalidatePlayersFetchCache?.('review');
+        window.__sqClearGamesTruthCache?.('review');
+        if(ui.body.isConnected)await reviewPlayers();
+      },true),button('Cancel',()=>review(item)));
+  }
+  document.querySelector('[data-review-players]')?.addEventListener('click',reviewPlayers);
+  function application(){
+    const ui=screen(account.pending?'Awaiting approval':'Registration declined',
+      account.pending?'You can play with your host while Thom reviews your registration. On your own, choose Guest.':'Your earlier games now count as a guest. You can register again.',close);
+    if(account.pending)ui.add(button('Check status',async()=>{
+      await refresh();
+      if(account?.profile&&!joining)admit();
+    }));
+    if(joining && account.pending)ui.add(button('Join match',finishPlace,true));
+    if(!account.pending)ui.add(button('Register again',createCharacter,true));
+    ui.add(button('Continue as guest',gate.asGuest),button('Sign out',signOut));
+  }
   function hub() {
     if (!identity) {
       const {add,status} = screen('Player Hub','',close);
@@ -570,7 +679,13 @@
         button('Resume account',()=>pause(false),true),button('Delete account',removeAccount,false,'sq-danger'),button('Sign out',signOut));
       return;
     }
+    if(account?.pending||account?.refused)return application();
     if (account && !account.profile) return choose();
+    if (!gate.active && account?.profile && !joining){
+      const ui=screen('Player Hub',joinMessage||'',close);
+      ui.add(button('Continue as '+account.profile.name,admit,true),button('Sign out',signOut));
+      return;
+    }
     const showBio = !joining && document.body.classList.contains('sq-studio');
     if (showBio && account?.profile) return profilePage(account.profile);
     const {add,status} = screen(showBio ? 'Player Hub' : account?.profile?.name || 'Player Hub','',close);
@@ -596,8 +711,9 @@
     open() {
       hub();
     },
-    refresh, token, currentProfile, register, finishPlace,
-    canCreate(id) { return !!account && !account.needsGoogle && !account.paused && !account.deletionPending && !account.profile && identity?.id === id; }
+    refresh, token, currentProfile, register, finishPlace, entry:start, endSession,requested,
+    proof(){return joining?{invite:joining.invite,proof:joining.proof}:{};},
+    canCreate(id) { return !!account && !account.needsGoogle && !account.paused && !account.deletionPending && !account.pending && !account.profile && identity?.id === id; }
   });
   document.addEventListener('DOMContentLoaded', async () => {
     if (returning) {
@@ -611,7 +727,10 @@
       } finally { exchanging = false; }
     }
     await Promise.all([refresh(),reservePlace()]);
-    if (returning && joining && account?.profile) return finishPlace();
-    if (returning || invite || joining) hub();
+    if(returning && joining && (account?.profile||account?.pending))return finishPlace();
+    if(invite||joining)return hub();
+    if(returning && identity)return start(intent);
+    if(returning)return hub();
+
   },{once:true});
 })();

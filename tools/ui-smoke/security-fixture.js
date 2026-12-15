@@ -6,7 +6,16 @@ async function installSecurityFixture(context, {firstVisit = false} = {}) {
     await context.addInitScript(() => {
       // The spectator also opens sandboxed and local-file documents.
       try {
-        if (window === window.top) sessionStorage.setItem('sq.opening.entered', '1');
+        if(window===window.top){
+          sessionStorage.setItem('sq.opening.entered','1');
+          // Gameplay-only fixture. First visit/auth suites exercise the real entry flow.
+          window.addEventListener('sq:profile',()=>{
+            if(window.SQ_ENTRY?.active||!window.SQ_PLAYER)return;
+            const accounts=window.SQ_PLAYER;
+            window.SQ_PLAYER={...accounts,token:async id=>id?accounts.token(id):'fixture-session'};
+            setTimeout(()=>window.SQ_ENTRY.enter(),0);
+          },{once:true});
+        }
       } catch (_) {}
     });
   }
