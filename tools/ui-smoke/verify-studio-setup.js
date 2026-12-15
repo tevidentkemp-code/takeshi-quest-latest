@@ -175,13 +175,15 @@ async function verifyStudio(page) {
   }));
   assert.equal(await display.locator('.practice .scores').textContent(),'Solo <1> (401)');
   assert.equal(await display.locator('.practice strong').count(),0);
-  await print(['CLASSIC','22:31 Thom (450) bts Chris (404), Grant (403), Liam (397), Matteo (388), James (377) - CLASSIC']);
-  await display.getByText('James (377)').waitFor();
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
     await newGame.waitFor();
     assert(await pick('classic').isHidden());
     await fit('#startGameBtn,.nav>div,.pause');
+    // The empty-cloud fixture refreshes after 15s. Give each viewport its own score,
+    // so slower WebKit navigation cannot expire the next geometry sample.
+    await print(['CLASSIC','22:31 Thom (450) bts Chris (404), Grant (403), Liam (397), Matteo (388), James (377) - CLASSIC']);
+    await display.getByText('James (377)').waitFor();
     const layout=await measure();
     original.set(width,layout);
     assert(layout.lines>=12 && layout.fits,JSON.stringify(layout));

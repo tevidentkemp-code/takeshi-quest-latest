@@ -103,12 +103,15 @@
     if (turn !== generation) return;
     identity = user;
     account = null;
+    artwork.clear();display={};
     recent = null;
     if (identity) {
       try {
-        const result = await command('link_status');
+        const result = await command('link_status',{portraits:true});
         if (turn !== generation) return;
         account = result;
+        artwork=images(result.portraits);
+        display=result.display||{};
         if (account.profile && gate.active) void scores(account.profile,turn);
       } catch {
         if (turn !== generation) return;
@@ -414,7 +417,7 @@
     const name=element('div',profile.name,'pp-hero-name');
     const nick=element('div',profile.nickname,'pp-hero-nick');
     details.append(element('small',label),name,nick);
-    bio.append(details,face(profile.avatar_id || __sqAvatarIdForPlayer(profile)));
+    bio.append(details,face(label==='Preview'?profile.avatar_id:__sqAvatarIdForPlayer(profile)));
     ui.add(bio);
     return {name,nick};
   }
@@ -475,7 +478,7 @@
           ui.status.textContent='Enter a first name and use up to 80 characters without angle brackets.';
           return;
         }
-        try { await command('hub_edit',{link_id,...draft}); }
+        try { await command('hub_edit',{link_id,...draft,portrait:draft.avatar_id,avatar_id:draft.avatar_id>32?10:draft.avatar_id}); }
         catch(e) {
           ui.status.textContent=e.status===409?'That name is already in use. Try a different name.':'Could not save. Finish any active match and try again.';
           return;
@@ -489,11 +492,14 @@
     if (window.__sqPlayerStatsSelectedName===profile?.name) window.__sqPlayerStatsSelectedName='';
     window.__sqPlayerStatsPlayers=[];
   }
-  function avatars(draft,page=Math.floor((draft.avatar_id-1)/16),selected=draft.avatar_id) {
+  function avatars(draft,page=0,selected=draft.avatar_id) {
+    const ids=[...standard,...(account.choices||[])];
+    if(account.vvip)ids.push(1,2,3,4,5,6,7,8,9);
+    const pages=Math.ceil(ids.length/16);
     const ui=personal('Choose avatar',()=>editProfile(draft));
-    caption(ui,'Shateki characters','Page '+(page+1)+' of 2');
+    caption(ui,account.vvip?'Public + VVIP':'Public avatars','Page '+(page+1)+' of '+pages);
     const grid=element('div',null,'sq-faces');
-    for(let id=page*16+1;id<=page*16+16;id++){
+    for(const id of ids.slice(page*16,page*16+16)){
       const pick=button('',()=>{
         selected=id;
         for(const item of grid.children) item.setAttribute('aria-pressed',String(item===pick));
@@ -503,7 +509,7 @@
       pick.append(face(id));
       grid.append(pick);
     }
-    ui.add(grid,button(page?'Previous 16':'Next 16',()=>avatars(draft,1-page,selected)),
+    ui.add(grid,button(page===pages-1?'First page':'Next page',()=>avatars(draft,(page+1)%pages,selected)),
       button('Use avatar',()=>editProfile({...draft,avatar_id:selected}),true));
   }
   function settings() {
@@ -601,12 +607,186 @@
     if(account?.pending && joining)await finishPlace();
     hub();
   }
+  const standard=Array.from({length:20},(_,i)=>i+10);
+  let artwork=new Map(), display={}, queueTurn=0;
+  function images(rows){
+    return new Map((rows||[]).filter(p=>/^[A-Za-z0-9+/]+=*$/.test(p.image))
+      .map(p=>[p.id,'data:image/'+(p.image.startsWith('/9j/')?'jpeg':'webp')+';base64,'+p.image]));
+  }
+  window.sqPortraitUrl=id=>artwork.get(id);
+  window.sqPortraitFor=pid=>display[pid];
+  const reviewRow=document.querySelector('[data-review-players]');
+  function showCount(n){
+    window.dispatchEvent(new CustomEvent('sq:requests',{detail:n}));
+    if(!reviewRow)return;
+    reviewRow.disabled=n===0;
+    reviewRow.classList.toggle('sq-waiting',n>0);
+    reviewRow.querySelector('.menu-row-sub').textContent=n==null?'Check requests':n===0?'No requests':n+' waiting';
+  }
+  window.sqAdminCount=async()=>{
+    const turn=++queueTurn;
+    showCount(null);
+    try{
+      const {items}=await window.SQ_SECURITY.admin({operation:'applications'});
+      if(turn===queueTurn)showCount(items.length);
+    }catch{if(turn===queueTurn)showCount(null);}
+  };
+  window.addEventListener('sq:admin-exit',()=>{++queueTurn;showCount(null);});
+  function adminBack(){close();window.sqAdminCount();}
+  function controls(ui,record,library){
+    const access=library.access[record.id];
+    let portrait=access?.chosen||record.avatar||record.avatar_id||10;
+    const files=images(library.portraits);
+    const toggle=element('input');
+    toggle.type='checkbox';
+    toggle.checked=!!access?.vvip;
+    toggle.setAttribute('role','switch');
+    const label=element('label','VVIP','sq-vvip');
+    label.append(toggle);
+    const grid=element('div',null,'sq-faces');
+    const normal=[...standard,...library.portraits.filter(p=>!p.special).map(p=>p.id)];
+    const special=[1,2,3,4,5,6,7,8,9,...library.portraits.filter(p=>p.special).map(p=>p.id)];
+    const render=id=>{
+      const el=face(id);
+      if(files.has(id))el.style.background='center / cover url("'+files.get(id)+'")';
+      return el;
+    };
+    const amend=button('Amend avatar',()=>{grid.hidden=!grid.hidden;amend.setAttribute('aria-expanded',String(!grid.hidden));});
+    amend.classList.add('sq-change-avatar');
+    function update(){
+      amend.replaceChildren(render(portrait),'Amend avatar');
+      grid.replaceChildren();
+      for(const id of toggle.checked?[...special,...normal]:normal){
+        const pick=button('',()=>{portrait=id;update();amend.focus();});
+        pick.setAttribute('aria-label',(normal.includes(id)?'Public ':'Private ')+id);
+        pick.setAttribute('aria-pressed',String(id===portrait));
+        pick.append(render(id));
+        grid.append(pick);
+      }
+      grid.hidden=true;
+      amend.setAttribute('aria-expanded','false');
+    }
+    toggle.onchange=()=>{
+      if(!toggle.checked&&!normal.includes(portrait))portrait=10;
+      update();
+      grid.hidden=false;
+      amend.setAttribute('aria-expanded','true');
+    };
+    update();
+    ui.add(label,amend,grid);
+    return ()=>({vvip:toggle.checked,portrait});
+  }
+  window.sqSavedAdmin=async function saved(){
+    const ui=screen('Saved Player Admin','',adminBack);
+    ui.status.textContent='Loading players…';
+    try{
+      const [players,library]=await Promise.all([cloudListPlayers(),window.sqAdminAction({operation:'portrait_list'})]);
+      if(!ui.body.isConnected)return;
+      const search=element('input');
+      search.placeholder='Find a player';
+      search.type='search';
+      search.setAttribute('aria-label',search.placeholder);
+      const list=element('div',null,'sq-roster-admin');
+      search.oninput=()=>{
+        list.replaceChildren();
+        for(const p of players.filter(p=>!p.deleted_at&&[p.name,p.nickname,p.initials].join(' ').toLowerCase().includes(search.value.toLowerCase()))){
+          const row=button(p.name,()=>edit(p));
+          if(library.access[p.id]?.vvip)row.append(element('small','VVIP'));
+          list.append(row);
+        }
+        ui.status.textContent=list.childElementCount?'':'No matching players';
+      };
+      ui.add(search,list);
+      search.oninput();
+      function edit(p){
+        const form=screen('Edit player',p.name,saved);
+        const choice=controls(form,p,library);
+        const fields=element('div',null,'sq-admin-fields');
+        const profile={};
+        for(const [key,title] of [['first_name','First name'],['nickname','Nickname'],['last_name','Last name'],['initials','Initials']]){
+          const label=element('label',title),input=element('input');
+          input.maxLength=key==='initials'?3:80;
+          input.value=p[key]??(key==='first_name'?p.name.split(' ')[0]:key==='last_name'?p.name.split(' ').slice(1).join(' '):'');
+          profile[key]=input;
+          label.append(input);
+          fields.append(label);
+        }
+        form.add(fields,button('Save changes',async()=>{
+          const patch=Object.fromEntries(Object.entries(profile).map(([key,input])=>[key,input.value.trim()]));
+          if(!patch.first_name){form.status.textContent='Enter a first name.';return;}
+          patch.initials=__sqNormalizeInitials(patch.initials,p.name);
+          const values=choice();
+          await window.sqAdminAction({operation:'portrait_save',player_id:p.id,profile:patch,...values});
+          if(values.portrait>32){
+            artwork.set(values.portrait,images(library.portraits).get(values.portrait));
+            display[p.id]=values.portrait;
+          }else delete display[p.id];
+          invalidateProfile(p);
+          if(form.body.isConnected)await saved();
+        },true),button('Delete player',async()=>{
+          if(state?.players?.some(pl=>pl&&_normName(pl.name)===_normName(p.name))&&(state.currentRound>0||state.history?.length)){
+            form.status.textContent='Finish the match before deleting this player.';return;
+          }
+          if(!confirm('Delete '+p.name+'?'))return;
+          await cloudDeletePlayer({id:p.id,name:p.name});
+          removePlayerFromLocalCache(p.name);
+          invalidateProfile(p);
+          if(form.body.isConnected)await saved();
+        },false,'sq-danger'));
+      }
+    }catch{
+      ui.status.textContent='Could not load player details.';
+      ui.add(button('Retry',saved));
+    }
+  };
+  document.getElementById('sqAddPortrait')?.addEventListener('click',()=>{
+    const ui=screen('Add avatar','Choose a square portrait or centre the face in the photo.',adminBack);
+    const file=element('input'),kind=element('select'),canvas=element('canvas');
+    file.type='file';
+    file.accept='image/png,image/jpeg,image/webp';
+    file.setAttribute('aria-label','Image');
+    kind.setAttribute('aria-label','Access');
+    kind.add(new Option('VVIP • Private','private'));
+    kind.add(new Option('Normal • Public','public'));
+    canvas.width=canvas.height=256;
+    canvas.hidden=true;
+    let image,turn=0;
+    file.onchange=async()=>{
+      const generation=++turn;
+      canvas.hidden=true;image=null;
+      const f=file.files[0];
+      if(!f||f.size>10485760||!['image/jpeg','image/webp','image/png'].includes(f.type)){
+        ui.status.textContent='Choose a PNG, JPG or WebP up to 10 MB.';return;
+      }
+      try{
+        const bitmap=await createImageBitmap(f);
+        if(generation!==turn){bitmap.close();return;}
+        const side=Math.min(bitmap.width,bitmap.height),ctx=canvas.getContext('2d',{alpha:false});
+        ctx.fillStyle='#0b182e';ctx.fillRect(0,0,256,256);
+        ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);
+        bitmap.close();
+        let data=canvas.toDataURL('image/webp',.84);
+        if(!data.startsWith('data:image/webp;'))data=canvas.toDataURL('image/jpeg',.84);
+        if(!/^data:image\/(webp|jpeg);/.test(data)||data.length>90000)throw Error();
+        image=data.split(',')[1];canvas.hidden=false;ui.status.textContent='';
+      }catch{ui.status.textContent='Could not convert this image. Try a smaller photo.';}
+    };
+    ui.add(file,canvas,kind,button('Upload avatar',async()=>{
+      if(!image){ui.status.textContent='Choose an image first.';return;}
+      const special=kind.value==='private';
+      if(!special&&!confirm('Make this portrait available to everyone?'))return;
+      await window.sqAdminAction({operation:'portrait_add',image,special});
+      image=null;file.value='';canvas.hidden=true;
+      ui.status.textContent=special?'Private avatar added. Assign it in Saved Player Admin.':'Public avatar added.';
+    },true),button('Saved Player Admin',window.sqSavedAdmin));
+  });
   async function reviewPlayers(){
-    const ui=screen('Registrations','',close);
+    const ui=screen('Registrations','',adminBack);
     ui.status.textContent='Checking requests…';
     try{
       const {items}=await window.sqAdminAction({operation:'applications'});
       if(!ui.body.isConnected)return;
+      showCount(items.length);
       ui.status.textContent=items.length?'':'No pending registrations.';
       for(const item of items){
         ui.add(button(item.name,()=>review(item)));
@@ -616,21 +796,28 @@
       ui.add(button('Retry',reviewPlayers));
     }
   }
-  function review(item){
+  async function review(item){
     const ui=screen('Review player',item.name,reviewPlayers);
+    ui.status.textContent='Loading avatars…';
+    let library;
+    try{library=await window.sqAdminAction({operation:'portrait_list'});}
+    catch{ui.status.textContent='Could not load avatars.';ui.add(button('Retry',()=>review(item)));return;}
+    ui.status.textContent='';
+    if(!ui.body.isConnected)return;
+    const choice=controls(ui,item,library);
     ui.add(element('p',item.email||'Email unavailable'),
       element('p',item.host?'Invited by '+item.host:'Direct registration'),
       element('p',new Date(item.requested).toLocaleString('en-GB')),
-      button('Approve',()=>decide(item,'approved'),true),
+      button('Approve',()=>decide(item,'approved',choice()),true),
       button('Decline',()=>decide(item,'refused'),false,'sq-danger'));
   }
-  function decide(item,decision){
+  function decide(item,decision,choice){
     const yes=decision==='approved';
     const ui=screen(yes?'Approve player?':'Decline player?',item.name,()=>review(item));
     ui.add(element('p',yes?'This player can sign in and their provisional results will count.':
       'They will count as a guest in their games and must register again.'),
       button(yes?'Confirm approval':'Confirm decline',async()=>{
-        await window.sqAdminAction({operation:'review_application',application:item.id,decision});
+        await window.sqAdminAction({operation:'review_application',application:item.id,decision,...choice});
         window.__sqInvalidatePlayersFetchCache?.('review');
         window.__sqClearGamesTruthCache?.('review');
         if(ui.body.isConnected)await reviewPlayers();

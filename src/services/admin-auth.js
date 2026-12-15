@@ -9,10 +9,10 @@
     const key = config.publicKey || (typeof SUPABASE_ANON !== 'undefined' ? SUPABASE_ANON : '');
     if(!url || !key || !window.supabase?.createClient) throw new Error('Admin sign-in is unavailable. Please reload the app.');
     authClient = window.supabase.createClient(url,key,{auth:{storageKey:'sq.admin.auth.v1',flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-    authClient.auth.onAuthStateChange((_event,session)=>{ if(!session) window.__sqAdminAuthed=false; });
+    authClient.auth.onAuthStateChange((_event,session)=>{ if(!session) clearHint(); });
     return authClient;
   }
-  function clearHint(){ window.__sqAdminAuthed=false; }
+  function clearHint(){ window.__sqAdminAuthed=false; window.dispatchEvent(new Event('sq:admin-exit')); }
   async function getToken(){
     const sdk=client();
     const {data,error}=await sdk.auth.getSession();

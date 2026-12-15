@@ -230,3 +230,31 @@
   text-underline-offset: 3px;
   font: 700 15px/1.35 SQAccountBody, system-ui, sans-serif;
 }
+
+/* Registration status and portrait administration */
+#adminHubModal [data-review-players]:disabled { filter:grayscale(1);opacity:.55; }
+#adminHubModal .sq-waiting.menu-row { border-color:#ff9d3d;box-shadow:inset 4px 0 #ff9d3d; }
+#adminHubModal .sq-waiting .menu-row-sub { color:#ffb465; }
+@media(prefers-reduced-motion:no-preference){
+  #adminHubModal .sq-waiting .menu-row-icon { animation:sq-request-pulse 1.6s ease-in-out infinite alternate; }
+}
+@keyframes sq-request-pulse { from{opacity:.4} to{opacity:1;color:#ffad50;transform:scale(1.2)} }
+#sqAccount .sq-faces[hidden],#sqAccount canvas[hidden]{display:none!important}
+#sqAccount .sq-vvip { display:flex;justify-content:space-between;align-items:center;min-height:48px;color:#ffb465; }
+#sqAccount .sq-vvip input { appearance:none;width:54px;min-width:54px;height:30px;min-height:30px;border-radius:16px;padding:3px;background:#344665; }
+#sqAccount .sq-vvip input:after {content:"";display:block;width:22px;height:22px;background:white;border-radius:50%}
+#sqAccount .sq-vvip input:checked { background:#db6417 }
+#sqAccount .sq-vvip input:checked:after { transform:translateX(23px) }
+#sqAccount .sq-roster-admin,#sqAccount .sq-admin-fields {display:grid;gap:10px}
+#sqAccount .sq-roster-admin button {justify-content:space-between;text-align:left;overflow-wrap:anywhere}
+#sqAccount .sq-roster-admin small {color:#ffb465}
+#sqAccount .sq-admin-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+#sqAccount .sq-admin-fields input {max-width:100%;min-width:0}
+#sqAccount canvas {width:150px;height:150px;border-radius:50%;margin:auto}
+#sqAccount .sq-faces {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sqAccount .sq-faces button {min-width:0;padding:3px;min-height:48px}
+#sqAccount .sq-faces button[aria-pressed=true] {outline:2px solid #ff962e}
+#sqAccount .sq-faces .pp-identity-avatar,#sqAccount .sq-change-avatar .pp-identity-avatar {width:44px;height:44px;border-radius:50%;margin:auto}
+.sq-maint summary {cursor:pointer;padding:14px;color:#bdd6f4}
+:is(#dataAdminModal,#pbgrAdminModal,#allGamesModal,#leagueLowsAdminModal) .modal {background:#0b182e;border:1px solid #38587b;color:#fff}
+:is(#dataAdminModal,#pbgrAdminModal,#allGamesModal,#leagueLowsAdminModal) .btn {min-height:44px;border-radius:4px}

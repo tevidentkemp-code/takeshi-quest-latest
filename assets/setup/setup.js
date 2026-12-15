@@ -8,7 +8,7 @@ let people=[],directoryStatus=''
 function ranks(p){return rank.replace('Power Rank <b>–','Power Rank <b>'+html(p.power||'–'))}
 function player(p){
   const pos=p.sprite
-  const photo=pos?'background-position:'+pos.x+'% '+pos.y+'%':'--photo:url(../avatars/avatar-'+Number(p.avatar_id)+'.webp);--size:100% 100%'
+  const photo=/^data:image\/(webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(p.custom)?'--photo:url('+p.custom+');--size:100% 100%':pos?'background-position:'+pos.x+'% '+pos.y+'%':'--photo:url(../avatars/avatar-'+Number(p.avatar_id)+'.webp);--size:100% 100%'
   return {...p,avatar:'<i aria-hidden="true" class="portrait" data-cell="'+Number(p.avatar_id)+'" style="'+photo+'"></i>'}
 }
 const {back,chevs,trophy,turbo,target,lock,group,rank,x,pencil,user,plus,qr,tick,find,go,alert:warning,arrow}=icons;
@@ -729,6 +729,38 @@ if(game.guest){
 wire(stats,()=>game.open('playerStatsBtn'),'Stats')
 wire(league,()=>game.open('leagueRankingsBtn'),'League')
 wire(admin,()=>game.open('admin'),'Admin')
+if(!game.guest){
+  const top=home.querySelector('.vide .top'),notice=document.createElement('button')
+  notice.hidden=true
+  notice.type='button'
+  notice.style.cssText='background:#ffad54;color:#111b2b;border:0;border-radius:4px;padding:.3em .5em;font:inherit;letter-spacing:0;cursor:pointer'
+  top.insertBefore(notice,top.querySelector('.line'))
+  notice.onclick=()=>parent.document.querySelector('[data-review-players]')?.click()
+  let expiry
+  const update=n=>{
+    clearTimeout(expiry)
+    notice.hidden=!(n>0)
+    top.querySelector('.feedTitle').hidden=n>0
+    notice.textContent=n>0?n+' WAITING':''
+    if(n>0)expiry=setTimeout(()=>update(null),65000)
+  }
+  const changed=e=>update(e.detail)
+  parent.addEventListener('sq:requests',changed)
+  const check=()=>{
+    if(home.hidden||parent.document.hidden||!parent.SQ_ENTRY?.active)return
+    try{if(parent.localStorage.getItem('sq.admin.auth.v1'))parent.sqAdminCount?.()}catch{update(null)}
+  }
+  const timer=setInterval(check,60000)
+  const observer=new MutationObserver(()=>{if(!home.hidden)check()})
+  observer.observe(home,{attributes:true,attributeFilter:['hidden']})
+  parent.document.addEventListener('visibilitychange',check)
+  window.addEventListener('pagehide',()=>{
+    clearInterval(timer);clearTimeout(expiry);observer.disconnect()
+    parent.removeEventListener('sq:requests',changed)
+    parent.document.removeEventListener('visibilitychange',check)
+  },{once:true})
+  check()
+}
 wire(version,()=>game.open('sqReleaseVersionBtn'),'Release notes')
 wire(pause,()=>game.open('homeLivePauseBtn'),'Pause live updates')
 const display=home.querySelector('.display')

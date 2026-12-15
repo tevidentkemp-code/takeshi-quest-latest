@@ -49,7 +49,7 @@ fs.mkdirSync(OUT,{recursive:true});
     if(entry)stamp('requestfailed',{...entry,...failure(req.failure()?.errorText||'')});
   });
   page.on('pageerror',err=>stamp('pageerror',failure(String(err))));
-  let range=29,denied=false,zero=false,serial=0;
+  let range=28,denied=false,zero=false,serial=0;
   const writes=[];
   let rows=[{id:'11111111-1111-4111-8111-111111111111',name:'Legacy Twenty Nine',first_name:'Legacy',last_name:'Twenty Nine',initials:'L29',avatar_id:29,deleted_at:null}];
   // Offline UI data effects only; real Auth/DB acceptance remains a separate suite.
@@ -60,6 +60,7 @@ fs.mkdirSync(OUT,{recursive:true});
     const payload=action==='create_player'?body:body.profile;
     if(action==='create_player') assert.equal(authorization,'Bearer offline-verified-player');
     if(action==='admin_action'){
+      if(body.operation==='applications')return {status:200,body:{ok:true,items:[]}};
       assert.equal(authorization,'Bearer sc004-ui-fixture-admin','profile edit requires the explicit offline credential');
       assert.equal(body.operation,'update_player','profile edit retains the current admin operation');
       assert.equal(body.player_id,rows.find(p=>p.name==='Append 30')?.id,'profile edit addresses the exact saved UUID');
@@ -136,7 +137,7 @@ fs.mkdirSync(OUT,{recursive:true});
   };
   const openHub=async name=>{
     await enterAdmin(page);
-    await page.getByRole('button',{name:'Edit profiles',exact:true}).click();
+    await page.evaluate(()=>{document.querySelector('#adminHubModal').classList.add('hidden');window.sqEditPlayerProfiles();});
     await page.waitForSelector('#playerHubSelect');
     const option=await page.locator('#playerHubSelect option').evaluateAll((opts,n)=>opts.find(o=>o.textContent.startsWith(n)).value,name);
     await page.selectOption('#playerHubSelect',option);
@@ -151,22 +152,26 @@ fs.mkdirSync(OUT,{recursive:true});
     for(const id of [30,31,32]){
       await require('./player-form-fixture')(page);
       await page.evaluate(()=>showAddPlayerDialog(0));
-      assert.equal(await page.locator('#newPlayerAvatarPicker [role=radio]').count(),32);
+      assert.equal(await page.locator('#newPlayerAvatarPicker [role=radio]').count(),20);
+      assert.equal(await page.locator('#newPlayerAvatarPicker [data-avatar-id="'+id+'"]').count(),0);
       await page.fill('#newPlayerFirst','Append');await page.fill('#newPlayerLast',String(id));
-      await page.locator('#newPlayerAvatarPicker [data-avatar-id="'+id+'"]').click();
-      await checkArt(page.locator('#newPlayerAvatarPicker [data-avatar-id="'+id+'"]'),id);
+      await page.locator('#newPlayerAvatarPicker [data-avatar-id="29"]').click();
+      await checkArt(page.locator('#newPlayerAvatarPicker [data-avatar-id="29"]'),29);
       if(id===30){
         await page.click('#savePlayerBtn');
         await page.waitForFunction(()=>/Save failed/.test(document.getElementById('npSaveStatus')?.textContent||''));
         assert.equal(rows.length,1);assert.equal(writes.length,1,'old range failure must not issue a fallback write');
         assert(await page.locator('#addPlayerModal').isVisible());
-        assert.equal(await page.locator('#newPlayerAvatarPicker [aria-checked=true]').getAttribute('data-avatar-id'),'30');
+        assert.equal(await page.locator('#newPlayerAvatarPicker [aria-checked=true]').getAttribute('data-avatar-id'),'29');
         assert.equal(await page.inputValue('#newPlayerLast'),'30');
         range=32;
       }
       await page.click('#savePlayerBtn');
-      await page.waitForFunction(n=>getSavedPlayers().some(p=>p.name==='Append '+n&&p.avatar_id===n),id);
+      await page.waitForFunction(n=>getSavedPlayers().some(p=>p.name==='Append '+n&&p.avatar_id===29),id);
       await page.waitForSelector('#addPlayerModal',{state:'hidden'});
+      // Simulate the pre-existing saved identities used by the legacy rendering regression.
+      rows.find(p=>p.name==='Append '+id).avatar_id=id;
+      await page.evaluate(async()=>{window.__sqInvalidatePlayersFetchCache?.('fixture');await syncSavedPlayersFromCloud();});
     }
     const target=rows.find(p=>p.name==='Append 30');
     for(const id of [31,32,30]){
