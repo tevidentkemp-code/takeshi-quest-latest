@@ -209,13 +209,16 @@ test('registration requires verification, is atomic and cannot replay another us
   assert.equal((await db.query('select count(*) n from public.players')).rows[0].n,2);
 });
 test('QR respects existing selections, repeat scans, host close, ownership and expiry',async()=>{
+  for(const op of ['qr_open','qr_read','qr_close']){
+    assert.equal((await run(null,op,{proof:uuid(),selected:1})).status,401);
+  }
   const open=async selected=>{
     const proof=uuid();
-    const {invite}=await run(null,'qr_open',{proof,selected});
+    const {invite}=await run(a,'qr_open',{proof,selected});
     return {invite,proof};
   };
-  assert.equal((await run(null,'qr_open',{proof:uuid(),selected:5})).status,400);
-  assert.equal((await run(null,'qr_open',{proof:uuid(),selected:1},uuid(),true)).status,503);
+  assert.equal((await run(a,'qr_open',{proof:uuid(),selected:5})).status,400);
+  assert.equal((await run(a,'qr_open',{proof:uuid(),selected:1},uuid(),true)).status,503);
   for(const selected of [0,1,2,3,4]){
     const host=await open(selected), phone={invite:host.invite,proof:uuid()};
     assert.equal((await run(null,'qr_claim',phone)).seat,selected+1);
@@ -223,16 +226,16 @@ test('QR respects existing selections, repeat scans, host close, ownership and e
     const scans=await Promise.all(Array.from({length:6},()=>run(null,'qr_claim',{...phone,proof:uuid()})));
     assert.equal(scans.filter(x=>x.status==='reserved').length,4-selected);
     assert.equal(scans.filter(x=>x.status==='full').length,2+selected);
-    assert.equal((await run(null,'qr_read',phone)).status,403);
-    assert.equal((await run(null,'qr_close',phone)).status,403);
-    assert.equal((await run(null,'qr_close',host)).places.length,5-selected);
+    assert.equal((await run(a,'qr_read',phone)).status,403);
+    assert.equal((await run(a,'qr_close',phone)).status,403);
+    assert.equal((await run(a,'qr_close',host)).places.length,5-selected);
     assert.equal((await run(null,'qr_claim',{...phone,proof:uuid()})).status,'closed');
     assert.equal((await run(null,'qr_finish',phone)).status,401);
     assert.equal((await run(guest,'qr_finish',phone)).status,403);
     assert.equal((await run(a,'qr_finish',{...phone,proof:uuid()})).status,403);
     assert.equal((await run(a,'qr_finish',phone)).status,'registered');
     assert.equal((await run(b,'qr_finish',phone)).status,409);
-    const {places}=await run(null,'qr_read',host);
+    const {places}=await run(a,'qr_read',host);
     assert.equal(places[0].profile.id,target);
     assert.ok(!JSON.stringify(places).includes('email'));
     await db.query("update private.sq_match_invites set expires_at=now() where id=$1",[host.invite]);
