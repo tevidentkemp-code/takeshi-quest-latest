@@ -14,7 +14,7 @@ const {randomUUID}=require('node:crypto');
   const screenshot=async name=>{if(process.env.SQ_ACCOUNT_SHOTS) await page.screenshot({path:process.env.SQ_ACCOUNT_SHOTS+'/'+name+'.png'});};
   const frame=page.frameLocator('#sqSetup');
   const admin=page.locator('#sqAdminSignInOverlay');
-  const google=admin.getByText('Connect with Google');
+  const google=admin.getByText('Sign in with Google');
   try{
     await page.emulateMedia({reducedMotion:'reduce'});
     await ctx.route('**/auth/v1/**',async route=>{
@@ -72,10 +72,10 @@ const {randomUUID}=require('node:crypto');
       await fits(hub);
       assert.ok(await hub.evaluate(el=>el.clientHeight<=el.firstElementChild.offsetHeight+1),'Hub fits its contents');
     }
-    assert.deepEqual(await hub.locator('section button').allTextContents(),['Log in with Google']);
+    assert.deepEqual(await hub.locator('section button').allTextContents(),['Sign in with Google']);
     assert.equal(await hub.getByRole('link',{name:'Privacy policy'}).getAttribute('href'),'./privacy/');
     assert.equal(await page.evaluate(()=>localStorage.getItem('sq_device_id')||localStorage.getItem('sq_daily_logons')),null);
-    await hub.getByText('Log in with Google').click();
+    await hub.getByText('Sign in with Google').click();
     await page.locator('#sqAccount').getByText('Create new player',{exact:true}).waitFor();
     await fits(hub);
     await screenshot('studio-choose');

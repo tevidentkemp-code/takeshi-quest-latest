@@ -48,7 +48,7 @@
       const error=document.createElement('p');error.setAttribute('role','status');error.setAttribute('aria-live','polite');
       const cancel=document.createElement('button');cancel.className='btn sq-close';cancel.textContent='Cancel';
       const enter=document.createElement('button');enter.className='btn primary';enter.textContent='Sign in';
-      const google=document.createElement('button');google.className='btn primary sq-connect';google.textContent='Connect with Google';
+      const google=document.createElement('button');google.className='btn primary sq-connect';google.textContent='Sign in with Google';
       const fallback=document.createElement('button');fallback.className='btn sq-password';fallback.textContent='Use admin password';
       const privacy=document.createElement('a');
       privacy.className='sq-policy-link';privacy.textContent='Privacy policy';

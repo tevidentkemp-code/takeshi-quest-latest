@@ -374,13 +374,13 @@
         privacy.href = './privacy/';
         privacy.target = '_blank';
         privacy.rel = 'noopener noreferrer';
-        add(button('Log in with Google',google,true,'sq-connect'),privacy);
+        add(button('Sign in with Google',google,true,'sq-connect'),privacy);
       }
       return;
     }
     if (account?.needsGoogle) {
-      const {add} = screen('Player Hub','Use a verified Gmail or Google Workspace account.',close);
-      add(button('Switch Google account',google,true,'sq-connect'),button('Sign out',signOut,false,'sq-signout'));
+      const {add} = screen('Player Hub','Switch to a verified Gmail or Google Workspace account.',close);
+      add(button('Sign in with Google',google,true,'sq-connect'),button('Sign out',signOut,false,'sq-signout'));
       return;
     }
     if (account && !account.profile) return choose();

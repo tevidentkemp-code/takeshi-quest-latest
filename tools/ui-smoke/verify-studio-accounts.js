@@ -35,7 +35,7 @@ const {randomUUID} = require('node:crypto');
     const frame=page.frameLocator('#sqSetup');
     const action=name=>frame.locator('[data-action="'+name+'"]');
     await frame.getByRole('button',{name:'Player Hub'}).click();
-    await page.getByText('Log in with Google').waitFor();
+    await page.getByText('Sign in with Google').waitFor();
     await shot('studio-hub');
     await page.locator('#sqAccount').getByText('Close').click();
     await page.evaluate(p=>{window.SQ_PLAYER={...window.SQ_PLAYER,currentProfile:async()=>p};},primary);
