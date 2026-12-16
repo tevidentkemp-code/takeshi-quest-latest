@@ -4757,7 +4757,7 @@ async function showAddPlayerDialog(index,registrationUser){
       const refreshed = window.SQ_PLAYER.refresh();
       try {
         try{
-          const line = '🚨 NEW PLAYER | ' + [first, nickname].filter(Boolean).join(' + ');
+          const line = `🚨 NEW PLAYER | ${first}${nickname ? ` "${nickname}"` : ''}`;
           if (typeof window.__homeLivePrinterPersistLine === 'function') window.__homeLivePrinterPersistLine(line, 'new_player');
           else if (typeof window.__homeLivePrinterInjectLine === 'function') window.__homeLivePrinterInjectLine(line);
         }catch(_e){}
