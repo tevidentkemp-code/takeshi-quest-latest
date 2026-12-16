@@ -11048,7 +11048,7 @@ async function showAddPlayerDialog(index,registrationUser){
       const refreshed = window.SQ_PLAYER.refresh();
       try {
         try{
-          const line = `🚨 NEW PLAYER - ${fullName} - Welcome to Shateki Quest 🎯`;
+          const line = '🚨 NEW PLAYER | ' + [first, nickname].filter(Boolean).join(' + ');
           if (typeof window.__homeLivePrinterPersistLine === 'function') window.__homeLivePrinterPersistLine(line, 'new_player');
           else if (typeof window.__homeLivePrinterInjectLine === 'function') window.__homeLivePrinterInjectLine(line);
         }catch(_e){}
@@ -23761,7 +23761,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '3.09.00';
+  const RUNNING_VERSION = '3.09.01';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -24887,8 +24887,8 @@ if(hsBody){
       const lpBuildBeerAlertLine = (names) => {
         const list = (Array.isArray(names) ? names : []).map(n => String(n || '').trim()).filter(Boolean);
         if (!list.length) return '';
-        const quoted = list.map(n => `"${n}"`).join(', ');
-        return `( ALERT ) ${quoted} ${list.length === 1 ? 'scores' : 'score'} under 100 - GET THE BEERS IN!`;
+        const firstNames = list.map(name => name.split(/\s+/)[0]);
+        return `${firstNames.join(', ')} ${list.length === 1 ? 'scores' : 'score'} under 100 | 🍺 🍺 🍺`;
       };
       const lpIsClassicOfficialGame = (g) => {
         if (!g || g.event_kind) return false;
@@ -24934,6 +24934,8 @@ if(hsBody){
 
         const src = raw || buildFallback();
         if (raw && (/^\(\s*(CLA|TBO)\s+RESULT\s*\)\s*\/\s*/i.test(src) || /^(CLA|TBO)\s+RESULT\s*\/\s*/i.test(src))) return src.replace(/\s+/g, ' ').trim();
+
+        if (raw && g.event_kind === 'new_player' && raw.startsWith('🚨 NEW PLAYER | ')) return raw;
 
         // Expect legacy format: "DD/MM _ HH:MM _ rest"
         const m = src.match(/^(\d{2}\/\d{2})\s*[_\-–—]\s*(\d{2}:\d{2})\s*[_\-–—]\s*(.+)$/);
@@ -25081,6 +25083,7 @@ if(hsBody){
 
 	      const lpParseBeerAlertLine = (line) => {
 	        const text = String(line == null ? '' : line).replace(/\s+/g, ' ').trim();
+	        if (/ scores? under 100 \| 🍺 🍺 🍺$/.test(text)) return { label: '', copy: text, original: text };
 	        const m = text.match(/^\(\s*ALERT\s*\)\s*(.+)$/i);
 	        if (!m) return null;
 	        return { label: '( ALERT )', copy: String(m[1] || '').trim(), original: text };
@@ -25193,7 +25196,7 @@ if(hsBody){
 	        }
 	        if (alert) {
 	          el.setAttribute('aria-label', alert.original);
-	          lpAppendTextSpan(el, 'lp-alert-chip', alert.label);
+	          if (alert.label) lpAppendTextSpan(el, 'lp-alert-chip', alert.label);
 	          lpAppendTextSpan(el, 'lp-alert-copy', alert.copy);
 	          return;
 	        }
@@ -25311,7 +25314,7 @@ if(hsBody){
       const lpIsGamePBLine  = (line) => /^GAME PB\b/i.test(lpStripBang(line));
       const lpIsMatchResultLine = (line) => /^\(\s*(CLA|TBO)\s+RESULT\s*\)\s*\/\s*/i.test(String(line || '').replace(/\s+/g,' ').trim()) ||
         /^(CLA|TBO)\s+RESULT\s*\/\s*/i.test(String(line || '').replace(/\s+/g,' ').trim());
-      const lpIsBeerAlertLine = (line) => /^\(\s*ALERT\s*\)\s*/i.test(String(line || '').replace(/\s+/g,' ').trim());
+      const lpIsBeerAlertLine = (line) => !!lpParseBeerAlertLine(line);
       const lpIsAlertLine   = (line) => /^🚨\s*/.test(String(line || '').trim());
 
 	      const lpIsDateHdrLine = (line) => {
@@ -25886,7 +25889,7 @@ if(hsBody){
       } catch (_) {}
 
       // Allow other parts of the app to inject a one-off LIVE UPDATES line (e.g., NEW PLAYER)
-      // Usage: window.__homeLivePrinterInjectLine('🚨 NEW PLAYER - Name - Welcome...')
+      // Usage: window.__homeLivePrinterInjectLine('🚨 NEW PLAYER | First + Nickname')
       try{
         window.__homeLivePrinterInjectLine = (line) => {
           const st = window.__homeLivePrinterState;
@@ -26169,11 +26172,13 @@ if(hsBody){
                 const joined = p && (p.joinedAt || p.created_at || p.createdAt);
                 const ts = joined ? new Date(joined).getTime() : NaN;
                 if (!p || !p.name || !Number.isFinite(ts) || ts < cutoff) return null;
+                const first = String(p.first_name || '').trim() || String(p.name).trim().split(/\s+/)[0];
+                const nickname = String(p.nickname || '').trim();
                 return {
                   event_ts: new Date(ts).toISOString(),
                   event_id: 'player:' + String(p.id || p.name) + ':' + String(ts),
                   event_kind: 'new_player',
-                  line_text: '🚨 NEW PLAYER - ' + String(p.name).trim() + ' - Welcome to Shateki Quest 🎯'
+                  line_text: '🚨 NEW PLAYER | ' + [first, nickname].filter(Boolean).join(' + ')
                 };
               })
               .filter(Boolean)
