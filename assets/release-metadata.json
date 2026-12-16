@@ -5,11 +5,21 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.09.00",
-  "currentReleaseId": "ADMIN-PORTRAITS",
+  "currentVersion": "3.09.01",
+  "currentReleaseId": "VIDE-ALERTS",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.09.01",
+      "releaseId": "VIDE-ALERTS",
+      "date": "2026-12-16",
+      "title": "Shorter VIDE alerts",
+      "changes": [
+        "New player alerts show the first name and nickname when available.",
+        "Classic scores below 100 show first names and three beers."
+      ]
+    },
     {
       "version": "3.09.00",
       "releaseId": "ADMIN-PORTRAITS",

@@ -18,7 +18,7 @@ const guard = `        // Stats covers Home; keep prior derived records until it
 assert.equal(source.split(guard).length, 2, 'One bounded Home guard');
 const candidate = helper('lpBuildDerivedPrinterItems'), original = candidate.replace(guard, '');
 assert.notEqual(original, candidate);
-const helpers = ['lpCloudOK', 'lpIsTurboGame', 'lpIsPracticeGame', 'lpRoundKey', 'lpExtractDarts', 'lpCountSummary', 'lpRoundTotal', 'lpFetchRelevantMatchRows', 'lpBuildCompletedMatchResultItems', 'lpSync'].map(helper);
+const helpers = ['lpIsBeerScore', 'lpUnder100Names', 'lpBuildBeerAlertLine', 'lpIsClassicOfficialGame', 'lpBeerAlertLineForGame', 'lpCloudOK', 'lpIsTurboGame', 'lpIsPracticeGame', 'lpRoundKey', 'lpExtractDarts', 'lpCountSummary', 'lpRoundTotal', 'lpFetchRelevantMatchRows', 'lpBuildCompletedMatchResultItems', 'lpSync'].map(helper);
 const constants = source.match(/^      const LP_BUFFER = [\s\S]*?^      const LP_LOCAL_EVENT_KEY = .*?;/m)?.[0]; assert(constants);
 const pollStart = source.indexOf('        window.__homeLivePrinterInterval = setInterval(()=>{');
 const pollEnd = source.indexOf('        }, 1000);', pollStart) + '        }, 1000);'.length;
@@ -48,10 +48,10 @@ function environment({ control = false, parkedMatches = false, parkedAll = false
     sb:{ from(table) { assert.equal(table, 'matches'); const q = { select(columns) { assert.equal(columns,'id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)'); return q; }, in(field, ids) { calls.push({ source:'matches', field, ids:Array.from(ids), at:time.now }); return parkedMatches ? matches.promise : Promise.resolve({ data:[], error:null }); } }; return q; } },
     setInterval(callback, interval) { assert.equal(interval,1000); timer = callback; return 1; },
     lpEnsureRows(lines) { calls.push({ source:'render', lines:Array.from(lines) }); }, lpScrollStep() { calls.push({ source:'motion', at:time.now }); },
-    lpPlayerScoreText:(name,score)=>name + ' (' + score + ')', lpUnder100Names:()=>[], lpBeerAlertLineForGame:()=>'', lpFmtLine:item=>item.line_text || (/^CYCLE GAME \d+$/.test(String(item.winner_name||'')) ? item.winner_name : 'recent visible result'), lpCollapseRoundPBOverflow:lines=>lines, lpSig:item=>String(item.event_id || item.id || item.ts || item.event_ts || '')
+    lpPlayerScoreText:(name,score)=>name + ' (' + score + ')', lpFmtLine:item=>item.line_text || (/^CYCLE GAME \d+$/.test(String(item.winner_name||'')) ? item.winner_name : 'recent visible result'), lpCollapseRoundPBOverflow:lines=>lines, lpSig:item=>String(item.event_id || item.id || item.ts || item.event_ts || '')
   };
   if (cloudMissing) delete context.cloudFetchAllGamesAsLocal;
-  context.window = context; vm.createContext(context); vm.runInContext(constants + '\n' + helpers.join('\n') + '\n' + (control ? original : candidate) + '\n' + poll + '\nglobalThis.derived = lpBuildDerivedPrinterItems; globalThis.sync = lpSync;', context);
+  context.window = context; vm.createContext(context); vm.runInContext(constants + '\n' + helpers.join('\n') + '\n' + (control ? original : candidate) + '\n' + poll + '\nglobalThis.beer = lpBeerAlertLineForGame; globalThis.derived = lpBuildDerivedPrinterItems; globalThis.sync = lpSync;', context);
   return { context, state, time, calls, visible, all, matches, show:name=>visible.add('sq-player-stats-' + name), hide:name=>visible.delete('sq-player-stats-' + name), allCount:()=>allCalls, tick:async at=>{time.now=at;timer();await flush();}, derived:()=>context.derived(), sync:()=>context.sync(true) };
 }
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -98,6 +98,14 @@ await test('source failure and missing-source cache/error outputs remain capture
 await test('covered missing source is not marked fetched; later uncovered fallback stays original', async()=>{
   const e=environment({cloudMissing:true});e.show('content');assert.equal((await e.derived()).length,0);assert.equal(Object.hasOwn(e.state,'derivedFetchedAt'),false);e.hide('content');assert.equal((await e.derived()).length,0);assert.equal(e.state.derivedFetchedAt,e.time.now);return{};
 });
+await test('VIDE uses first names for Classic scores below 100 only', async()=>{
+  const {beer}=environment().context;
+  const game={players:[{name:'Alex Smith'},{name:'Sam Jones'}],totals:[99,100]};
+  assert.equal(beer(game),'Alex scores under 100 | 🍺 🍺 🍺');
+  assert.equal(beer({...game,totals:[99,90]}),'Alex, Sam score under 100 | 🍺 🍺 🍺');
+  assert.equal(beer({...game,isPractice:true}),'');
+  assert.equal(beer({...game,isTurbo:true}),'');
+});
 await test('the ticker fetches twenty saved games and retains all their contextual lines beyond thirty formatted slots', async()=>{
   const start=Date.parse('2026-10-03T22:00:00Z');
   const gameRows=Array.from({length:25},(_,i)=>({
@@ -105,7 +113,7 @@ await test('the ticker fetches twenty saved games and retains all their contextu
     mode:'turbo', isTurbo:true, players:[{name:'CYCLE GAME '+i},{name:'BETA'}],
     totals:[250,150], winner_score:250, line_text:'CYCLE GAME '+i
   }));
-  const e=environment({recentGames:gameRows,recentPlayers:[{id:'join-1',name:'NEWJOIN',created_at:'2026-10-02T18:00:00Z'}]});
+  const e=environment({recentGames:gameRows,recentPlayers:[{id:'join-1',name:'New Joiner',first_name:'New',nickname:'Ace',created_at:'2026-10-02T18:00:00Z'}]});
   e.state.derivedItems=gameRows.map((g,i)=>({event_ts:g.ts,event_kind:'round_pb',line_text:'CYCLE PB '+i}));
   e.state.derivedFetchedAt=e.time.now-1000;
   await e.sync();
@@ -114,7 +122,7 @@ await test('the ticker fetches twenty saved games and retains all their contextu
   assert.deepEqual(gameLines,Array.from({length:20},(_,i)=>'CYCLE GAME '+i));
   assert(lines.includes('CYCLE PB 19'));
   assert.equal(lines.includes('CYCLE PB 20'),false);
-  assert(lines.some(line=>line.includes('NEW PLAYER - NEWJOIN')),'the 30-day NEW PLAYER announcement must survive the separate 20-game cutoff');
+  assert(lines.includes('🚨 NEW PLAYER | New + Ace'),'the 30-day NEW PLAYER announcement must survive the separate 20-game cutoff');
   assert.equal(lines.includes('CYCLE GAME 20'),false);
   assert(lines.length>30,'all twenty games and record annotations must survive past thirty formatted lines');
   assert.equal(e.calls.find(call=>call.source==='visible')?.limit,30,'retain original shared fetch request size for independent tickers');
