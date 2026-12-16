@@ -5,11 +5,21 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.09.01",
-  "currentReleaseId": "VIDE-ALERTS",
+  "currentVersion": "3.09.02",
+  "currentReleaseId": "VIDE-NAMES",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.09.02",
+      "releaseId": "VIDE-NAMES",
+      "date": "2026-12-16",
+      "title": "First names on VIDE",
+      "changes": [
+        "New player alerts put the nickname in double quotes after the first name.",
+        "Result lines show first names alongside scores."
+      ]
+    },
     {
       "version": "3.09.01",
       "releaseId": "VIDE-ALERTS",
