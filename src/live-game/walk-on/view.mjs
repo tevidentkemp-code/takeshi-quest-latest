@@ -1,6 +1,7 @@
 // Declarative DOM for the live game. Player text is always inserted as text nodes.
 import { bands, band, boardState, impactBoard, labelFor } from "./board.mjs";
 import { targets } from "./snapshot.mjs";
+import { raceAxes, raceX, raceY } from "./race.mjs";
 const nameSize = (name) => Math.min(13, 57 / Math.max(1, name.length));
 const fragment = Symbol();
 const vectors = new Set(["svg", "title", "g", "path", "circle", "line"]);
@@ -428,14 +429,10 @@ function Table({ d }) {
   );
 }
 function Race({ d, action }) {
-  const scale = Math.max(80, Math.ceil(d.top / 40) * 40);
-  // Keep completed rounds in view during catch-up. Only the grid looks ahead.
-  const live = d.r + 1;
-  const latest = Math.max(live, ...d.rows.map((x) => x.totals.length - 1));
-  const end = Math.min(targets.length, latest + 6);
-  // Position data as percentages so the marker radius stays in screen pixels.
-  const px = (i) => 2 + (96 * i) / end + "%";
-  const py = (n) => 90 - (n / scale) * 80 + "%";
+  const { end, scale } = raceAxes(d);
+  const live = d.finished ? -1 : d.r + 1;
+  const px = (step) => raceX(step, end);
+  const py = (value) => raceY(value, scale);
   return h(
     "button",
     {
@@ -463,59 +460,83 @@ function Race({ d, action }) {
       h(Icon, { k: "chev" }),
     ),
     h(
-      "svg",
-      {
-        className: "chart",
-        "aria-hidden": "true",
-      },
-      Array.from({ length: end + 1 }, (_, i) =>
-        h("line", {
-          stroke: "#b0d4ff26",
-          strokeDasharray: "2 3",
-          x1: px(i),
-          x2: px(i),
-          y1: "7%",
-          y2: "92%",
-        }),
-      ),
-      [0, 1, 2, 3].map((i) => {
-        const y = py((i * scale) / 3);
-        return h("line", {
-          stroke: "#b0d4ff18",
-          x1: px(0),
-          x2: px(end),
-          y1: y,
-          y2: y,
-        });
-      }),
-      d.rows
-        .slice()
-        .reverse()
-        .map((x) =>
-          h(
-            "g",
-            { "data-runner": x.idx, fill: x.colour },
-            x.totals.slice(1).map((n, i) =>
-              h("line", {
-                stroke: x.colour,
-                strokeWidth: x.active ? 2.8 : 1.8,
-                x1: px(i),
-                y1: py(x.totals[i]),
-                x2: px(i + 1),
-                y2: py(n),
-              }),
-            ),
-            x.totals.map((n, i) =>
-              h("circle", {
-                cx: px(i),
-                cy: py(n),
-                r: i === x.totals.length - 1 ? 3.7 : 2.1,
-                stroke: "#050e21",
-                strokeWidth: ".9",
-              }),
-            ),
-          ),
+      "div",
+      { className: "racePlot", "aria-hidden": "true" },
+      h(
+        "div",
+        { className: "scaleLabels" },
+        Array.from({ length: scale / 50 + 1 }, (_, i) =>
+          h("span", { style: { bottom: (i * 5000) / scale + "%" } }, i * 50),
         ),
+      ),
+      h(
+        "svg",
+        { className: "chart" },
+        Array.from({ length: 3 * end + 1 }, (_, step) =>
+          h("line", {
+            className:
+              step === live * 3
+                ? "liveGuide"
+                : step % 3 === 0
+                  ? "visitGuide"
+                  : "dartGuide",
+            x1: px(step),
+            x2: px(step),
+            y1: 0,
+            y2: "100%",
+          }),
+        ),
+        Array.from({ length: scale / 25 + 1 }, (_, i) =>
+          h("line", {
+            className: i % 2 ? "minorGuide" : "majorGuide",
+            x1: 0,
+            x2: "100%",
+            y1: py(i * 25),
+            y2: py(i * 25),
+          }),
+        ),
+        d.rows
+          .slice()
+          .reverse()
+          .sort((a, b) => Number(a.active) - Number(b.active))
+          .map((x) => {
+            const last = x.totals.length - 1;
+            return h(
+              "g",
+              {
+                "data-runner": x.idx,
+                style: { "--ink": x.colour },
+                className: x.active ? "throwing" : "",
+              },
+              x.totals.slice(1).map((n, i) =>
+                h("line", {
+                  className: "trail",
+                  x1: px(i),
+                  y1: py(x.totals[i]),
+                  x2: px(i + 1),
+                  y2: py(n),
+                }),
+              ),
+              x.totals.map(
+                (n, i) =>
+                  i < last &&
+                  i % 3 === 0 &&
+                  h("circle", {
+                    className: "waypoint",
+                    cx: px(i),
+                    cy: py(n),
+                    r: 1.65,
+                  }),
+              ),
+              h("circle", {
+                className: "orb",
+                cx: px(last),
+                cy: py(x.v),
+                r: x.active ? 4.4 : 3.65,
+              }),
+            );
+          }),
+      ),
     ),
     h(
       "div",
@@ -524,7 +545,7 @@ function Race({ d, action }) {
         h(
           "span",
           {
-            style: { left: px(i) },
+            style: { left: px(i * 3) },
             "aria-current": i === live && !d.finished ? "step" : null,
           },
           x,

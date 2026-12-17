@@ -381,3 +381,197 @@ table.sq-table td.muted{ color: rgba(255,255,255,0.55); }
 .sq-menu106-modal .sq-menu106-close{min-height:44px;}
 .sq-menu106-modal .sq-menu106-head>div{min-width:0;overflow-wrap:anywhere;}
 .sq-menu106-modal .sq-menu106-ico svg{display:block;width:20px;height:20px;}
+
+/* In-game controls use the Studio sheet typography and angled action bar.
+   Leave the shared menu available to Home and the roster pickers. */
+body[data-page="game"] .modal-backdrop.sq-menu106-bd {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+}
+body[data-page="game"] .sq-menu106-bd > .modal.sq-menu106-modal {
+  --menu-edge: #ff9b36;
+  --menu-ice: #72dcff;
+  --menu-gap: clamp(5px, .83dvh, 9px);
+  box-sizing: border-box;
+  width: min(94vw, 476px) !important;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) !important;
+  padding: 0 clamp(10px, 3.2vw, 17px) 0 !important;
+  border: 1px solid #58789d !important;
+  border-radius: 10px !important;
+  background:
+    radial-gradient(ellipse 75% 22% at 9% 0, #86401d96, transparent),
+    radial-gradient(ellipse 80% 30% at 98% -7%, #125097b0, transparent),
+    linear-gradient(155deg, #142541, #0b192f 38%, #050e23 94%) !important;
+  box-shadow: inset 0 1px #c1e3ff44, 0 16px 48px #000b !important;
+  color: #f5f9ff;
+  font: 700 16px/1.15 SQAccountBody, sans-serif;
+}
+body[data-page="game"] .sq-menu106-bd .modal.sq-menu106-modal .sq-menu106-head {
+  flex: none;
+  margin: 0 0 var(--menu-gap);
+  padding: clamp(10px, 1.8dvh, 16px) 0 clamp(8px, 1.5dvh, 14px);
+  background:
+    linear-gradient(90deg, transparent, var(--menu-edge) 25%, white, var(--menu-ice) 78%, transparent) center bottom / 100% 1.5px no-repeat,
+    repeating-linear-gradient(114deg, transparent 0 9px, #9fcfff08 9px 12px);
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+body[data-page="game"] .sq-menu106-head::after {
+  display: none;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-title {
+  text-align: center;
+  color: #fff;
+  font: 800 clamp(24px, 8vw, 36px)/1.05 SQAccountDisplay, sans-serif;
+  transform: skewX(-11deg);
+  letter-spacing: .015em;
+  text-shadow: 0 2px 4px #02061a;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-sub {
+  text-align: center;
+  color: #c7ddfa;
+  margin-top: 4px;
+  font: 700 clamp(10px,2.7vw,12px)/1.15 SQAccountBody, sans-serif;
+  letter-spacing: .15em;
+}
+body[data-page="game"] .sq-menu106-modal :is(.sq-menu106-back, .sq-menu106-x) {
+  color: #e3f2ff;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  font: 400 30px/1 sans-serif;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-body {
+  gap: var(--menu-gap);
+  padding: 3px 2px 5px;
+  scrollbar-width: thin;
+  scrollbar-color: #5281ae99 transparent;
+}
+body[data-page="game"] .sq-menu106-modal button.sq-menu106-row:not(.sp2-row) {
+  --key: var(--menu-ice);
+  --tone: #143970;
+  flex: none;
+  border: 1px solid #375e8b;
+  border-radius: 5px;
+  padding: 0 12px 0 0;
+  gap: clamp(8px, 2.5vw, 13px);
+  grid-template-columns: clamp(44px, 13vw, 59px) minmax(0,1fr) 14px;
+  min-height: clamp(51px, 7.1dvh, 66px);
+  background: linear-gradient(110deg, #132f58, #0f254a 44%, #0a1b37);
+  box-shadow: inset 0 1px #80b7e519, 0 2px 3px #01081b55;
+  transition: border-color .14s, filter .14s;
+}
+body[data-page="game"] .sq-menu106-modal button.sq-menu106-row:is(.orange,.green) {
+  --key: #ffc075;
+  --tone: #64361c;
+}
+body[data-page="game"] .sq-menu106-modal button.sq-menu106-row:is(.danger,.red) {
+  --key: #ff859b;
+  --tone: #59192f;
+  border-color: #81324b;
+  background: linear-gradient(110deg, #411932, #1f172d);
+}
+body[data-page="game"] .sq-menu106-modal button.sq-menu106-row:not(.sp2-row)::before {
+  display: none;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-row .sq-menu106-ico {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding-right: 4px;
+  border: 0;
+  border-radius: 0;
+  color: var(--key);
+  background: linear-gradient(115deg, #ffffff0d, transparent 66%), var(--tone);
+  clip-path: polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  box-shadow: inset 3px 0 var(--key);
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-ico svg {
+  height: 22px;
+  width: 22px;
+}
+body[data-page="game"] .sq-menu106-row:not(.sp2-row) .sq-menu106-copy {
+  gap: 2px;
+  padding: 6px 0;
+}
+body[data-page="game"] .sq-menu106-row:not(.sp2-row) .sq-menu106-label {
+  font: 800 clamp(17px, 5vw, 22px)/1.1 SQAccountDisplay, sans-serif;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+  transform: skewX(-9deg);
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-row:not(.sp2-row) .sq-menu106-desc {
+  color: #b4cdee;
+  text-transform: none;
+  font: 700 clamp(12px, 3.25vw, 15px)/1.18 SQAccountBody, sans-serif;
+  letter-spacing: .015em;
+  white-space: normal;
+}
+body[data-page="game"] .sq-menu106-modal:not(.sq-add-player-modal) .sq-menu106-row.sp2-row {
+  background: linear-gradient(110deg, #132f58, #0a1b37);
+  border-color: #375e8b;
+  border-radius: 5px;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-row.sp2-row .sq-menu106-label {
+  font-family: SQAccountBody, sans-serif;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-chev {
+  color: var(--key,#9ccfff);
+  font: 700 22px/1 SQAccountBody, sans-serif;
+}
+body[data-page="game"] .sq-menu106-modal .sq-menu106-footer {
+  flex: none;
+  margin-top: 0;
+  padding: clamp(8px,1.5dvh,14px) 10px clamp(12px,2dvh,18px);
+  border-top: 1px solid #43628b88;
+}
+body[data-page="game"] .sq-menu106-modal button.sq-menu106-close {
+  width: 100%;
+  min-height: clamp(44px,6dvh,56px);
+  background:
+    repeating-linear-gradient(90deg,#ffeabb4a 0 2px, transparent 2px 4px) left / 16px 100% no-repeat,
+    repeating-linear-gradient(90deg,#a331101f 0 2px, transparent 2px 4px) right / 16px 100% no-repeat,
+    linear-gradient(108deg,#ff791e,#ffb34c 52%,#ff8122);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 2px #ffe4a4,inset 0 -2px #ff9f31,0 3px #aa3409,0 5px 18px #ff62032e;
+  transform: skewX(-11deg);
+  color: #0e1327;
+  font: 800 clamp(20px,6vw,26px)/1 SQAccountDisplay, sans-serif;
+  letter-spacing: .02em;
+}
+body[data-page="game"] .sq-menu106-modal button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+body[data-page="game"] .sq-menu106-modal button:is(:active,:focus-visible):not(:disabled,.sp2-row) {
+  filter: brightness(1.2);
+  border-color: var(--key,#99e4ff);
+}
+body[data-page="game"] .sq-menu106-modal .sq-season-file {
+  border-radius: 6px;
+  background: #08172e;
+  border-color: #355179;
+  font: 700 15px/1.2 SQAccountBody, sans-serif;
+}
+body[data-page="game"] .sq-menu106-modal .sq-season-file button {
+  border-radius: 4px;
+  border-color: #5380b2;
+  background: #163661;
+  color: white;
+  font-family: SQAccountBody, sans-serif;
+}
+body[data-page="game"] .sq-menu106-modal .sq-season-motion {
+  font: 700 15px/1.2 SQAccountBody, sans-serif;
+  color: #c8def9;
+}
+body[data-page="game"] .sq-menu106-modal .sq-season-motion select {
+  background: #102444;
+  border-color: #4c749d;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="game"] .sq-menu106-modal button.sq-menu106-row:not(.sp2-row) {
+    transition: none;
+  }
+}
