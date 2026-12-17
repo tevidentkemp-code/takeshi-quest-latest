@@ -1,0 +1,205 @@
+@font-face {
+  font-family: SqWalkBody;
+  src: url("../setup/body.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: SqWalkDisplay;
+  src: url("../setup/display.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+#sqWalkOn:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  background: #030917;
+  isolation: isolate;
+  z-index: 99999;
+  padding-top: env(safe-area-inset-top, 0px);
+  container-type: size;
+}
+body.sq-walk-on[data-page="game"] #sqWalkOn > button {
+  color: #eff7ff !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+body.sq-walk-on #sqWalkOn > button.muted {
+  color: #acc5ec !important;
+}
+body.sq-walk-on[data-page="game"] #sqWalkOn button:focus-visible {
+  outline: 2px solid white !important;
+  outline-offset: -3px;
+}
+body.sq-walk-on.livev2-on[data-page="game"] #padBar {
+  background: #030917 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  border-top-color: transparent !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtPadWrap
+  button {
+  border-radius: 9px !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtX3 {
+  font:
+    800 22px/1.25 SqWalkDisplay,
+    sans-serif !important;
+  background: linear-gradient(155deg, #842339, #390c1d) !important;
+  color: #ffe6ee !important;
+  border-color: #ff526f !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtScoreRow
+  button {
+  font:
+    800 clamp(24px, 3.7vh, 37px)/1 SqWalkDisplay,
+    sans-serif !important;
+  color: white !important;
+  box-shadow:
+    inset 0 -3px #04091b47,
+    inset 0 1px #ffffff7d !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtScoreRow
+  [data-score-label="Single"] {
+  background: linear-gradient(125deg, #ff8c1c, #ffbc52) !important;
+  color: #201001 !important;
+  border-color: #ffe2af !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtScoreRow
+  [data-score-label="Double"] {
+  background: linear-gradient(125deg, #1258cc, #118ffa) !important;
+  border-color: #76c7ff !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtScoreRow
+  [data-score-label="Treble"] {
+  background: linear-gradient(125deg, #006346, #079e7c) !important;
+  border-color: #51e5ae !important;
+}
+body.sq-walk-on.livev2-on[data-page="game"]
+  #padBar:not(.sq-bounce-out-flash)
+  #pad
+  .dtActBtn {
+  background: linear-gradient(145deg, #182f53, #0c1a33) !important;
+  border-color: #506d99 !important;
+}
+body.sq-walk-on #pad .dtActBtn .dtLbl {
+  color: #f7faff !important;
+}
+body.sq-walk-on #pad button:focus-visible {
+  outline: 3px solid white !important;
+  outline-offset: -4px;
+}
+body.sq-walk-on[data-page="game"] :is(#cloudStatus, #cloudStatusPill) {
+  top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+  right: 5px !important;
+  transform: scale(0.72);
+  pointer-events: none;
+}
+body.livev2-on[data-page="game"] #sqDmdTopBar:has(#sqReturnToLive) {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+body.livev2-on[data-page="game"] #sqDmdTopBar:has(#sqReturnToLive) #sqDmdWrap {
+  min-width: 0;
+  flex: 1;
+}
+#sqReturnToLive {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  border: 1px solid #7be0ff;
+  border-radius: 6px;
+  background: #0b2857;
+  color: white;
+  height: 44px;
+  min-width: 60px;
+  font:
+    800 18px SqWalkDisplay,
+    sans-serif;
+  text-transform: uppercase;
+}
+/* Give the final throw and the winner a clear camera window. The original
+   results controls remain live throughout and keep their own scroll area. */
+body.sq-walk-on .sq-walk-result:has(.sq-pg-result:not([hidden])) {
+  --above: min(34dvh, calc(100dvh - 390px));
+  box-sizing: border-box !important;
+  padding-top: max(var(--above), 120px) !important;
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--above) - 8px),
+    #020712bf var(--above)
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.sq-walk-on
+  .sq-walk-result:has(.sq-pg-result:not([hidden]))
+  .modal-gamecomplete {
+  max-height: calc(100dvh - max(var(--above), 120px) - 22px) !important;
+}
+@media (max-height: 735px) {
+  body.sq-walk-on
+    .sq-walk-result
+    .modal-gamecomplete
+    .gc-arcade-shell:has(.sq-pg-result:not([hidden])) {
+    min-height: 0 !important;
+    padding: 22px 16px 10px !important;
+  }
+  body.sq-walk-on
+    .sq-walk-result
+    .gc-arcade-shell
+    .gc-arcade-content
+    .gc-winnerName {
+    min-height: 58px !important;
+    margin-bottom: 8px;
+  }
+  body.sq-walk-on .sq-walk-result .gc-arcade-shell .gc-arcade-visual {
+    height: 88px !important;
+    top: 52px !important;
+  }
+}
+body.sq-walk-on
+  .sq-walk-result
+  .gc-arcade-content
+  .gc-winnerName
+  .sq-pg-mainname {
+  font-size: clamp(16px, 4.55vw, 28px);
+}
+@media (max-height: 680px) {
+  body.sq-walk-on
+    .sq-walk-result
+    .gc-arcade-shell:has(.sq-pg-result:not([hidden]))
+    .gc-statRow {
+    min-height: 28px !important;
+    padding-block: 3px !important;
+  }
+  body.sq-walk-on
+    .sq-walk-result
+    .gc-arcade-shell:has(.sq-pg-result:not([hidden]))
+    .sq-pg-nav {
+    padding-block: 6px !important;
+    margin-top: 6px !important;
+  }
+}

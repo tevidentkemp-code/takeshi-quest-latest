@@ -170,14 +170,14 @@ fs.mkdirSync(out, { recursive: true });
     await page.evaluate(() => { for (let n = 0; n < 6 && !(state.currentRound === 13 && state.currentPlayer === 1 && state.currentDart === 2); n++) recordThrow({ kind: 'B', bull: 'Inner' }); if (state.currentRound !== 13 || state.currentPlayer !== 1 || state.currentDart !== 2) throw Error('Final Bull fixture failed'); });
     await begin('accepted-final-bull'); await hold(); await page.waitForFunction(() => state.finished === true); r = await read(); committedBO(r); assert(r.after.finished, 'final dart completes game'); await page.screenshot({ path: path.join(out, 'accepted-final-bull.png') });
 
-    await page.locator('[data-action="gcClose"]').click(); await page.locator('#settingsBtnGame').click(); await page.locator('.sq-menu106-row').filter({ hasText: 'End Match' }).click(); await page.locator('.sq-confirm-bd .sq-endmatch-yes').click();
+    await page.locator('[data-action="gcClose"]').click(); await page.locator('#v2QuickMenu').click(); await page.locator('.sq-menu106-row').filter({ hasText: 'End Match' }).click(); await page.locator('.sq-confirm-bd .sq-endmatch-yes').click();
     await page.waitForFunction(() => document.body.dataset.page === 'details' && state.history.length === 0);
     assert.equal(await page.evaluate(() => document.body.dataset.page), 'details'); assert.equal(await page.evaluate(() => state.history.length), 0); assert.equal(await page.evaluate(() => window.__sqDmdV2.snapshot().queue.some(m => m.bounceOut) || !!window.__sqDmdV2.snapshot().active?.bounceOut), false);
 
     // A fresh ordinary match gives the real pre-threshold End Match path a clean
     // cursor. The mouse remains down while actual keyboard controls navigate.
     await H.toMatchCard(page); await H.addGuests(page, ['AUDIT ALPHA', 'AUDIT BETA']); await H.startMatch(page, 3);
-    await begin('navigation-before-threshold'); await press(); await page.waitForTimeout(30); await page.locator('#settingsBtnGame').focus(); await page.keyboard.press('Enter');
+    await begin('navigation-before-threshold'); await press(); await page.waitForTimeout(30); await page.locator('#v2QuickMenu').focus(); await page.keyboard.press('Enter');
     const end = page.locator('.sq-menu106-row').filter({ hasText: 'End Match' }); await end.waitFor({ state: 'visible' }); await end.focus(); await page.keyboard.press('Enter'); const yes = page.locator('.sq-confirm-bd .sq-endmatch-yes'); await yes.waitFor({ state: 'visible' }); await yes.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(550); await page.mouse.up(); r = await read();
     const confirmed = r.events.find(e => e.type === 'click' && e.text === 'YES').at, down = r.events.find(e => e.type === 'pointerdown').at; r.navConfirmMs = confirmed - down; assert(r.navConfirmMs < 360, 'navigation genuinely completed before hold threshold');
     assert.equal(r.after.page, 'details'); assert.equal(r.after.history, 0); assert.equal(r.records.length, 0, 'cancelled navigation makes no late scoring call'); assert.equal(r.emits.filter(e => e.event.kind === 'BOUNCE_OUT').length, 0); assert.equal(boFrames(r).length, 0); await page.screenshot({ path: path.join(out, 'after-navigation.png') });

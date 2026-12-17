@@ -127,6 +127,9 @@ function assertStateParity(snapshot, label){
     await H.startMatch(page);
     await page.waitForSelector('#liveV2Panel:not([hidden])');
 
+    // Open the detailed card through the broadcast before checking its rail and rows.
+    await page.locator('#sqWalkOn .onDeck button').click();
+    await page.waitForSelector('#sqReturnToLive');
     const narrow = await layout(page, 320, 844);
     await capture(page, 'responsive-320');
     // SC-065 supersedes the narrow two-row exception with three completed rows.

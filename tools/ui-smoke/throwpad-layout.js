@@ -28,7 +28,7 @@ async function inspectLayout(page) {
       if (controls[i - 1].getBoundingClientRect().right > controls[i].getBoundingClientRect().left)
         problems.push('overlapping action buttons');
     }
-    const rail = document.querySelector('#liveV2Panel .v2QuickRail');
+    const rail = document.querySelector('#sqWalkOn:not([hidden])') || document.querySelector('#liveV2Panel .v2QuickRail');
     const railButtons = rail ? [...rail.querySelectorAll('.v2QuickBtn')] : [];
     const railIds = railButtons.map(b => b.id).join(',');
     if (railIds !== 'v2QuickMenu,v2QuickTv,v2QuickSound') problems.push('quick rail controls: ' + railIds);

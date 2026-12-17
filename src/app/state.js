@@ -679,6 +679,7 @@ function openGameCompleteDialog() {
 
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  try { window.SQWalkOn?.complete(overlay); } catch {}
 
   // Two-step: the MATCH COMPLETE hero has a NEXT button that reveals a
   // separate animated XP / Rewards screen, which then shows NEXT GAME / END.

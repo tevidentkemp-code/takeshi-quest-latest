@@ -47,7 +47,7 @@ const H = require('./harness');
         await H.toMatchCard(page);
         await H.addGuests(page,['VIS NAV ALPHA','VIS NAV BETA']);
         await H.startMatch(page);
-        await page.locator('#settingsBtnGame').tap();
+        await page.locator('#v2QuickMenu').tap();
         await page.locator('.sq-menu106-bd button').filter({hasText:/End Match/}).tap();
         await page.locator('.sq-confirm-bd .sq-endmatch-yes').tap();
         await page.waitForFunction(()=>document.body.dataset.page==='details');

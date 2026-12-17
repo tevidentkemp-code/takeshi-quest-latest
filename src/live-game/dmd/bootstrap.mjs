@@ -64,3 +64,6 @@ if (document.readyState === 'loading') {
 }
 
 export { backendReady, boot };
+
+// Optional presentation layer. The scorer remains usable on a failed load.
+if (typeof document !== 'undefined') import('../walk-on/live.mjs').catch(error => console.warn('[Walk-On] Scorecard retained.',error));

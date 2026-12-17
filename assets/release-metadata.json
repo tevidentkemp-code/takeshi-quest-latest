@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.09.02",
-  "currentReleaseId": "VIDE-NAMES",
+  "currentVersion": "3.10.00",
+  "currentReleaseId": "WALK-ON-HD",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.10.00",
+      "releaseId": "WALK-ON-HD",
+      "date": "2026-12-17",
+      "title": "Walk-On HD for Classic Match Play",
+      "changes": [
+        "The live dartboard lights up each scoring bed before the score appears. Tap the banner to switch to LED stats.",
+        "See the last four rounds, live averages and the race for the lead. Three dots mark players waiting to throw.",
+        "Tap Scorecard for full round history. The winner celebrates in the board area."
+      ]
+    },
     {
       "version": "3.09.02",
       "releaseId": "VIDE-NAMES",

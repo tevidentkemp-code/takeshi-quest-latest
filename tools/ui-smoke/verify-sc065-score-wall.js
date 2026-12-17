@@ -203,6 +203,11 @@ async function seed(page, count, round = 10, mode = 'match') {
     throw error;
   }
   if(observeCold)await finishColdFixtureDiagnostic(page,'loader ready');
+  // Measure the visible scorecard, including the real navigation from Classic.
+  if(mode==='match' && count>1){
+    await page.locator('#sqWalkOn .onDeck button').click();
+    await page.waitForSelector('#sqReturnToLive');
+  }
   await page.evaluate(r=>{let guard=0;while(state.currentRound<r && guard++<200) recordThrow({kind:'S',number:ROUNDS[state.currentRound].target});}, round);
   await rest(page,round);
   console.log('SC065 native yield trace '+JSON.stringify(await page.evaluate(()=>({yields:window.__sqSc065YieldTrace}))));
