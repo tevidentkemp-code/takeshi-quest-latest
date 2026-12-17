@@ -5,11 +5,22 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.10.00",
-  "currentReleaseId": "WALK-ON-HD",
+  "currentVersion": "3.10.01",
+  "currentReleaseId": "WALK-ON-RACE",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.10.01",
+      "releaseId": "WALK-ON-RACE",
+      "date": "2026-12-17",
+      "title": "More room for Game Race",
+      "changes": [
+        "The taller graph keeps your scores in view and shows the next six rounds, up to Bull.",
+        "Open Scorecard from the Game Menu or tap Game Race to see every round.",
+        "The LED dots now sit in the top right of the board. The scoring buttons sit slightly lower."
+      ]
+    },
     {
       "version": "3.10.00",
       "releaseId": "WALK-ON-HD",

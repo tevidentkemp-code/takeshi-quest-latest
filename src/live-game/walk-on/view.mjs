@@ -1,17 +1,9 @@
 // Declarative DOM for the live game. Player text is always inserted as text nodes.
 import { bands, band, boardState, impactBoard, labelFor } from "./board.mjs";
-import { full, targets } from "./snapshot.mjs";
+import { targets } from "./snapshot.mjs";
 const nameSize = (name) => Math.min(13, 57 / Math.max(1, name.length));
 const fragment = Symbol();
-const vectors = new Set([
-  "svg",
-  "title",
-  "g",
-  "path",
-  "circle",
-  "ellipse",
-  "polyline",
-]);
+const vectors = new Set(["svg", "title", "g", "path", "circle", "line"]);
 function h(tag, attrs, ...children) {
   if (typeof tag === "function") return tag(attrs || {});
   const svg = vectors.has(tag);
@@ -341,10 +333,7 @@ export function talkingPoint(d) {
   }
   const other = Math.max(...d.rows.filter((x) => !x.active).map((x) => x.v));
   const margin = d.active.v - other;
-  if (!d.top)
-    return d.r === 0
-      ? ["Game " + d.game, "Opening round"]
-      : ["Game " + d.game, "Level scores"];
+  if (!d.top) return d.r === 0 ? ["10s", "Opening round"] : [0, "Level scores"];
   if (!margin) return [d.top, "Level at the top"];
   if (margin > 0) return [d.active.name, "Leads by " + margin];
   const shots =
@@ -440,9 +429,13 @@ function Table({ d }) {
 }
 function Race({ d, action }) {
   const scale = Math.max(80, Math.ceil(d.top / 40) * 40);
-  const end = Math.max(4, ...d.rows.map((x) => x.totals.length - 1));
-  const px = (i) => 6 + i * (338 / end),
-    py = (n) => 67 - (n / scale) * 60;
+  // Keep completed rounds in view during catch-up. Only the grid looks ahead.
+  const live = d.r + 1;
+  const latest = Math.max(live, ...d.rows.map((x) => x.totals.length - 1));
+  const end = Math.min(targets.length, latest + 6);
+  // Position data as percentages so the marker radius stays in screen pixels.
+  const px = (i) => 2 + (96 * i) / end + "%";
+  const py = (n) => 90 - (n / scale) * 80 + "%";
   return h(
     "button",
     {
@@ -473,20 +466,28 @@ function Race({ d, action }) {
       "svg",
       {
         className: "chart",
-        viewBox: "0 0 350 74",
-        preserveAspectRatio: "none",
         "aria-hidden": "true",
       },
       Array.from({ length: end + 1 }, (_, i) =>
-        h("path", {
+        h("line", {
           stroke: "#b0d4ff26",
           strokeDasharray: "2 3",
-          d: "M" + px(i) + ",5v63",
+          x1: px(i),
+          x2: px(i),
+          y1: "7%",
+          y2: "92%",
         }),
       ),
-      [7, 27, 47, 67].map((y) =>
-        h("path", { stroke: "#b0d4ff18", d: "M6," + y + "H344" }),
-      ),
+      [0, 1, 2, 3].map((i) => {
+        const y = py((i * scale) / 3);
+        return h("line", {
+          stroke: "#b0d4ff18",
+          x1: px(0),
+          x2: px(end),
+          y1: y,
+          y2: y,
+        });
+      }),
       d.rows
         .slice()
         .reverse()
@@ -494,19 +495,21 @@ function Race({ d, action }) {
           h(
             "g",
             { "data-runner": x.idx, fill: x.colour },
-            h("polyline", {
-              fill: "none",
-              stroke: x.colour,
-              strokeWidth: x.active ? 2.8 : 1.8,
-              strokeLinejoin: "round",
-              points: x.totals.map((n, i) => px(i) + "," + py(n)).join(" "),
-            }),
+            x.totals.slice(1).map((n, i) =>
+              h("line", {
+                stroke: x.colour,
+                strokeWidth: x.active ? 2.8 : 1.8,
+                x1: px(i),
+                y1: py(x.totals[i]),
+                x2: px(i + 1),
+                y2: py(n),
+              }),
+            ),
             x.totals.map((n, i) =>
-              h("ellipse", {
+              h("circle", {
                 cx: px(i),
                 cy: py(n),
-                rx: i === x.totals.length - 1 ? 3.7 : 2.1,
-                ry: i === x.totals.length - 1 ? 3.7 : 2.1,
+                r: i === x.totals.length - 1 ? 3.7 : 2.1,
                 stroke: "#050e21",
                 strokeWidth: ".9",
               }),
@@ -517,58 +520,16 @@ function Race({ d, action }) {
     h(
       "div",
       { className: "axis" },
-      ["0", ...targets.slice(0, end)].map((x) => h("span", null, x)),
-    ),
-  );
-}
-function Deck({ d, action }) {
-  return h(
-    "div",
-    { className: "onDeck" },
-    d.finished
-      ? h(
-          fragment,
-          null,
-          h("span", null, "Classic"),
-          h("span", null, "14 rounds"),
-        )
-      : h(
-          fragment,
-          null,
-          h(
-            "span",
-            null,
-            d.pending
-              ? "Return \xB7 " + d.pending
-              : d.catchUp
-                ? "Catch-up"
-                : d.r === 13 && d.p === d.rows.length - 1
-                  ? "Final visit"
-                  : "Up next",
-            " ",
-            h(
-              "b",
-              null,
-              !d.pending && !d.catchUp && (d.p < d.rows.length - 1 || d.r < 13)
-                ? d.next.name
-                : "",
-            ),
-          ),
-          h(
-            "span",
-            null,
-            d.r === 13
-              ? "Bull"
-              : d.p === d.rows.length - 1
-                ? "Next target  " + full[d.r + 1]
-                : "Dart  " + (d.i + 1) + " / 3",
-          ),
+      ["0", ...targets.slice(0, end)].map((x, i) =>
+        h(
+          "span",
+          {
+            style: { left: px(i) },
+            "aria-current": i === live && !d.finished ? "step" : null,
+          },
+          x,
         ),
-    h(
-      "button",
-      { onClick: () => action("Scores") },
-      "Scorecard ",
-      h(Icon, { k: "chev" }),
+      ),
     ),
   );
 }
@@ -801,39 +762,6 @@ function Broadcast({ d, op, reduced, matrix, toggle, point, cue, past }) {
     },
     h(
       "div",
-      { className: "meta" },
-      h(
-        "span",
-        null,
-        "Classic ",
-        h("i", null),
-        " Game ",
-        d.game,
-        d.firstTo > 1 ? "  /  FT" + d.firstTo : "",
-      ),
-      h("span", { className: "ledSwitch" }, h("em", null), "LED"),
-      h(
-        "span",
-        { className: "roundLabel" },
-        "Round ",
-        h("b", null, d.r + 1),
-        " / 14",
-      ),
-      h(
-        "span",
-        { className: "track" },
-        h("i", {
-          style: {
-            width:
-              (d.finished
-                ? 100
-                : ((d.r + (d.p + d.i / 3) / d.rows.length) / 14) * 100) + "%",
-          },
-        }),
-      ),
-    ),
-    h(
-      "div",
       { className: "flightStage" },
       h("div", { className: "atmo" }),
       h("div", { className: "streaks" }),
@@ -905,6 +833,11 @@ function Broadcast({ d, op, reduced, matrix, toggle, point, cue, past }) {
       cue.life > 0 && !reduced && h(Result, { cue: past, matrix, past: true }),
       h(Result, { cue, matrix }),
       h("div", { className: "scoreEdge" }),
+      h(
+        "span",
+        { className: "ledSwitch", "aria-hidden": "true" },
+        h("i", null),
+      ),
       h(
         "div",
         {
@@ -1039,7 +972,6 @@ export function render(d, op, cue, past, point, matrix, reduced, action) {
         }),
       ),
       h("main", null, h(Table, { d }), h(Race, { d, action })),
-      h(Deck, { d, action }),
     ),
   );
   const winner = article.querySelector(".winnerPortrait");

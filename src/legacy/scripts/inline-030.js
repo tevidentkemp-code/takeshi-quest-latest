@@ -390,6 +390,7 @@
     var m=openModalShell('Game Menu','Live game controls');
     // Safe / frequently-used actions first.
     addRow(m.body,{ico:'stats',label:'Stats',desc:'Race, game & match stats',cls:'blue',onClick:function(){m.close(); window.openStatsHubDialog();}});
+    if(window.SQWalkOn?.canShowScorecard) addRow(m.body,{ico:'table',label:'Scorecard',desc:'Round history & averages',cls:'blue',onClick:function(){m.close(); window.SQWalkOn.showScorecard();}});
     var __tvOn=false; try{ __tvOn=!!(window.__sqTvModeIsActive&&window.__sqTvModeIsActive()); }catch(_){ }
     addRow(m.body,{ico:'tv',label:'TV Mode (Beta)'+(__tvOn?' • ON':''),desc:'16:9 big-screen live view',cls:(__tvOn?'orange':''),onClick:function(){
       m.close();

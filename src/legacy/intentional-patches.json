@@ -78,10 +78,10 @@
     {
       "file": "src/legacy/scripts/inline-030.js",
       "originalSha256": "61b73c53decc19c753e284ff1212c031af3017eaf079a2583b2131dafa1d86cf",
-      "sha256": "b38c9b1bd814e36dcd903991b4aa8f340aba514e61532e4480ab9344affa53d0",
-      "bytes": 28984,
-      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY + SECONDARY-SCORER",
-      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control. Add secondary phone pairing to the live menu and revoke it on reset.",
+      "sha256": "bd4161fe2f4e0f1a31cf46057f8a89f706d6742787192835826b4e3e79e2a968",
+      "bytes": 29181,
+      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY + SECONDARY-SCORER + WALK-ON-RACE",
+      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control. Add secondary phone pairing to the live menu and revoke it on reset. Walk-On adds a Game Menu shortcut to the existing Classic scorecard.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {

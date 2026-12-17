@@ -142,16 +142,15 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
     sheen = get(".target i"),
     shots = all(".ticket .shots span"),
     visit = get(".visit strong"),
-    round = get(".roundLabel"),
+    led = get(".ledSwitch"),
     live = get(".top b i"),
     who = op === "Undo" ? d.p : d.prev?.player,
     row = all(".table > div:not(.tableHead)")[who],
     total = row?.querySelector(".points strong"),
     cell = row?.querySelector(".now"),
-    runner = get('[data-runner="' + who + '"] ellipse:last-child'),
+    runner = get('[data-runner="' + who + '"] circle:last-child'),
     key = get('[data-key="' + (op === "BounceOut" ? "Miss" : op) + '"]'),
-    next = get(".table > .hot"),
-    deck = get(".onDeck b");
+    next = get(".table > .hot");
   const departed = get(".departed"),
     oldInk = departed?.querySelector(".signal"),
     oldSwing = departed?.querySelector(".impact");
@@ -166,7 +165,7 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
   const length =
     win && !reduced ? Math.max(current.length, winAt + 158) : current.length;
   const newlyFilled = op === "Undo" ? d.i : c.hand ? 0 : d.i - 1;
-  const affected = [total, runner, cell, key, deck, next, live].filter(Boolean);
+  const affected = [total, runner, cell, key, next, live].filter(Boolean);
   const priorAge = d.from?.age || 0;
   const rolling = !!oldNumber;
   const reverse = op === "Undo" ? -1 : 1;
@@ -268,8 +267,10 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
         tr(oldInk, xy(-8 * (1 - priorExposure)));
       } else fade(departed, priorExposure);
     }
+    const exposed = 1 - Math.max(coverage, prevCover * priorExposure);
+    fade(led, exposed);
     if (matrix) {
-      fade(statBox, 1 - Math.max(coverage, prevCover * priorExposure));
+      fade(statBox, exposed);
       const k = reduced || stats.length === 1 ? 0 : (active ? t : f) % 522;
       stats.forEach((el, i) => {
         const a = (k + 522 - i * 174) % 522,
@@ -361,7 +362,6 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
               bell(rollAt, rolling ? 8 : 0, rolling ? 24 : 16)) +
           ")",
       );
-      tr(round, xy(0, rolling ? 38 * (1 - out(rollAt, 0, 16)) : 0));
       tr(visit, "skewX(-10deg) scale(" + (1 + bell(t, 0, 14) * 0.11) + ")");
       shots.forEach((el, i) => {
         const shift = hand ? 1 - out(t, 0, 9 + i * 3) : 0;
@@ -397,7 +397,6 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
           set(live, "transform", "scale(" + (1 + 0.45 * bump) + ")");
           if (hand) {
             set(next, "boxShadow", "inset " + (3 + 5 * p) + "px 0 #87eeff");
-            tr(deck, xy(8 * p));
           }
         } else reset();
       }

@@ -139,7 +139,6 @@ export function snapshot(s, feed) {
     active: rows[p],
     next: rows[(p + 1) % rows.length],
     game: s.match.gameNumber || 1,
-    firstTo: s.match.targetWins || 1,
     finished: s.finished,
     decided,
     target: full[r],

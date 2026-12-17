@@ -39,6 +39,10 @@ body.sq-walk-on.livev2-on[data-page="game"] #padBar {
   backdrop-filter: none !important;
   border-top-color: transparent !important;
 }
+/* The outer bar already reserves the device's bottom safe area. */
+body.sq-walk-on.livev2-on[data-page="game"] #padBar .pad-inner {
+  padding-bottom: 2px !important;
+}
 body.sq-walk-on.livev2-on[data-page="game"]
   #padBar:not(.sq-bounce-out-flash)
   #pad
