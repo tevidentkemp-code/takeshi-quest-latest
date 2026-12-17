@@ -18,7 +18,7 @@ const guard = `        // Stats covers Home; keep prior derived records until it
 assert.equal(source.split(guard).length, 2, 'One bounded Home guard');
 const candidate = helper('lpBuildDerivedPrinterItems'), original = candidate.replace(guard, '');
 assert.notEqual(original, candidate);
-const helpers = ['lpIsBeerScore', 'lpUnder100Names', 'lpBuildBeerAlertLine', 'lpIsClassicOfficialGame', 'lpBeerAlertLineForGame', 'lpCloudOK', 'lpIsTurboGame', 'lpIsPracticeGame', 'lpRoundKey', 'lpExtractDarts', 'lpCountSummary', 'lpRoundTotal', 'lpFetchRelevantMatchRows', 'lpBuildCompletedMatchResultItems', 'lpSync'].map(helper);
+const helpers = ['lpPlayerScoreText', 'lpCompactRoundResult', 'lpIsBeerScore', 'lpUnder100Names', 'lpBuildBeerAlertLine', 'lpIsClassicOfficialGame', 'lpBeerAlertLineForGame', 'lpCloudOK', 'lpIsTurboGame', 'lpIsPracticeGame', 'lpRoundKey', 'lpExtractDarts', 'lpCountSummary', 'lpRoundTotal', 'lpFetchRelevantMatchRows', 'lpBuildCompletedMatchResultItems', 'lpSync'].map(helper);
 const constants = source.match(/^      const LP_BUFFER = [\s\S]*?^      const LP_LOCAL_EVENT_KEY = .*?;/m)?.[0]; assert(constants);
 const pollStart = source.indexOf('        window.__homeLivePrinterInterval = setInterval(()=>{');
 const pollEnd = source.indexOf('        }, 1000);', pollStart) + '        }, 1000);'.length;
@@ -48,7 +48,7 @@ function environment({ control = false, parkedMatches = false, parkedAll = false
     sb:{ from(table) { assert.equal(table, 'matches'); const q = { select(columns) { assert.equal(columns,'id,created_at,players,wins,history,total_games,target_wins,game_orders:games!games_match_id_fkey(id,players:state->players)'); return q; }, in(field, ids) { calls.push({ source:'matches', field, ids:Array.from(ids), at:time.now }); return parkedMatches ? matches.promise : Promise.resolve({ data:[], error:null }); } }; return q; } },
     setInterval(callback, interval) { assert.equal(interval,1000); timer = callback; return 1; },
     lpEnsureRows(lines) { calls.push({ source:'render', lines:Array.from(lines) }); }, lpScrollStep() { calls.push({ source:'motion', at:time.now }); },
-    lpPlayerScoreText:(name,score)=>name + ' (' + score + ')', lpFmtLine:item=>item.line_text || (/^CYCLE GAME \d+$/.test(String(item.winner_name||'')) ? item.winner_name : 'recent visible result'), lpCollapseRoundPBOverflow:lines=>lines, lpSig:item=>String(item.event_id || item.id || item.ts || item.event_ts || '')
+    lpFmtLine:item=>item.line_text || (/^CYCLE GAME \d+$/.test(String(item.winner_name||'')) ? item.winner_name : 'recent visible result'), lpCollapseRoundPBOverflow:lines=>lines, lpSig:item=>String(item.event_id || item.id || item.ts || item.event_ts || '')
   };
   if (cloudMissing) delete context.cloudFetchAllGamesAsLocal;
   context.window = context; vm.createContext(context); vm.runInContext(constants + '\n' + helpers.join('\n') + '\n' + (control ? original : candidate) + '\n' + poll + '\nglobalThis.beer = lpBeerAlertLineForGame; globalThis.derived = lpBuildDerivedPrinterItems; globalThis.sync = lpSync;', context);
@@ -98,6 +98,15 @@ await test('source failure and missing-source cache/error outputs remain capture
 await test('covered missing source is not marked fetched; later uncovered fallback stays original', async()=>{
   const e=environment({cloudMissing:true});e.show('content');assert.equal((await e.derived()).length,0);assert.equal(Object.hasOwn(e.state,'derivedFetchedAt'),false);e.hide('content');assert.equal((await e.derived()).length,0);assert.equal(e.state.derivedFetchedAt,e.time.now);return{};
 });
+await test('VIDE shortens scores and round records only for display', async()=>{
+  const format=vm.runInNewContext([helper('lpPlayerScoreText'),helper('lpCompactRoundResult'),'({lpPlayerScoreText,lpCompactRoundResult})'].join('\n'));
+  assert.equal(format.lpPlayerScoreText('Alex Smith',0),'Alex (0)');
+  assert.equal(format.lpCompactRoundResult('🚨 ROUND PB / Alex Smith - 18s (90) T D X'),'🚨 ROUND PB / 18s - Alex (90) T D X');
+  assert.equal(format.lpCompactRoundResult('🚨 ROUND WR / T - Jo-Anne Jones (84) - T20'),'🚨 ROUND WR / T - Jo-Anne (84) - T20');
+  const e=environment({recentPlayers:[{name:'Alex Smith',created_at:'2026-10-02T18:00:00Z'}]});
+  await e.sync();
+  assert(e.state.bufLines.includes('🚨 NEW PLAYER | Alex'));
+});
 await test('VIDE uses first names for Classic scores below 100 only', async()=>{
   const {beer}=environment().context;
   const game={players:[{name:'Alex Smith'},{name:'Sam Jones'}],totals:[99,100]};
@@ -122,7 +131,7 @@ await test('the ticker fetches twenty saved games and retains all their contextu
   assert.deepEqual(gameLines,Array.from({length:20},(_,i)=>'CYCLE GAME '+i));
   assert(lines.includes('CYCLE PB 19'));
   assert.equal(lines.includes('CYCLE PB 20'),false);
-  assert(lines.includes('🚨 NEW PLAYER | New + Ace'),'the 30-day NEW PLAYER announcement must survive the separate 20-game cutoff');
+  assert(lines.includes('🚨 NEW PLAYER | New "Ace"'),'the 30-day NEW PLAYER announcement must survive the separate 20-game cutoff');
   assert.equal(lines.includes('CYCLE GAME 20'),false);
   assert(lines.length>30,'all twenty games and record annotations must survive past thirty formatted lines');
   assert.equal(e.calls.find(call=>call.source==='visible')?.limit,30,'retain original shared fetch request size for independent tickers');

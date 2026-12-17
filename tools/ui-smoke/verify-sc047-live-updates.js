@@ -510,19 +510,19 @@ fs.mkdirSync(out, { recursive: true });
     });
     await page.waitForFunction(() => {
       const lines = window.__homeLivePrinterState?.bufLines || [];
-      return lines.some(line => /ROUND PB.*MODE B.*\(50\)/i.test(String(line))) &&
-             lines.some(line => /ROUND PB.*MODE B.*\(40\)/i.test(String(line)));
+      return lines.some(line => /ROUND PB.*\bMODE \(50\)/i.test(String(line))) &&
+             lines.some(line => /ROUND PB.*\bMODE \(40\)/i.test(String(line)));
     }, { timeout: 5000 });
     const modePbLines = await page.evaluate(() =>
       (window.__homeLivePrinterState?.bufLines || [])
         .map(String)
         .filter(line => /ROUND\s+(?:PB|WR)\b/i.test(line))
     );
-    assert(modePbLines.some(line => /ROUND PB.*MODE B.*\(50\)/i.test(line)),
+    assert(modePbLines.some(line => /ROUND PB.*\bMODE \(50\)/i.test(line)),
       'Official ROUND PB must be derived from the Official history bucket');
-    assert(modePbLines.some(line => /ROUND PB.*MODE B.*\(40\)/i.test(line)),
+    assert(modePbLines.some(line => /ROUND PB.*\bMODE \(40\)/i.test(line)),
       'Turbo ROUND PB must be derived from the Turbo history bucket, not Official history');
-    assert.equal(modePbLines.some(line => /PRACTICE ONLY|\(70\)/i.test(line)), false,
+    assert.equal(modePbLines.some(line => /\bPRACTICE\b|\(70\)/i.test(line)), false,
       'Practice must never contribute ROUND PB/WR lines to VIDE');
 
     // SC063: the current Stats directory covers Home even when a relevant
@@ -606,7 +606,7 @@ fs.mkdirSync(out, { recursive: true });
       derivedCount:window.__homeLivePrinterState?.derivedItems?.length,
       lastSyncMs:window.__homeLivePrinterState?.lastSyncMs,
       recentResult:(window.__homeLivePrinterState?.bufLines || [])
-        .some(line => /MODE B.*300/i.test(String(line)))
+        .some(line => /\bMODE \(300\)/i.test(String(line)))
     }));
     assert.equal(coveredHome.allCalls, 0,
       'Home must check current Stats visibility after its awaited match response before starting full history');
@@ -636,11 +636,11 @@ fs.mkdirSync(out, { recursive: true });
     assert(resumedHome.allAt - coveredHome.lastSyncMs >= 15000,
       'Home must resume on its existing native >=15-second poll');
     assert.equal(resumedHome.matchCalls, 1, 'the normal poll must retain the relevant-match cache');
-    assert(resumedHome.lines.some(line => /ROUND PB.*MODE B.*\(50\)/i.test(line)),
+    assert(resumedHome.lines.some(line => /ROUND PB.*\bMODE \(50\)/i.test(line)),
       'resumed Home must preserve the original Official ROUND PB fixture');
-    assert(resumedHome.lines.some(line => /ROUND PB.*MODE B.*\(40\)/i.test(line)),
+    assert(resumedHome.lines.some(line => /ROUND PB.*\bMODE \(40\)/i.test(line)),
       'resumed Home must preserve the original Turbo ROUND PB fixture');
-    assert.equal(resumedHome.lines.some(line => /PRACTICE ONLY|\(70\)/i.test(line)), false,
+    assert.equal(resumedHome.lines.some(line => /\bPRACTICE\b|\(70\)/i.test(line)), false,
       'resumed Home must preserve original Practice ROUND isolation');
     await page.evaluate(() => {
       const prior = window.__sc063NativeHomePrior;

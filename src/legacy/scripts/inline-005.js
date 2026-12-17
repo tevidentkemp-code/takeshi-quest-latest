@@ -11048,7 +11048,7 @@ async function showAddPlayerDialog(index,registrationUser){
       const refreshed = window.SQ_PLAYER.refresh();
       try {
         try{
-          const line = '🚨 NEW PLAYER | ' + [first, nickname].filter(Boolean).join(' + ');
+          const line = `🚨 NEW PLAYER | ${first}${nickname ? ` "${nickname}"` : ''}`;
           if (typeof window.__homeLivePrinterPersistLine === 'function') window.__homeLivePrinterPersistLine(line, 'new_player');
           else if (typeof window.__homeLivePrinterInjectLine === 'function') window.__homeLivePrinterInjectLine(line);
         }catch(_e){}
@@ -23761,7 +23761,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '3.09.01';
+  const RUNNING_VERSION = '3.09.02';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -24878,7 +24878,19 @@ if(hsBody){
         const n = Number(score);
         return Number.isFinite(n) && n < 100;
       };
-      const lpPlayerScoreText = (name, score) => `${String(name || '?').trim() || '?'} (${score ?? '?'})`;
+      const lpPlayerScoreText = (name, score) => {
+        const first = String(name || '').trim().split(/\s+/)[0] || '?';
+        return `${first} (${score ?? '?'})`;
+      };
+      // Keep full identities until PB grouping is complete. Both record layouts
+      // display the round first, followed by First (score) and the dart detail.
+      const lpCompactRoundResult = (line) => {
+        const match = line.match(/^(🚨 ROUND (?:PB|WR) \/ )(.+?) - (.+?) \((\d+)\)(.*)$/i);
+        if (!match) return line;
+        const [, prefix, left, right, score, detail] = match;
+        const [round, name] = /^(?:\d+s?|[TDB])$/i.test(left) ? [left, right] : [right, left];
+        return `${prefix}${round} - ${lpPlayerScoreText(name, score)}${detail}`;
+      };
       const lpUnder100Names = (rows) => {
         return (Array.isArray(rows) ? rows : [])
           .filter(r => r && String(r.name || '').trim() && String(r.name || '').trim() !== '?' && lpIsBeerScore(r.score))
@@ -25889,7 +25901,7 @@ if(hsBody){
       } catch (_) {}
 
       // Allow other parts of the app to inject a one-off LIVE UPDATES line (e.g., NEW PLAYER)
-      // Usage: window.__homeLivePrinterInjectLine('🚨 NEW PLAYER | First + Nickname')
+      // Usage: window.__homeLivePrinterInjectLine('🚨 NEW PLAYER | First "Nickname"')
       try{
         window.__homeLivePrinterInjectLine = (line) => {
           const st = window.__homeLivePrinterState;
@@ -26178,7 +26190,7 @@ if(hsBody){
                   event_ts: new Date(ts).toISOString(),
                   event_id: 'player:' + String(p.id || p.name) + ':' + String(ts),
                   event_kind: 'new_player',
-                  line_text: '🚨 NEW PLAYER | ' + [first, nickname].filter(Boolean).join(' + ')
+                  line_text: `🚨 NEW PLAYER | ${first}${nickname ? ` "${nickname}"` : ''}`
                 };
               })
               .filter(Boolean)
@@ -26317,7 +26329,7 @@ if(hsBody){
           });
           // <<< PATCH:LIVE_PRINTER_DATE_HEADERS END
 
-          let collapsedLines = lpCollapseRoundPBOverflow(lines);
+          let collapsedLines = lpCollapseRoundPBOverflow(lines).map(lpCompactRoundResult);
           const nowMs = Date.now();
           st.recentInjectedLines = (Array.isArray(st.recentInjectedLines) ? st.recentInjectedLines : [])
             .filter(x => x && (nowMs - Number(x.at || 0)) < 30000);
