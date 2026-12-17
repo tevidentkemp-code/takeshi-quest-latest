@@ -106,20 +106,16 @@ button:active:not(:disabled) {
   transform: skew(-10deg);
   white-space: nowrap;
 }
-.word em,
-.game .meta b,
-.onDeck b {
+.word em {
   color: var(--acc, #ff8c22);
 }
 .game .top b,
-.meta span,
 .ticket,
 .game small,
 .legend,
 .tableHead,
 .cap,
 .strip > div:first-child,
-.onDeck,
 .final button {
   display: flex;
   align-items: center;
@@ -134,7 +130,6 @@ button:active:not(:disabled) {
   gap: 1.05cqw;
 }
 .top b i,
-.meta i,
 .legend i,
 .shots .next i {
   width: 1.25cqw;
@@ -151,13 +146,13 @@ button:active:not(:disabled) {
   flex-direction: column;
   min-height: 0;
   flex: 1;
-  margin: 1.25cqh var(--g) 0;
+  margin: 1.25cqh var(--g) 0.9cqh;
   gap: 1.2cqh;
 }
 .feature {
   position: relative;
   isolation: isolate;
-  height: 26.4cqh;
+  height: 22.3cqh;
   flex: none;
   overflow: hidden;
 }
@@ -203,28 +198,6 @@ button:active:not(:disabled) {
       #03193c21 73.1%
     );
   mix-blend-mode: screen;
-}
-.meta {
-  font-size: 2.97cqw;
-  letter-spacing: 0.095em;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 0 4.7cqw;
-  height: 16%;
-  background: #03102a7a;
-}
-.meta span {
-  gap: 1.4cqw;
-}
-.meta i {
-  color: var(--acc);
-  width: 0.9cqw;
-  height: 0.9cqw;
 }
 .game small {
   font:
@@ -405,35 +378,21 @@ button:active:not(:disabled) {
   overflow: visible;
 }
 .axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 2.46cqw;
+  position: relative;
+  flex: none;
+  height: 1.22em;
+  font-size: 2.6cqw;
   color: #aec1df;
   line-height: 1.22;
-  padding-top: 0.38cqh;
+  margin-top: 0.38cqh;
   width: 100%;
 }
-.onDeck {
-  padding: 0 var(--g);
-  height: max(44px, 5.4cqh);
-  font-size: 2.77cqw;
-  letter-spacing: 0.07em;
-  flex: none;
-  justify-content: space-between;
-  color: var(--pale);
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
 }
-.onDeck b {
-  margin-left: 1cqw;
-}
-.onDeck button {
-  font-size: 2.94cqw;
-  letter-spacing: 0.055em;
-  color: #fff;
-  min-height: 44px;
-}
-.onDeck .icon {
+.axis [aria-current] {
   color: var(--acc);
-  margin-left: 0.6cqw;
 }
 .table {
   flex: 1;
@@ -522,9 +481,6 @@ button:active:not(:disabled) {
 .hot .points .icon {
   color: #031738;
 }
-.isSector .feature {
-  height: 21cqh;
-}
 .isSector .inside {
   --fs: min(0.87cqw, 0.43cqh);
 }
@@ -534,16 +490,13 @@ button:active:not(:disabled) {
 .isSector .shots span {
   height: max(18px, 2.75cqh);
 }
-.isSector .race {
-  display: none;
-}
 @container (max-height:710px) {
   .inside {
     --pad: max(102px, 16.7cqh);
     --fs: min(0.93cqw, 0.48cqh);
   }
   .feature {
-    height: 24cqh;
+    height: 20.3cqh;
   }
   .g2 .feature {
     height: 27cqh;
@@ -561,15 +514,6 @@ button:active:not(:disabled) {
   .hero small {
     font-size: 2.5cqw;
   }
-  .meta {
-    font-size: 2.75cqw;
-  }
-  .onDeck {
-    font-size: 2.52cqw;
-  }
-  .isSector .feature {
-    height: 18cqh;
-  }
   .isSector .ticket small,
   .isSector .person small,
   .isSector .lead small {
@@ -577,12 +521,6 @@ button:active:not(:disabled) {
   }
   .isSector .target strong.special {
     font-size: 5.9cqw;
-  }
-  .isSector .feature .meta {
-    font-size: 2.3cqw;
-  }
-  .isSector .onDeck {
-    height: 44px;
   }
   .isSector .inside {
     --fs: min(0.8cqw, 0.38cqh);
@@ -620,9 +558,6 @@ button:active:not(:disabled) {
   .g2.isSector .lead strong {
     font-size: 5.2cqw;
   }
-  .isSector .meta span {
-    font-size: 2.4cqw;
-  }
 }
 .game .top {
   height: max(45px, 6.5cqh);
@@ -639,56 +574,42 @@ button:active:not(:disabled) {
   .g2:not(.isSector) .lanes .face {
     width: min(6cqw, 3.45cqh);
   }
-  .game:not(.g2, .isSector) .race {
-    flex-basis: 26%;
-  }
 }
-/* Walk-On broadcast. The meta line and visit strip never leave frame. */
+/* The board and visit strip share the full broadcast area. */
 .g0 .inside {
   --g: 2.65cqw;
 }
 .g0 .feature {
-  --ticker: 31%;
-  --strap: 15.5%;
+  --ticker: 36.7%;
   --unit: min(1cqw, 0.48cqh);
 }
-.g0 .meta {
-  background: linear-gradient(102deg, #071636, #0a2250 76%, #071433);
-  height: var(--strap);
-  font-size: min(2.91cqw, 1.48cqh);
-}
-.g0 .meta .ledSwitch {
+.ledSwitch {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #bbd3ed;
-  font-size: 0.86em;
-  gap: 1.1cqw;
-  letter-spacing: 0.15em;
+  z-index: 5;
+  top: 1.6cqw;
+  right: 1.8cqw;
+  width: 6.2cqw;
+  height: 6.2cqw;
+  padding: 1cqw;
+  border-radius: 1.1cqw;
+  color: #e4f3ff;
+  background: #04112bd9;
+  box-shadow: inset 0 0 0 1px #a8d6ff59;
+  pointer-events: none;
 }
-.ledSwitch em {
-  width: 1.12em;
-  height: 1.12em;
-  background: radial-gradient(circle, currentColor 0 38%, transparent 47%) 0
+.ledSwitch i {
+  display: block;
+  height: 100%;
+  background: radial-gradient(circle, currentColor 0 37%, transparent 48%) 0
     0/33.333% 33.333%;
 }
-.g0 .ledMode .ledSwitch {
+.ledMode .ledSwitch {
   color: #ffbc50;
-}
-.meta .track {
-  position: absolute;
-  inset: auto 0 0;
-  height: 1px;
-  background: #38629c70;
-}
-.meta .track i {
-  height: 100%;
-  background: #62d5ff;
-  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #ffbc5080;
 }
 .flightStage {
   position: absolute;
-  inset: var(--strap) 0 var(--ticker);
+  inset: 0 0 var(--ticker);
   overflow: hidden;
   isolation: isolate;
   background: linear-gradient(115deg, #091735, #0a51b1 55%, #041634);
@@ -943,7 +864,7 @@ button:active:not(:disabled) {
   --line: #5baaff5c;
 }
 .g0 .race {
-  flex: 0 0 30%;
+  flex: 0 0 calc(30% + clamp(30px, 5.8cqh, 62px));
   border-radius: 6px;
   background: linear-gradient(155deg, #0b2653, #081732);
 }
@@ -1190,11 +1111,10 @@ button:active:not(:disabled) {
     font-size: min(2.38cqw, 1.36cqh);
   }
   .g0 .feature {
-    --ticker: 33%;
+    --ticker: 39%;
     --unit: min(0.96cqw, 0.418cqh);
   }
   .g0.isSector .feature {
-    --ticker: 30%;
     --unit: min(0.92cqw, 0.395cqh);
   }
   .g0.isSector .ticket small {
@@ -1240,21 +1160,12 @@ button:active:not(:disabled) {
   }
 }
 @container (max-height:620px) {
-  .g0 .race {
-    flex-basis: 26%;
-  }
   .g0:not(.isSector) .shots span {
     height: 4.12cqh;
     font-size: 2.8cqh;
   }
   .g0 .lead strong {
     font-size: 5cqh;
-  }
-}
-@container (max-height:547px) {
-  .g0.isSector .feature {
-    --strap: 0%;
-    --ticker: 33%;
   }
 }
 .sparkMask {
@@ -1284,7 +1195,7 @@ button:active:not(:disabled) {
 .onAir.still :is(.wipe, .speed, .electric, .target i, .flare, .beam, .reflex) {
   display: none;
 }
-.onAir.still :is(.lead, .shots span, .visit, .roundLabel) {
+.onAir.still :is(.lead, .shots span, .visit) {
   transform: none !important;
   opacity: 1 !important;
 }
@@ -1858,13 +1769,11 @@ button:active:not(:disabled) {
 .person > div,
 .legend,
 .legend > span,
-.legend > span > span,
-.onDeck > span:first-child {
+.legend > span > span {
   min-width: 0;
 }
 .person b,
 .legend > span > span,
-.onDeck > span:first-child,
 .lead strong,
 .signal b,
 .analysisType b {
@@ -1885,13 +1794,8 @@ button:active:not(:disabled) {
 .legend i {
   flex: none;
 }
-.raceHead > b,
-.onDeck > span:nth-child(2),
-.onDeck button {
+.raceHead > b {
   flex: none;
-}
-.onDeck {
-  gap: 2cqw;
 }
 .lead strong {
   max-width: 100%;
@@ -1911,7 +1815,7 @@ button:active:not(:disabled) {
   min-height: 0;
 }
 .g0.five .race {
-  flex-basis: 24%;
+  flex-basis: calc(24% + 5.4cqh);
 }
 .g0.five .person .face {
   max-width: 3.85cqh;
@@ -1924,15 +1828,10 @@ button:active:not(:disabled) {
 }
 @container (max-height:655px) {
   .g0.five .race {
-    display: none;
+    flex-basis: 32%;
   }
   .g0 .race {
-    flex-basis: 25%;
-  }
-}
-@container (max-height:555px) {
-  .g0 .race {
-    display: none;
+    flex-basis: 38%;
   }
 }
 .person {
@@ -1963,16 +1862,6 @@ button:active:not(:disabled) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.g0 .meta > span:first-child {
-  white-space: pre;
-}
-.g0 .meta .ledSwitch {
-  left: 53.75%;
-}
-.g0 .meta > span:first-child {
-  font-size: 0.93em;
-  letter-spacing: 0.055em;
 }
 .g0 .flightStage .lead strong {
   font-size: calc(var(--nameSize) * var(--unit));

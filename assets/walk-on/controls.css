@@ -33,11 +33,24 @@ body.sq-walk-on[data-page="game"] #sqWalkOn button:focus-visible {
   outline: 2px solid white !important;
   outline-offset: -3px;
 }
+/* Keep the covered camera out of the scrolling menu's paint layers. */
+body.sq-walk-on:has(> .sq-menu106-bd) #sqWalkOn {
+  visibility: hidden;
+}
+body.sq-walk-on > .sq-menu106-bd {
+  background: #030917 !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 body.sq-walk-on.livev2-on[data-page="game"] #padBar {
   background: #030917 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   border-top-color: transparent !important;
+}
+/* The outer bar already reserves the device's bottom safe area. */
+body.sq-walk-on.livev2-on[data-page="game"] #padBar .pad-inner {
+  padding-bottom: 2px !important;
 }
 body.sq-walk-on.livev2-on[data-page="game"]
   #padBar:not(.sq-bounce-out-flash)

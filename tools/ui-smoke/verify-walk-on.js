@@ -57,13 +57,24 @@ const assert = require("node:assert/strict");
           )
             issues.push(b.className);
         }
-        if (bounds(root.querySelector(".onDeck")).bottom > bounds(pad).top + 1)
+        if (root.querySelector(".meta, .onDeck, .roundLabel"))
+          issues.push("retired game rows");
+        if (bounds(root.querySelector(".race")).bottom > bounds(pad).top)
           issues.push("pad collision");
         if (
-          bounds(root.querySelector(".meta span")).right >
-          bounds(root.querySelector(".ledSwitch")).left
+          bounds(root.querySelector(".chart")).height <
+          (innerHeight < 600 ? 40 : 80)
         )
-          issues.push("LED collision");
+          issues.push("race too shallow");
+        const board = bounds(root.querySelector(".flightStage"));
+        const led = bounds(root.querySelector(".ledSwitch"));
+        if (
+          led.top < board.top ||
+          led.top > board.top + 12 ||
+          led.right > board.right ||
+          led.right < board.right - 12
+        )
+          issues.push("LED outside board corner");
         if (
           root.querySelector(".table").scrollWidth >
           root.querySelector(".table").clientWidth + 1
@@ -73,6 +84,19 @@ const assert = require("node:assert/strict");
       });
       assert.deepEqual(problems, [], "fit at " + width);
     }
+    const ticks = () => panel.locator(".axis span").allTextContents();
+    const current = () => panel.locator(".axis [aria-current]").textContent();
+    assert.deepEqual(await ticks(), [
+      "0",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+    ]);
+    assert.equal(await current(), "10");
     assert.equal(await panel.locator(".waiting").first().innerText(), "•••");
     for (const [label, code] of [
       ["Single", "S"],
@@ -100,13 +124,46 @@ const assert = require("node:assert/strict");
     await panel.locator(".changeBoard").focus();
     await page.keyboard.press("Enter");
     await panel.locator(".statistics").waitFor();
-    await panel.locator(".changeBoard").tap();
-    await panel.locator(".onDeck button").tap();
+    const dots = await panel.locator(".ledSwitch").boundingBox();
+    await page.touchscreen.tap(
+      dots.x + dots.width / 2,
+      dots.y + dots.height / 2,
+    );
+    await panel.locator(".statistics").waitFor({ state: "detached" });
+    await tap("#v2QuickMenu");
+    const camera = panel.locator(".boardCamera").first();
+    const frozen = await camera.evaluate((node) => node.style.transform);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    assert.equal(await camera.evaluate((node) => node.style.transform), frozen);
+    await tap(".sq-menu106-close");
+    await page.waitForFunction(
+      (pose) =>
+        document
+          .querySelector("#sqWalkOn")
+          .shadowRoot.querySelector(".boardCamera").style.transform !== pose,
+      frozen,
+    );
+    await tap("#v2QuickMenu");
+    await page
+      .locator(".sq-menu106-row")
+      .filter({ hasText: "Scorecard" })
+      .tap();
+    await tap("#sqReturnToLive");
+    assert.deepEqual(await game(), [2, 0, 0, 2]);
+    await panel.locator(".race").tap();
     await tap("#sqReturnToLive");
     assert.deepEqual(await game(), [2, 0, 0, 2]);
     await tap("#pad .miss");
     await tap("#pad .skip");
     assert.deepEqual(await game(), [4, 1, 0, 0]);
+    assert.equal(await current(), "11");
+    assert.equal((await ticks()).at(-1), "17");
+    assert.equal(await panel.locator("[data-runner='0'] circle").count(), 2);
     await tap("#pad .undo");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await score("Treble");
@@ -151,6 +208,8 @@ const assert = require("node:assert/strict");
     await page.getByText("Undo final dart", { exact: true }).click();
     assert.equal(await panel.locator(".winnerPortrait").count(), 0);
     assert.deepEqual(await game(), [83, 13, 1, 2]);
+    assert.equal(await current(), "B");
+    assert.deepEqual((await ticks()).slice(-4), ["20", "D", "T", "B"]);
     assert.deepEqual(errors, []);
     console.log(
       "PASS Walk-On Classic Match Play • layout, scoring, flash, Undo, LED, card, Skip, reduced motion, winner and correction",

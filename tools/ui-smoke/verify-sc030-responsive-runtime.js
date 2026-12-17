@@ -128,7 +128,7 @@ function assertStateParity(snapshot, label){
     await page.waitForSelector('#liveV2Panel:not([hidden])');
 
     // Open the detailed card through the broadcast before checking its rail and rows.
-    await page.locator('#sqWalkOn .onDeck button').click();
+    await page.locator('#sqWalkOn .race').click();
     await page.waitForSelector('#sqReturnToLive');
     const narrow = await layout(page, 320, 844);
     await capture(page, 'responsive-320');

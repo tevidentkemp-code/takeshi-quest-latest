@@ -205,7 +205,7 @@ async function seed(page, count, round = 10, mode = 'match') {
   if(observeCold)await finishColdFixtureDiagnostic(page,'loader ready');
   // Measure the visible scorecard, including the real navigation from Classic.
   if(mode==='match' && count>1){
-    await page.locator('#sqWalkOn .onDeck button').click();
+    await page.locator('#sqWalkOn .race').click();
     await page.waitForSelector('#sqReturnToLive');
   }
   await page.evaluate(r=>{let guard=0;while(state.currentRound<r && guard++<200) recordThrow({kind:'S',number:ROUNDS[state.currentRound].target});}, round);

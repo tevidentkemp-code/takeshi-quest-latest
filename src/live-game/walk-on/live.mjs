@@ -28,6 +28,8 @@ let ready = false,
   loading = false,
   scheduled = false,
   details = false,
+  fromMenu = false,
+  menuOpen = false,
   matrix = false;
 let model = null,
   frame,
@@ -42,7 +44,7 @@ function styleSheet(parent, file) {
   return new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./assets/walk-on/" + file + ".css?v=3.10.00";
+    link.href = "./assets/walk-on/" + file + ".css?v=3.10.01";
     link.onload = resolve;
     link.onerror = () => reject(new Error("Could not load " + file));
     parent.append(link);
@@ -89,8 +91,9 @@ function fallback(error) {
   back.remove();
   console.warn("[Walk-On] Display unavailable. Scorecard retained.", error);
 }
-function action(key) {
+function action(key, menu = false) {
   if (key === "Scores") {
+    fromMenu = menu;
     details = true;
     refresh();
     requestAnimationFrame(() => back.focus({ preventScroll: true }));
@@ -107,7 +110,9 @@ back.addEventListener("click", () => {
   details = false;
   refresh();
   requestAnimationFrame(() =>
-    root.querySelector(".onDeck button")?.focus({ preventScroll: true }),
+    (fromMenu ? byId("v2QuickMenu") : root.querySelector(".race"))?.focus({
+      preventScroll: true,
+    }),
   );
 });
 function mount() {
@@ -251,13 +256,7 @@ function sync() {
   else root.append(view);
   if (focus)
     view
-      .querySelector(
-        focus.matches(".changeBoard")
-          ? ".changeBoard"
-          : focus.matches(".race")
-            ? ".race"
-            : ".onDeck button",
-      )
+      .querySelector(focus.matches(".changeBoard") ? ".changeBoard" : ".race")
       ?.focus({ preventScroll: true });
   if (!same)
     region.textContent = d.finished
@@ -286,12 +285,15 @@ function sync() {
     still,
     past,
   );
-  indicator = d.deadline && view.querySelector(".onDeck span:nth-child(2)");
+  indicator =
+    !d.finished &&
+    d.deadline &&
+    view.querySelector(".flightStage > .lead small");
   draw(now);
 }
 function draw(now) {
   try {
-    if (!model || !player || document.hidden) return;
+    if (!model || !player || document.hidden || menuOpen) return;
     if (match !== state || token !== state.__gameToken) {
       refresh();
       return;
@@ -320,6 +322,15 @@ function resume() {
   refresh();
   if (!document.hidden && model) frame = requestAnimationFrame(draw);
 }
+// A Game Menu covers the board. Stop painting underneath it, then pick up
+// at the current match time, including any score accepted while it was open.
+new MutationObserver(() => {
+  const open = !!body.querySelector(":scope > .sq-menu106-bd");
+  if (open === menuOpen) return;
+  menuOpen = open;
+  if (open) cancelAnimationFrame(frame);
+  else if (rail) resume();
+}).observe(body, { childList: true });
 document.addEventListener("visibilitychange", resume);
 window.addEventListener("pageshow", resume);
 screenFit.addEventListener("change", refresh);
@@ -349,6 +360,12 @@ new MutationObserver(() => {
 });
 window.SQWalkOn = {
   refresh,
+  get canShowScorecard() {
+    return !host.hidden && eligible(state) && !state.match.tournamentType;
+  },
+  showScorecard() {
+    if (this.canShowScorecard) action("Scores", true);
+  },
   commentary(dart, story) {
     stories.set(dart, { ...stories.get(dart), ...story });
     if (dart === model?.last?.throw) refresh();

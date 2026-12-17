@@ -29,7 +29,7 @@ async function run(value, inner) {
       await startNewGame(true);
     },sample.id);
     await page.waitForFunction(()=>document.body.dataset.page==='game' && SQ_GAMEPLAY.canThrow() &&
-      document.getElementById('gameLoadOverlay').classList.contains('sq-hide'));
+      document.getElementById('gameLoadOverlay').classList.contains('sq-hide'),null,{polling:100});
     const valid = value === sample;
     assert.equal(await page.locator('#sqSeasonMessage').count(),Number(valid));
     if (!valid) {
@@ -103,13 +103,30 @@ async function lifecycle() {
         await startNewGame(true);
       },{id:sample.id,late});
       await page.waitForFunction(()=>document.body.dataset.page==='game' && SQ_GAMEPLAY.canThrow() &&
-        document.getElementById('gameLoadOverlay').classList.contains('sq-hide'));
+        document.getElementById('gameLoadOverlay').classList.contains('sq-hide'),null,{polling:100});
     }
     await begin(true);
     assert.equal(await page.locator('#sqSeasonMarker,#sqSeasonMessage').count(),0);
     assert(await page.evaluate(id=>__sqAppendLatePlayer({name:'Delta',id},'registered'),sample.id));
     await page.evaluate(()=>__sqOpenGameMenu106());
-    await page.locator('.sq-season-replay').click();
+    // Scorecard adds a row above Replay. Verify an unobstructed, stable
+    // touch target in the scroller before tapping it on the phone viewport.
+    const replay = page.locator('.sq-season-replay');
+    await replay.evaluate(async button => {
+      await document.fonts.ready;
+      button.scrollIntoView({block:'center',behavior:'instant'});
+    });
+    const position = () => replay.evaluate(async button => {
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const r=button.getBoundingClientRect();
+      const x=r.x+r.width/2, y=r.y+r.height/2;
+      return {x,y,hit:!button.disabled && r.width>=44 && r.height>=44 &&
+        button.contains(document.elementFromPoint(x,y))};
+    });
+    const point=await position();
+    assert(point.hit,'Game Menu must expose the Replay control');
+    assert.deepEqual(await position(),point,'Replay touch target must stay in place');
+    await page.touchscreen.tap(point.x,point.y);
     assert.equal(await page.locator('#sqSeasonMessage span').textContent(),sample.line);
     const late = await page.evaluate(()=>{
       for(let i=0;i<9;i++) recordThrow({kind:'S'});
