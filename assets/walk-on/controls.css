@@ -33,7 +33,10 @@ body.sq-walk-on[data-page="game"] #sqWalkOn button:focus-visible {
   outline: 2px solid white !important;
   outline-offset: -3px;
 }
-/* Avoid re-blurring the live camera under a scrolling Game Menu. */
+/* Keep the covered camera out of the scrolling menu's paint layers. */
+body.sq-walk-on:has(> .sq-menu106-bd) #sqWalkOn {
+  visibility: hidden;
+}
 body.sq-walk-on > .sq-menu106-bd {
   background: #030917 !important;
   -webkit-backdrop-filter: none;

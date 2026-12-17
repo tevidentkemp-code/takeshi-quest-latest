@@ -109,7 +109,19 @@ async function lifecycle() {
     assert.equal(await page.locator('#sqSeasonMarker,#sqSeasonMessage').count(),0);
     assert(await page.evaluate(id=>__sqAppendLatePlayer({name:'Delta',id},'registered'),sample.id));
     await page.evaluate(()=>__sqOpenGameMenu106());
-    await page.locator('.sq-season-replay').click();
+    // Scorecard adds a row above Replay. Scroll the menu first and verify
+    // that its fixed footer cannot cover the button before the native click.
+    const replay = page.locator('.sq-season-replay');
+    await replay.evaluate(async button => {
+      await document.fonts.ready;
+      button.scrollIntoView({block:'center',behavior:'instant'});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert(await replay.evaluate(button=>{
+      const r=button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'Game Menu must expose the Replay control');
+    await replay.click();
     assert.equal(await page.locator('#sqSeasonMessage span').textContent(),sample.line);
     const late = await page.evaluate(()=>{
       for(let i=0;i<9;i++) recordThrow({kind:'S'});
