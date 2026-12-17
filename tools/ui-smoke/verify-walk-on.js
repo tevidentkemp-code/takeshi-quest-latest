@@ -2,7 +2,33 @@
 // The shared harness supplies offline players and blocks live game writes.
 const H = require("./harness");
 const assert = require("node:assert/strict");
+
+// An interrupted dart can already round to the last step just before the
+// easing clock finishes. Never interpolate beyond the last recorded dart.
+async function verifyRaceLanding() {
+  const { prepareRace } = await import("../../src/live-game/walk-on/race.mjs");
+  const row = { totals: [0, 10, 30, 60], v: 60, active: true };
+  const previous = {
+    axes: { end: 7, scale: 100 },
+    heads: [{ step: 3 - 1e-8, score: 60 - 3e-7 }],
+  };
+  const orb = new Map();
+  const plot = {
+    querySelector: () => ({
+      querySelector: () => ({ setAttribute: (k, v) => orb.set(k, v) }),
+      querySelectorAll: () => [],
+    }),
+  };
+  const race = prepareRace(plot, { r: 0, top: 60, rows: [row] }, previous, 0);
+  race.draw(319.5);
+  assert.equal(race.heads[0].step, 3);
+  assert.equal(orb.get("cy"), "40%");
+  race.draw(320);
+  assert.equal(race.heads[0].score, 60);
+}
+
 (async () => {
+  await verifyRaceLanding();
   const { browser, page } = await H.launch(
     { width: 390, height: 844 },
     { emptyCloudReads: true },

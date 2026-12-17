@@ -79,16 +79,21 @@ export function prepareRace(plot, d, previous, start) {
       const dots = [...group.querySelectorAll(".waypoint")];
       const first = Math.floor(from.step);
       moves.push((ease, pulse) => {
-        const step = from.step + (to.step - from.step) * ease;
+        const step =
+          ease === 1 ? to.step : from.step + (to.step - from.step) * ease;
         const x = raceX(step, end);
         // Trace every intervening bed on batched input, and continue from
         // the last painted position when another dart interrupts a glide.
-        let score = from.score + (to.score - from.score) * ease;
-        if (forward && ease < 1) {
+        // A nearly finished glide can round to the last dart early. Only
+        // interpolate while the next recorded point is still ahead.
+        let score = to.score;
+        if (forward && step < to.step) {
           const k = Math.floor(step);
           const a = k === first ? from.step : k;
           const b = k === first ? from.score : totals[k];
           score = b + (totals[k + 1] - b) * ((step - a) / (k + 1 - a));
+        } else if (!forward && ease < 1) {
+          score = from.score + (to.score - from.score) * ease;
         }
         const y = raceY(score, scale);
         head.step = step;
