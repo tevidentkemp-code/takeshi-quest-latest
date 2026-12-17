@@ -43,6 +43,10 @@ async function ready(page,count,width,mode='match'){
     }
     if(state.currentRound!==9)throw Error('SC074 canonical fixture did not reach Round 19');
   });
+  if(mode==='match'){
+    await page.locator('#sqWalkOn .onDeck button').click();
+    await page.waitForSelector('#sqReturnToLive');
+  }
   await page.waitForFunction(()=>document.querySelector('#v2Rows .v2Badge.liveRow')?.dataset.round==='9');
   await page.waitForFunction(()=>{
     const rows=document.getElementById('v2Rows');

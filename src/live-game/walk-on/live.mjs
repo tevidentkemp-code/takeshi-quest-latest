@@ -1,0 +1,338 @@
+// Walk-On uses the actual match rail and throwpad. Swapping back to the
+// detailed scorecard keeps its scroll position, controls and DMD intact.
+import { eligible, snapshot } from "./snapshot.mjs";
+import { render, talkingPoint } from "./view.mjs";
+import { callFor } from "./call.mjs";
+import { targetMotion } from "./board.mjs";
+import { direct } from "./motion.mjs";
+
+const body = document.body;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const screenFit = matchMedia("(min-height: 490px) and (min-width: 300px)");
+const host = document.createElement("div");
+host.id = "sqWalkOn";
+host.hidden = true;
+const root = host.attachShadow({ mode: "open" });
+const region = document.createElement("div");
+region.setAttribute("role", "status");
+region.className = "announcement";
+const back = document.createElement("button");
+back.id = "sqReturnToLive";
+back.type = "button";
+back.textContent = "‹ Live";
+const game = document.getElementById("game");
+const panel = document.getElementById("liveV2Panel");
+const pad = document.getElementById("padBar");
+const stories = new WeakMap();
+let ready = false,
+  loading = false,
+  scheduled = false,
+  details = false,
+  matrix = false;
+let model = null,
+  frame,
+  player,
+  token,
+  rail,
+  match,
+  indicator;
+const byId = (id) => document.getElementById(id);
+const utilities = ["v2QuickMenu", "v2QuickTv", "v2QuickSound"];
+function styleSheet(parent, file) {
+  return new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "./assets/walk-on/" + file + ".css?v=3.10.00";
+    link.onload = resolve;
+    link.onerror = () => reject(new Error("Could not load " + file));
+    parent.append(link);
+  });
+}
+function init() {
+  if (loading) return;
+  loading = true;
+  body.append(host);
+  root.append(region);
+  Promise.all([
+    styleSheet(document.head, "controls"),
+    styleSheet(root, "screen"),
+  ])
+    .then(() => {
+      ready = true;
+      refresh();
+    })
+    .catch(fallback);
+  const observer = new ResizeObserver(() =>
+    host.style.setProperty("--controls", pad.offsetHeight + "px"),
+  );
+  observer.observe(pad);
+}
+function release() {
+  cancelAnimationFrame(frame);
+  player?.reset();
+  player = null;
+  model = null;
+  host.hidden = true;
+  if (rail) {
+    for (const btn of [...host.children]) {
+      btn.removeAttribute("slot");
+      if (rail.isConnected) rail.append(btn);
+      else btn.remove();
+    }
+    rail = null;
+    game.inert = false;
+  }
+  body.classList.remove("sq-walk-on");
+}
+function fallback(error) {
+  release();
+  back.remove();
+  console.warn("[Walk-On] Display unavailable. Scorecard retained.", error);
+}
+function action(key) {
+  if (key === "Scores") {
+    details = true;
+    refresh();
+    requestAnimationFrame(() => back.focus({ preventScroll: true }));
+  } else {
+    matrix = !matrix;
+    model = null;
+    refresh();
+    requestAnimationFrame(() =>
+      root.querySelector(".changeBoard")?.focus({ preventScroll: true }),
+    );
+  }
+}
+back.addEventListener("click", () => {
+  details = false;
+  refresh();
+  requestAnimationFrame(() =>
+    root.querySelector(".onDeck button")?.focus({ preventScroll: true }),
+  );
+});
+function mount() {
+  const current = panel.querySelector(".v2QuickRail");
+  if (rail && rail !== current) release();
+  if (!current) return false;
+  if (!rail) {
+    const buttons = utilities.map((id) => current.querySelector("#" + id));
+    if (buttons.some((b) => !b)) return false;
+    rail = current;
+    for (const btn of buttons) {
+      btn.slot = btn.id;
+      host.append(btn);
+    }
+    game.inert = true;
+    body.classList.add("sq-walk-on");
+    host.style.setProperty("--controls", pad.offsetHeight + "px");
+    host.hidden = false;
+  }
+  return true;
+}
+// Only accepted changes start a cue. A background refresh cannot replay it.
+// Batch synchronous multi-miss and Quick Entry updates before painting.
+function refresh() {
+  if (scheduled) return;
+  scheduled = true;
+  queueMicrotask(() => {
+    scheduled = false;
+    try {
+      sync();
+    } catch (error) {
+      fallback(error);
+    }
+  });
+}
+function sync() {
+  if (
+    typeof state === "undefined" ||
+    !eligible(state) ||
+    !screenFit.matches ||
+    body.classList.contains("sq-tv-mode-on") ||
+    panel.hidden ||
+    !pad.querySelector("button")
+  ) {
+    if (rail) release();
+    back.remove();
+    return;
+  }
+  if (token !== state.__gameToken || match !== state) {
+    token = state.__gameToken;
+    match = state;
+    model = null;
+    details = false;
+    matrix = false;
+  }
+  if (!ready) {
+    init();
+    return;
+  }
+  if (details) {
+    if (rail) release();
+    if (!back.isConnected) byId("sqDmdTopBar").prepend(back);
+    return;
+  }
+  back.remove();
+  if (!mount()) return;
+  const last = state.history.at(-1);
+  const count = state.history.length;
+  const feed = stories.get(last?.throw);
+  const key = [
+    count,
+    state.currentPlayer,
+    state.currentRound,
+    state.currentDart,
+    state.finished,
+    state._decider?.winner,
+    state.match.gameNumber,
+    ...state.players.map((p) =>
+      [p.name, p.avatar_id, window.sqPortraitFor?.(p.id)].join(":"),
+    ),
+  ].join("|");
+  const same = model && model.last === last && key === model.key;
+  if (same && model.feed === feed) return;
+  const now = performance.now();
+  const changed = model && model.last !== last;
+  const op = same
+    ? model.op
+    : !model
+      ? "start"
+      : !changed
+        ? ""
+        : count < model.count
+          ? "Undo"
+          : last?.type
+            ? "Skip"
+            : last?.throw?.bounceOut
+              ? "BounceOut"
+              : last?.throw?.kind;
+  const beats = same
+    ? { ...model.d.feed, ...feed }
+    : {
+        ...feed,
+        beforeRound: model?.d.r,
+        beforePlayer: model?.d.p,
+        count: Math.max(1, count - (model?.count || 0)),
+      };
+  const d = snapshot(state, beats);
+  const winner = d.rows.filter((x) => x.active);
+  const point = d.finished
+    ? winner.length === 1
+      ? ["GAV", winner[0].avg]
+      : ["Tie", "Decider"]
+    : talkingPoint(d);
+  let start = now,
+    past = null;
+  if (same) {
+    start = model.start;
+    d.from = model.d.from;
+    d.roll = model.d.roll;
+    past = model.past;
+  } else if (model && op) {
+    const age = (now - model.start) * 0.06;
+    const { from, ...previous } = model.d;
+    d.from = { data: previous, point: model.point, age };
+    d.roll = targetMotion(previous.r, d.r, op, previous.roll, age);
+    if (age < 620) past = model.cue;
+  }
+  const cue = callFor(d, op);
+  const still = reduced.matches;
+  const view = render(d, op, cue, past, point, matrix, still, action);
+  cancelAnimationFrame(frame);
+  player?.reset();
+  const focus = root.activeElement;
+  const old = root.querySelector(".game");
+  if (old) old.replaceWith(view);
+  else root.append(view);
+  if (focus)
+    view
+      .querySelector(
+        focus.matches(".changeBoard")
+          ? ".changeBoard"
+          : focus.matches(".race")
+            ? ".race"
+            : ".onDeck button",
+      )
+      ?.focus({ preventScroll: true });
+  if (!same)
+    region.textContent = d.finished
+      ? winner.length === 1
+        ? winner[0].name + " wins. " + d.top + " points."
+        : "Level scores. Decider."
+      : [
+          cue.value,
+          cue.caption,
+          d.active.name,
+          "Target " + d.target,
+          "Dart " + (d.i + 1),
+          "Visit " + d.total,
+          "Total " + d.active.v,
+        ]
+          .filter(Boolean)
+          .join(". ");
+  model = { key, last, count, start, d, point, cue, past, op, feed };
+  player = direct(
+    view.querySelector(".hero"),
+    d,
+    cue,
+    op,
+    matrix,
+    true,
+    still,
+    past,
+  );
+  indicator = d.deadline && view.querySelector(".onDeck span:nth-child(2)");
+  draw(now);
+}
+function draw(now) {
+  try {
+    if (!model || !player || document.hidden) return;
+    const age = Math.max(0, (now - model.start) * 0.06);
+    player.draw(now * 0.06, age);
+    if (indicator) {
+      const value =
+        "Return " +
+        Math.max(0, Math.ceil((model.d.deadline - Date.now()) / 1000)) +
+        "s";
+      if (indicator.textContent !== value) indicator.textContent = value;
+    }
+    if (
+      age < player.length + 5 ||
+      (!reduced.matches && !model.d.finished) ||
+      indicator
+    )
+      frame = requestAnimationFrame(draw);
+  } catch (error) {
+    fallback(error);
+  }
+}
+function resume() {
+  cancelAnimationFrame(frame);
+  refresh();
+  if (!document.hidden && model) frame = requestAnimationFrame(draw);
+}
+document.addEventListener("visibilitychange", resume);
+window.addEventListener("pageshow", resume);
+screenFit.addEventListener("change", refresh);
+reduced.addEventListener("change", () => {
+  model = null;
+  refresh();
+});
+new MutationObserver(refresh).observe(body, {
+  attributes: true,
+  attributeFilter: ["data-page", "class"],
+});
+window.SQWalkOn = {
+  refresh,
+  commentary(dart, story) {
+    stories.set(dart, { ...stories.get(dart), ...story });
+    if (dart === model?.last?.throw) refresh();
+  },
+  complete(overlay) {
+    if (!eligible(state)) return;
+    details = false;
+    overlay.classList.add("sq-walk-result");
+    refresh();
+  },
+};
+refresh();

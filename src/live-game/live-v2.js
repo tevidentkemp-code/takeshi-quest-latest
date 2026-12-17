@@ -4672,6 +4672,7 @@ ${z1}`, { type:'hold', ms: 450 });
   }
   try{ window.__sqLiveV3Sync && window.__sqLiveV3Sync(); }catch(_){ }
   try { window.SQSeason?.refresh(); } catch {}
+  try { window.SQWalkOn?.refresh(); } catch {}
 }
 
 function __sqGameRenderFailsafe(err){

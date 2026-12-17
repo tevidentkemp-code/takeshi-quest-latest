@@ -5531,6 +5531,7 @@ function openGameCompleteDialog() {
 
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  try { window.SQWalkOn?.complete(overlay); } catch {}
 
   // Two-step: the MATCH COMPLETE hero has a NEXT button that reveals a
   // separate animated XP / Rewards screen, which then shows NEXT GAME / END.
@@ -17721,6 +17722,7 @@ ${z1}`, { type:'hold', ms: 450 });
   }
   try{ window.__sqLiveV3Sync && window.__sqLiveV3Sync(); }catch(_){ }
   try { window.SQSeason?.refresh(); } catch {}
+  try { window.SQWalkOn?.refresh(); } catch {}
 }
 
 function __sqGameRenderFailsafe(err){
@@ -18759,7 +18761,11 @@ try {
   const __isDirtyTurn = (dartIndex === 2 && __roundTotalNow > 0 && __roundTotalNow <= 30 && !__isShanghai && !__isDesmondDelight && __distinctKinds.length >= 2);
   const __isScratchVisit = (dartIndex === 2 && __roundTotalNow === 0);
 
+  // Share the chosen DMD story with the broadcast display. The engine alone
+  // chooses the phrase, including seasonal and multi-beat combinations.
+  const broadcastZones = [];
   function __sqQueueComboPhrase(phrase, opts){
+    broadcastZones.push({z2:phrase,type:opts?.afterType});
     try{
       if (!window.sqDmdShowZones) return false;
       const words = String(phrase || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
@@ -18790,6 +18796,7 @@ try {
   }
 
   function __sqQueueTwoBeat(first, second, opts){
+    broadcastZones.push({z2:first,type:'snap'},{z2:second,type:'hold'});
     try{
       if (!window.sqDmdShowZones) return false;
       const rz2 = String((opts && opts.restoreZ2) ?? ''), rz3 = String((opts && opts.restoreZ3) ?? '');
@@ -18910,6 +18917,12 @@ try {
     }
   }catch(_){ }
 
+  try{
+    if(!__queueOnlyCombo) broadcastZones.push({z1,z2,type:fx.type});
+    window.SQWalkOn?.commentary(dartObj, {zones:broadcastZones,
+      dart:__sqCommentaryDartBeat, visit:__sqCommentaryVisitBeat,
+      returned:__sqReturnedToCatchUp ? {headline:'Back in play',subline:'Catch-up visit'} : null});
+  }catch(_){}
   // Render all three zones; Z3 normally shows the running sequence. Major
   // commentary milestones (6/9/12+ misses) may use Z3 for the punchline.
   if (window.sqDmdShowZones) {
@@ -19108,6 +19121,7 @@ setTimeout(() => {
       }
     }catch(_){ }
 
+    try{ window.SQWalkOn?.commentary(dartObj,{duel:__sqFightBeat,round:__sqCommentaryRoundBeat}); }catch(_){}
     let __sqStoryCursor = 1080;
     const __sqVisitStory = __sqFightBeat || __sqCommentaryVisitBeat;
     if (__sqVisitStory) {
@@ -23761,7 +23775,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '3.09.02';
+  const RUNNING_VERSION = '3.10.00';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
