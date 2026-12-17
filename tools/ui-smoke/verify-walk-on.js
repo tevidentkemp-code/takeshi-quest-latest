@@ -131,6 +131,24 @@ const assert = require("node:assert/strict");
     );
     await panel.locator(".statistics").waitFor({ state: "detached" });
     await tap("#v2QuickMenu");
+    const camera = panel.locator(".boardCamera").first();
+    const frozen = await camera.evaluate((node) => node.style.transform);
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    assert.equal(await camera.evaluate((node) => node.style.transform), frozen);
+    await tap(".sq-menu106-close");
+    await page.waitForFunction(
+      (pose) =>
+        document
+          .querySelector("#sqWalkOn")
+          .shadowRoot.querySelector(".boardCamera").style.transform !== pose,
+      frozen,
+    );
+    await tap("#v2QuickMenu");
     await page
       .locator(".sq-menu106-row")
       .filter({ hasText: "Scorecard" })

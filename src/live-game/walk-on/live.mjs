@@ -29,6 +29,7 @@ let ready = false,
   scheduled = false,
   details = false,
   fromMenu = false,
+  menuOpen = false,
   matrix = false;
 let model = null,
   frame,
@@ -292,7 +293,7 @@ function sync() {
 }
 function draw(now) {
   try {
-    if (!model || !player || document.hidden) return;
+    if (!model || !player || document.hidden || menuOpen) return;
     if (match !== state || token !== state.__gameToken) {
       refresh();
       return;
@@ -321,6 +322,15 @@ function resume() {
   refresh();
   if (!document.hidden && model) frame = requestAnimationFrame(draw);
 }
+// A Game Menu covers the board. Stop painting underneath it, then pick up
+// at the current match time, including any score accepted while it was open.
+new MutationObserver(() => {
+  const open = !!body.querySelector(":scope > .sq-menu106-bd");
+  if (open === menuOpen) return;
+  menuOpen = open;
+  if (open) cancelAnimationFrame(frame);
+  else if (rail) resume();
+}).observe(body, { childList: true });
 document.addEventListener("visibilitychange", resume);
 window.addEventListener("pageshow", resume);
 screenFit.addEventListener("change", refresh);
