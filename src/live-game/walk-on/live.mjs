@@ -147,6 +147,11 @@ function sync() {
   if (
     typeof state === "undefined" ||
     !eligible(state) ||
+    // A new match can replace the roster before its score grid exists.
+    !Array.isArray(state.history) ||
+    !state.players.every(
+      (_, idx) => state.score?.[idx]?.[state.currentRound]?.darts,
+    ) ||
     !screenFit.matches ||
     body.classList.contains("sq-tv-mode-on") ||
     panel.hidden ||
@@ -287,6 +292,10 @@ function sync() {
 function draw(now) {
   try {
     if (!model || !player || document.hidden) return;
+    if (match !== state || token !== state.__gameToken) {
+      refresh();
+      return;
+    }
     const age = Math.max(0, (now - model.start) * 0.06);
     player.draw(now * 0.06, age);
     if (indicator) {
@@ -318,7 +327,23 @@ reduced.addEventListener("change", () => {
   model = null;
   refresh();
 });
-new MutationObserver(refresh).observe(body, {
+// Do not observe the effects of our own mount/release cycle. In particular,
+// a rejected render during throw order must not re-queue itself in a loop.
+function route() {
+  return [
+    body.dataset.page,
+    body.classList.contains("sq-tv-mode-on"),
+    body.classList.contains("livev2-on"),
+    body.classList.contains("livev3-on"),
+  ].join("/");
+}
+let lastRoute = route();
+new MutationObserver(() => {
+  const current = route();
+  if (current === lastRoute) return;
+  lastRoute = current;
+  refresh();
+}).observe(body, {
   attributes: true,
   attributeFilter: ["data-page", "class"],
 });
