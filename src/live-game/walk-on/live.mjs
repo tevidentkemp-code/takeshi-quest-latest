@@ -5,6 +5,7 @@ import { render, talkingPoint } from "./view.mjs";
 import { callFor } from "./call.mjs";
 import { targetMotion } from "./board.mjs";
 import { direct } from "./motion.mjs";
+import { prepareRace, fitRaceLabels } from "./race.mjs";
 
 const body = document.body;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -38,13 +39,17 @@ let model = null,
   rail,
   match,
   indicator;
+const plotResize = new ResizeObserver(([entry]) => {
+  if (entry.target.isConnected)
+    fitRaceLabels(entry.target, entry.contentRect.height);
+});
 const byId = (id) => document.getElementById(id);
 const utilities = ["v2QuickMenu", "v2QuickTv", "v2QuickSound"];
 function styleSheet(parent, file) {
   return new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./assets/walk-on/" + file + ".css?v=3.10.01";
+    link.href = "./assets/walk-on/" + file + ".css?v=3.10.02";
     link.onload = resolve;
     link.onerror = () => reject(new Error("Could not load " + file));
     parent.append(link);
@@ -70,6 +75,7 @@ function init() {
   observer.observe(pad);
 }
 function release() {
+  plotResize.disconnect();
   cancelAnimationFrame(frame);
   player?.reset();
   player = null;
@@ -274,7 +280,11 @@ function sync() {
         ]
           .filter(Boolean)
           .join(". ");
-  model = { key, last, count, start, d, point, cue, past, op, feed };
+  const plot = view.querySelector(".racePlot");
+  plotResize.disconnect();
+  plotResize.observe(plot);
+  const race = prepareRace(plot, d, still || !op ? null : model?.race, now);
+  model = { key, last, count, start, d, point, cue, past, op, feed, race };
   player = direct(
     view.querySelector(".hero"),
     d,
@@ -300,6 +310,7 @@ function draw(now) {
     }
     const age = Math.max(0, (now - model.start) * 0.06);
     player.draw(now * 0.06, age);
+    model.race.draw(now);
     if (indicator) {
       const value =
         "Return " +
@@ -308,6 +319,7 @@ function draw(now) {
       if (indicator.textContent !== value) indicator.textContent = value;
     }
     if (
+      model.race.moving ||
       age < player.length + 5 ||
       (!reduced.matches && !model.d.finished) ||
       indicator

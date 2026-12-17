@@ -90,10 +90,17 @@ export function snapshot(s, feed) {
       const pending = s.__sqCatchUp?.jobs?.some(
         (q) => q.playerIndex === idx && q.pendingRounds?.includes(j),
       );
-      sum += Number(entry?.roundTotal) || 0;
+      // Each visit occupies three dart positions, even on a miss. Keep
+      // catch-up gaps in their original rounds and use the scorer's totals.
       if (played || pending) {
-        while (totals.length <= j) totals.push(totals.at(-1));
-        totals.push(sum);
+        const darts = entry?.darts || [];
+        const count = pending ? 3 : darts.findLastIndex(Boolean) + 1;
+        while (totals.length <= 3 * j) totals.push(sum);
+        const points = __sqV2RoundDartCumulativeFromEntry(entry);
+        const visit = Number(entry?.roundTotal) || 0;
+        for (let k = 0; k < count; k++)
+          totals.push(sum + (k === count - 1 ? visit : points[k]));
+        sum += visit;
       }
       return played ? entry.roundTotal || "–" : pending ? "SK" : null;
     });

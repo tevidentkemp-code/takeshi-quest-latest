@@ -371,21 +371,88 @@ button:active:not(:disabled) {
 .raceHead > .icon {
   color: var(--pale);
 }
-.chart {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  overflow: visible;
-}
+.racePlot,
 .axis {
   position: relative;
+  margin-right: 6px;
+}
+.racePlot {
+  flex: 1;
+  min-height: 0;
+  margin-top: 5px;
+  margin-bottom: 6px;
+  clip-path: inset(-6px -6px -6px -2px);
+}
+.scaleLabels {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: var(--plotHeight, 100%);
+  width: var(--gutter, 26px);
+}
+.chart {
+  position: absolute;
+  left: var(--gutter, 26px);
+  bottom: 0;
+  width: calc((100% - var(--gutter, 26px)) * var(--plotWidth, 1));
+  height: var(--plotHeight, 100%);
+  overflow: visible;
+}
+.scaleLabels span:nth-child(even) {
+  color: #91afd4;
+}
+.scaleLabels span {
+  position: absolute;
+  font:
+    700 var(--scaleSize, 9px) / 1 SqWalkBody,
+    sans-serif;
+  color: #abc4e4;
+  transform: translateY(50%);
+}
+.dartGuide,
+.minorGuide {
+  stroke: #95c1f41a;
+  stroke-width: 0.7px;
+}
+.visitGuide,
+.majorGuide {
+  stroke: #b2d8ff42;
+  stroke-width: 0.9px;
+}
+.liveGuide {
+  stroke: #55ddff94;
+  stroke-width: 1.2px;
+}
+.trail {
+  stroke: var(--ink);
+  stroke-width: 1.55px;
+  stroke-linecap: round;
+}
+.throwing .trail {
+  stroke-width: 2px;
+}
+.waypoint,
+.orb {
+  fill: var(--ink);
+  stroke: #06132c;
+  stroke-width: 0.8px;
+}
+.orb {
+  stroke-width: 1.2px;
+  filter: drop-shadow(0 0 2.5px var(--ink));
+}
+.throwing .orb {
+  stroke: white;
+}
+.axis {
+  margin-left: var(--gutter, 26px);
+  width: calc((100% - var(--gutter, 26px) - 6px) * var(--plotWidth, 1));
   flex: none;
   height: 1.22em;
-  font-size: 2.6cqw;
+  font-size: min(2.65cqw, 12px);
   color: #aec1df;
   line-height: 1.22;
   margin-top: 0.38cqh;
-  width: 100%;
 }
 .axis span {
   position: absolute;
@@ -1815,7 +1882,7 @@ button:active:not(:disabled) {
   min-height: 0;
 }
 .g0.five .race {
-  flex-basis: calc(24% + 5.4cqh);
+  flex-basis: max(123px, calc(24% + 5.4cqh));
 }
 .g0.five .person .face {
   max-width: 3.85cqh;
@@ -1827,11 +1894,14 @@ button:active:not(:disabled) {
   font-size: min(2.4cqw, 1.32cqh);
 }
 @container (max-height:655px) {
+  .g0.five .person .face {
+    max-width: 3.05cqh;
+  }
   .g0.five .race {
-    flex-basis: 32%;
+    flex-basis: clamp(40%, 118px, 48%);
   }
   .g0 .race {
-    flex-basis: 38%;
+    flex-basis: clamp(42%, 118px, 48%);
   }
 }
 .person {

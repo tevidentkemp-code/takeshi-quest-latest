@@ -148,7 +148,6 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
     row = all(".table > div:not(.tableHead)")[who],
     total = row?.querySelector(".points strong"),
     cell = row?.querySelector(".now"),
-    runner = get('[data-runner="' + who + '"] circle:last-child'),
     key = get('[data-key="' + (op === "BounceOut" ? "Miss" : op) + '"]'),
     next = get(".table > .hot");
   const departed = get(".departed"),
@@ -165,7 +164,7 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
   const length =
     win && !reduced ? Math.max(current.length, winAt + 158) : current.length;
   const newlyFilled = op === "Undo" ? d.i : c.hand ? 0 : d.i - 1;
-  const affected = [total, runner, cell, key, next, live].filter(Boolean);
+  const affected = [total, cell, key, next, live].filter(Boolean);
   const priorAge = d.from?.age || 0;
   const rolling = !!oldNumber;
   const reverse = op === "Undo" ? -1 : 1;
@@ -386,9 +385,6 @@ export function direct(root, d, c, op, matrix, manual, reduced, past) {
           );
         }
         if (t < 21) {
-          set(runner, "transformBox", "fill-box");
-          set(runner, "transformOrigin", "center");
-          tr(runner, "scale(" + (1 + 0.64 * bump) + ")");
           set(
             cell,
             "boxShadow",

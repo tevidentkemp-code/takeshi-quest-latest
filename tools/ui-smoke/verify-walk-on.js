@@ -2,7 +2,33 @@
 // The shared harness supplies offline players and blocks live game writes.
 const H = require("./harness");
 const assert = require("node:assert/strict");
+
+// An interrupted dart can already round to the last step just before the
+// easing clock finishes. Never interpolate beyond the last recorded dart.
+async function verifyRaceLanding() {
+  const { prepareRace } = await import("../../src/live-game/walk-on/race.mjs");
+  const row = { totals: [0, 10, 30, 60], v: 60, active: true };
+  const previous = {
+    axes: { end: 7, scale: 100 },
+    heads: [{ step: 3 - 1e-8, score: 60 - 3e-7 }],
+  };
+  const orb = new Map();
+  const plot = {
+    querySelector: () => ({
+      querySelector: () => ({ setAttribute: (k, v) => orb.set(k, v) }),
+      querySelectorAll: () => [],
+    }),
+  };
+  const race = prepareRace(plot, { r: 0, top: 60, rows: [row] }, previous, 0);
+  race.draw(319.5);
+  assert.equal(race.heads[0].step, 3);
+  assert.equal(orb.get("cy"), "40%");
+  race.draw(320);
+  assert.equal(race.heads[0].score, 60);
+}
+
 (async () => {
+  await verifyRaceLanding();
   const { browser, page } = await H.launch(
     { width: 390, height: 844 },
     { emptyCloudReads: true },
@@ -97,11 +123,40 @@ const assert = require("node:assert/strict");
       "16",
     ]);
     assert.equal(await current(), "10");
+    const labels = panel.locator(".scaleLabels span");
+    assert.deepEqual(await labels.allTextContents(), ["0", "50", "100"]);
+    assert.equal(await panel.locator(".majorGuide").count(), 3);
+    assert.equal(await panel.locator(".minorGuide").count(), 2);
+    assert.equal(await panel.locator(".visitGuide,.liveGuide").count(), 8);
+    assert.equal(await panel.locator(".dartGuide").count(), 14);
+    // Wait for the real motion clock to land on the corresponding third
+    // of the visit. A miss moves right without changing the score.
+    const landed = (step, points) =>
+      page.waitForFunction(
+        ({ step, points }) => {
+          const root = document.getElementById("sqWalkOn").shadowRoot;
+          const orb = root.querySelector('[data-runner="0"] .orb');
+          const visits = root.querySelectorAll(".axis span").length - 1;
+          const max = Number(
+            root.querySelector(".scaleLabels span:last-child").textContent,
+          );
+          return (
+            Math.abs(
+              parseFloat(orb.getAttribute("cx")) - (step * 100) / (3 * visits),
+            ) < 0.001 &&
+            Math.abs(
+              parseFloat(orb.getAttribute("cy")) - (100 - (points * 100) / max),
+            ) < 0.001
+          );
+        },
+        { step, points },
+      );
+    await landed(0, 0);
     assert.equal(await panel.locator(".waiting").first().innerText(), "•••");
-    for (const [label, code] of [
-      ["Single", "S"],
-      ["Double", "D"],
-      ["Treble", "T"],
+    for (const [label, code, step, points] of [
+      ["Single", "S", 1, 10],
+      ["Double", "D", 2, 30],
+      ["Treble", "T", 3, 60],
     ]) {
       await score(label);
       assert.equal(
@@ -109,6 +164,7 @@ const assert = require("node:assert/strict");
         code,
       );
       assert.equal(await panel.locator(".present .signal small").count(), 0);
+      await landed(step, points);
     }
     assert.deepEqual(await game(), [3, 0, 1, 0]);
     assert.equal(
@@ -117,6 +173,7 @@ const assert = require("node:assert/strict");
     );
     await tap("#pad .undo");
     assert.deepEqual(await game(), [2, 0, 0, 2]);
+    await landed(2, 30);
     assert.match(
       await panel.locator(".broadcastNote").first().innerText(),
       /SHANGHAI/i,
@@ -159,6 +216,7 @@ const assert = require("node:assert/strict");
     await tap("#sqReturnToLive");
     assert.deepEqual(await game(), [2, 0, 0, 2]);
     await tap("#pad .miss");
+    await landed(3, 30);
     await tap("#pad .skip");
     assert.deepEqual(await game(), [4, 1, 0, 0]);
     assert.equal(await current(), "11");
@@ -209,6 +267,10 @@ const assert = require("node:assert/strict");
     assert.equal(await panel.locator(".winnerPortrait").count(), 0);
     assert.deepEqual(await game(), [83, 13, 1, 2]);
     assert.equal(await current(), "B");
+    assert.equal(await panel.locator(".dartGuide").count(), 28);
+    const values = (await labels.allTextContents()).map(Number);
+    assert(values.every((value, i) => value === 50 * i));
+    assert.equal(await panel.locator(".minorGuide").count(), values.length - 1);
     assert.deepEqual((await ticks()).slice(-4), ["20", "D", "T", "B"]);
     assert.deepEqual(errors, []);
     console.log(
