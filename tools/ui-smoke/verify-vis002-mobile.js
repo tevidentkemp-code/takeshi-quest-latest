@@ -256,11 +256,10 @@ async function main(width) {
   } finally {await browser.close();}
 }
 (async()=>{
-  // Every width owns its browser, fixtures and screenshots. Preserve the full
-  // sequence within a width and wait for every browser to finish before exit.
   const widths=[320,390,430];
-  const results=await Promise.allSettled(widths.map(width=>main(width)));
-  const failed=results.filter(result=>result.status==='rejected');
-  if(failed.length)throw new AggregateError(failed.map(result=>result.reason),'League mobile checks failed');
+  // With no matrix selection the local command still checks every width.
+  const selected=process.env.SQ_VIS002_WIDTH;
+  if(selected!==undefined)assert.ok(widths.includes(Number(selected)), 'Unsupported League test width');
+  for(const width of selected===undefined?widths:[Number(selected)])await main(width);
   console.log('ALL PASS ('+checks+' checks)');
 })().catch(e=>{console.error(e);process.exit(1);});
