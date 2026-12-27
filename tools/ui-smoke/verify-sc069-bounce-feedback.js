@@ -179,7 +179,9 @@ fs.mkdirSync(out, { recursive: true });
     await H.toMatchCard(page); await H.addGuests(page, ['AUDIT ALPHA', 'AUDIT BETA']); await H.startMatch(page, 3);
     await begin('navigation-before-threshold'); await press(); await page.waitForTimeout(30); await page.locator('#v2QuickMenu').focus(); await page.keyboard.press('Enter');
     const end = page.locator('.sq-menu106-row').filter({ hasText: 'End Match' }); await end.waitFor({ state: 'visible' }); await end.focus(); await page.keyboard.press('Enter'); const yes = page.locator('.sq-confirm-bd .sq-endmatch-yes'); await yes.waitFor({ state: 'visible' }); await yes.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(550); await page.mouse.up(); r = await read();
-    const confirmed = r.events.find(e => e.type === 'click' && e.text === 'YES').at, down = r.events.find(e => e.type === 'pointerdown').at; r.navConfirmMs = confirmed - down; assert(r.navConfirmMs < 360, 'navigation genuinely completed before hold threshold');
+    const leave = r.events.find(e => e.type === 'click' && e.cls.split(/\s+/).includes('sq-endmatch-yes'));
+    assert.equal(leave?.text, 'Leave match', 'the affirmative action left the current match');
+    const confirmed = leave.at, down = r.events.find(e => e.type === 'pointerdown').at; r.navConfirmMs = confirmed - down; assert(r.navConfirmMs < 360, 'navigation genuinely completed before hold threshold');
     assert.equal(r.after.page, 'details'); assert.equal(r.after.history, 0); assert.equal(r.records.length, 0, 'cancelled navigation makes no late scoring call'); assert.equal(r.emits.filter(e => e.event.kind === 'BOUNCE_OUT').length, 0); assert.equal(boFrames(r).length, 0); await page.screenshot({ path: path.join(out, 'after-navigation.png') });
 
     // Established SC065/SC070 fixture shape with actual throw-order confirmation
