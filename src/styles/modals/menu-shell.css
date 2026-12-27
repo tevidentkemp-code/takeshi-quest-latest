@@ -575,3 +575,87 @@ body[data-page="game"] .sq-menu106-modal .sq-season-motion select {
     transition: none;
   }
 }
+
+/* Shared Studio detail sheets. Scope to the reports, management tools and
+   dialogs that still used the first arcade skin. Keep the approved live,
+   setup, outcome and leaderboard components responsible for their layout. */
+body :is(.sq-stats-bd,.sq-arcade-dlg,.sq-latest-matches-backdrop,.sq-endmatch-confirm-bd,.sq-turbo-ready-backdrop,
+ :where(#allGamesModal,#allScoresModal,#pbgrAdminModal,#savedPlayersAdminModal,#dataAdminModal,#dataChartModal,#leagueLowsAdminModal))>.modal,
+body :is(.sq-admin-report,.modal-throworder-amend,.sq-wide-modal,.pp-trophy-detail,.sq-turbo-ready-modal),
+body:where([data-page=leaderboard]) .modal-backdrop>.modal:where(:not(.sq-player-stats-hub)){
+  --detail-blue:#10294b;
+  --detail-edge:#315379;
+  --detail-bright:#73e2ff;
+  --detail-warm:#ffba48;
+  color:#f4f8ff!important;
+  background:linear-gradient(153deg,#122f55,#081936 34%,#05132b 85%)!important;
+  border:1px solid #4c6d99!important;
+  border-radius:11px!important;
+  box-shadow:inset 0 1px #a2cdf32b,0 24px 65px #0008!important;
+  font:700 16px/1.22 SQAccountBody,system-ui,sans-serif!important;
+  font-variant-numeric:tabular-nums;
+  text-shadow:none!important;
+  & :is(h2,h3,.modal-title,.sq-stats-title,.to-title,.sq-menu106-title,.sq-turbo-ready-title){
+    color:white!important;font:800 clamp(22px,6.6vw,31px)/1.09 SQAccountDisplay,Impact,sans-serif!important;
+    text-transform:uppercase;letter-spacing:.01em!important;text-shadow:none!important;white-space:normal;overflow-wrap:anywhere
+  }
+  & :is(.modal-header,.to-top,.sq-stats-header,.sq-menu106-head){
+    background:linear-gradient(106deg,#123965,#07162f)!important;border-bottom:1px solid #3b5d85!important;
+    color:white;min-width:0;
+  }
+  & :is(.to-subtitle,.sq-stats-subtitle,.sq-menu106-sub,.muted,.tag){font:700 14px/1.34 SQAccountBody,system-ui,sans-serif!important;letter-spacing:.015em;color:#bed4ed!important}
+  & .modal-body{min-width:0;overscroll-behavior:contain;scrollbar-color:#3c638e #07162c}
+  & table{font:700 15px/1.17 SQAccountBody,system-ui,sans-serif;color:white;background:#081d3a!important;border-color:var(--detail-edge)!important}
+  & thead th{background:#0a1931!important;color:#a6dafa!important;text-transform:uppercase;font:700 12px/1.25 SQAccountBody,system-ui,sans-serif!important;letter-spacing:.04em}
+  & tbody>tr{background:#102b4f!important;color:#f3f8ff}
+  & tbody>tr:nth-child(even){background:#0c2240!important}
+  & tbody>tr:is(:focus-within,[aria-selected=true],.selected,.active){background:#22466b!important;box-shadow:inset 3px 0 #ffac41}
+  & :is(th,td){border-color:#325174!important}
+  & :is(.modal-footer,.sq-stats-foot,.sq-menu106-foot){background:#071831!important;border-color:#37577b!important;gap:8px}
+  & :is(.btn,.sq-pill,select,.menu-row,.sq-menu106-row,.sq-menu106-close,.to-row){
+    background:linear-gradient(#193962,#0a2141)!important;color:white!important;
+    border:1px solid var(--detail-edge)!important;border-radius:7px!important;box-shadow:none!important;text-shadow:none!important;
+    font:700 15px/1.12 SQAccountBody,system-ui,sans-serif!important;min-height:44px;letter-spacing:.01em!important
+  }
+  & :is(.btn.active,.sq-pill.active,button[aria-pressed=true],.btn.primary,.sq-menu106-close,.sq-turbo-ready-start){
+    background:linear-gradient(#ffd771,#ff941d)!important;border-color:#ffd174!important;color:#08152b!important
+  }
+  & .modal-footer .btn{min-height:48px!important;font:800 18px/1 SQAccountDisplay,Impact,sans-serif!important;text-transform:uppercase;white-space:normal!important}
+  & .btn:disabled{opacity:.52}
+  & :is(.sq-menu106-title,.sq-menu106-row strong,.sq-menu106-label){font-family:SQAccountDisplay,Impact,sans-serif!important;text-transform:uppercase}
+  & .sq-menu106-row{min-height:60px!important}
+  & :focus-visible{outline:3px solid #73e2ff!important;outline-offset:-3px}
+}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm{
+  width:min(92vw,408px)!important;padding:clamp(15px,5vw,24px)!important;
+  border-top:3px solid #ffad38!important;text-align:left!important
+}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm h3{margin:0!important;text-align:left;font-size:clamp(25px,7.3vw,33px)!important}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm .modal-body{font:700 18px/1.32 SQAccountBody,system-ui,sans-serif!important;color:#d0e1f6!important;padding:14px 0 20px!important;text-align:left}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm .modal-footer{display:grid!important;grid-template-columns:1.2fr 1fr;padding:13px 0 0!important;margin:0!important;background:none!important;border-top:1px solid #345479!important}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm .modal-footer .btn{width:100%!important;min-width:0!important;padding:7px 6px!important;margin:0!important;height:auto!important}
+body .sq-endmatch-confirm-bd>.modal.sq-endmatch-confirm .modal-footer .sq-endmatch-yes{background:linear-gradient(#ac2941,#731832)!important;color:white!important;border-color:#ef7790!important}
+body .sq-endmatch-confirm-bd:not(.sq-confirm-bd)>.modal.sq-endmatch-confirm .modal-footer .sq-endmatch-yes{background:linear-gradient(#ffd667,#ff9527)!important;color:#05132b!important;border-color:#ffdf89!important}
+body .modal.sq-turbo-ready-modal .sq-turbo-ready-sub{color:#c5dbed;font:700 20px SQAccountBody,system-ui,sans-serif;padding-block:12px}
+body .modal.sq-turbo-ready-modal .sq-turbo-ready-start{font:800 21px SQAccountDisplay,Impact,sans-serif!important;min-height:56px}
+body[data-page=game]:has(#sqReturnToLive) #game .card.section{background:#06132b!important;border-color:#305686!important}
+body[data-page=game]:has(#sqReturnToLive) #game :is(#liveV2Panel,.table-wrap,.stats-box){--sqClassicLine:#305583;--sqClassicPanel:#0c2344;font-family:SQAccountBody,system-ui,sans-serif}
+body[data-page=game]:has(#sqReturnToLive) #game :is(#tbody,#statsTbody,#mstatsTbody) td{border-color:#375780!important;font-family:SQAccountBody,system-ui,sans-serif!important}
+body[data-page=game]:has(#sqReturnToLive) #game #sqReturnToLive{border:1px solid #5889ba!important;background:#163c68!important;font:800 16px SQAccountDisplay,sans-serif!important;min-height:44px}
+body[data-page=leaderboard]:not(:has(#sqPostGame)) #leaderboard{background:#081b37!important;border-color:#3e6992!important;color:white;font-family:SQAccountBody,sans-serif}
+body[data-page=leaderboard] #leaderboard :is(th,td){font-family:SQAccountBody,sans-serif;border-color:#335c88}
+body[data-page=leaderboard] #leaderboard #nextGameBtn{background:linear-gradient(#ffd26a,#ff951f)!important;color:#06142b!important}
+
+body .modal-backdrop>.modal.sq-admin-report{
+  width:min(94vw,760px)!important;max-height:90dvh;overflow:auto;padding:14px!important;
+  &>div:first-child{flex-wrap:wrap}
+  &>div:first-child>div{flex-wrap:wrap;max-width:100%}
+  & h3{margin-block:4px 12px;background:none!important;padding:0!important}
+  & .modal-body{overflow:auto;max-width:100%;padding-block:12px}
+  & .modal-footer{padding:10px 0 0!important;gap:10px;display:flex}
+  & .btn{min-height:44px;min-width:0!important;padding:6px 10px!important;font-size:16px!important}
+  & .btn.primary{background:linear-gradient(#ffd565,#ff9924)!important;color:#061326!important}
+  & .btn.danger{background:#772539!important;color:white!important}
+  & .modal-footer .btn{flex:1}
+  & th,& td{font-size:14px;white-space:nowrap}
+}

@@ -48,9 +48,16 @@ const H = require('./harness');
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
       return [matrix('classic'),pixels.reduce((hash,x)=>(Math.imul(hash,31)+x)|0,0),matrix('practice')];
     });
+    // On a loaded WebKit runner the first compositor frame can arrive after
+    // the heading is visible. Measure actual changes to all three effects.
     const initial=await pose();
     await page.waitForTimeout(650);
-    const moved=await pose();
+    let moved=await pose();
+    const deadline=Date.now()+4000;
+    while(moved.some((value,i)=>value===initial[i]) && Date.now()<deadline){
+      await page.waitForTimeout(150);
+      moved=await pose();
+    }
     for(const [i,name] of ['Classic','Turbo','Practice'].entries()){
       assert.notEqual(moved[i],initial[i],name+' lighting should move');
     }

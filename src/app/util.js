@@ -546,9 +546,10 @@ async function openAllScoresDialog(){
 
   modal.append(header, body, footer);
   body.appendChild(table);
+  modal.classList.add('sq-admin-report');
+  overlay.appendChild(modal);
   document.body.appendChild(overlay);
-  document.body.appendChild(modal);
-  overlay.onclick = close;
+  overlay.onclick = e=>{ if (e.target===overlay) close(); };
   document.addEventListener('keydown', esc);
 
   await render();

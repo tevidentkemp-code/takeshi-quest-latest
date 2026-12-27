@@ -37,9 +37,27 @@
   }
   let root, iframe, channel, receiverUrl, cache, pace, activeGame, frame, lastFrame;
   let pending = 0, tick = 0, trigger, menuObserver;
-  const revision='winter-arcade-3';
+  const revision='winter-arcade-4';
   const asset = new URL('assets/tv/arcade.html?v='+revision, document.baseURI);
-  let receiver;
+  let receiver, displayMode='board', lineTimer=0, previousLine='';
+  function matrixLines(){
+    if (displayMode!=='matrix' || !root || !channel || document.hidden) return;
+    const lines = window.__sqDmdCurrentLines?.() || {};
+    const signature=JSON.stringify(lines);
+    if (signature===previousLine) return;
+    previousLine=signature;
+    channel.postMessage({lines, historyLength:frame?.historyLength});
+  }
+  function selectDisplay(mode) {
+    displayMode=mode==='matrix'?'matrix':'board';
+    for(const button of root.querySelectorAll('[data-display]')){
+      button.setAttribute('aria-pressed',String(button.dataset.display===displayMode));
+    }
+    clearInterval(lineTimer);lineTimer=0;previousLine='';
+    if(displayMode==='matrix' && channel) lineTimer=setInterval(matrixLines,120);
+    sync();
+    matrixLines();
+  }
 
   // Start both blocking resources alongside the document on first TV use.
   function warmDisplay() {
@@ -80,6 +98,16 @@
     return {label, points};
   }
 
+  // The controller owns acceptance. Never infer a win from an end-of-board frame.
+  let accepted = null;
+  window.addEventListener('sq:score-accepted', ({detail})=>{
+    const receipt=state.__sqAcceptedGameReceipt, id=state.__sqGameControl?.game_id;
+    if(!detail || !state.match?.history || !state.history || !state.gameAwarded || !id || receipt?.game_id!==id ||
+       !Number.isInteger(detail.gameWinner) || !state.players[detail.gameWinner]) return;
+    accepted={receipt,gameNumber:state.match.history.length,historyLength:state.history.length,
+      gameWinner:detail.gameWinner,matchWinner:detail.matchWinner};
+    schedule();
+  });
   function snapshot() {
     const view=__sqLiveRoundView(state.currentRound,state.currentPlayer);
     const round = state.finished ? MAX_ROUNDS : view.scoringRound;
@@ -111,7 +139,16 @@
         return recordRounds(cache?.pbByBucket.get(name) ?? cache?.pbByBucket.get(__sqResolveBucketKeyForPlayer(i)));
       })
     };
+    const gameNumber=(state.match?.history?.length||0)+(state.gameAwarded?0:1);
+    const confirmedResult=accepted && state.finished && state.gameAwarded &&
+      accepted.receipt===state.__sqAcceptedGameReceipt &&
+      accepted.receipt.game_id===state.__sqGameControl?.game_id &&
+      accepted.historyLength===state.history?.length && accepted.gameNumber===gameNumber ?
+      {gameNumber,historyLength:accepted.historyLength,gameWinner:accepted.gameWinner,matchWinner:accepted.matchWinner} : null;
     return {
+      displayMode, gameNumber, confirmedResult,
+      wins:state.match?.wins?.slice(),targetWins:state.match?.targetWins,
+      skipped: last?.type==='absenceSkip' ? last.player : null,
       completedRounds:state.finished?MAX_ROUNDS:view.tableRound,
       deciderWinner:state._decider?.resolved && state._decider.gameToken===(state.__gameToken||0) ?
         state._decider.winner : null,
@@ -135,7 +172,8 @@
 
   function sync() {
     if (!root) return;
-    if (document.body.dataset.page!=='game' || state!==activeGame) { disable(); return; }
+    const showingResult=state.finished && document.getElementById('sqPostGame');
+    if ((document.body.dataset.page!=='game' && !showingResult) || state!==activeGame) { disable(); return; }
     cache=window.__v2PBWRSnapshot || cache;
     const next = snapshot();
     const signature = JSON.stringify(next);
@@ -192,8 +230,8 @@
     menuObserver.observe(document.body,{childList:true});
   }
 
-  function enable(){
-    if (root) return true;
+  function enable(mode='board'){
+    if (root) {selectDisplay(mode);return true;}
     const reason=modeUnsupported(state);
     if (document.body.dataset.page!=='game' || reason || state.finished) {
       toast(reason || 'Start a game before opening TV Mode'); return false;
@@ -203,7 +241,7 @@
     root=document.createElement('section');
     root.id='sqTvModeOverlay';
     root.setAttribute('aria-label','Arcade TV');
-    root.innerHTML='<nav aria-label="TV controls"><button id="sqTvExit">Exit TV mode</button><button id="sqTvWatch">Spectator window</button><button id="sqTvFull">Fullscreen</button></nav><div class="sq-tv-frame"><iframe title="Live arcade scoreboard"></iframe><div class="sq-tv-opening" role="status">Opening TV Mode<strong></strong><span></span></div></div>';
+    root.innerHTML='<nav aria-label="TV controls"><div role="group" aria-label="Audience display"><button data-display="board">TV MODE</button><button data-display="matrix">DOT MATRIX</button></div><button id="sqTvWatch">Audience window ↗</button><button id="sqTvFull">Full screen</button><button id="sqTvExit" aria-label="Exit TV mode">Exit</button></nav><div class="sq-tv-frame"><iframe title="Live arcade scoreboard"></iframe><div class="sq-tv-opening" role="status">Opening TV Mode<strong></strong><span></span></div></div>';
     iframe=root.querySelector('iframe');
     const display=iframe;
     const ready=()=>{
@@ -226,13 +264,22 @@
       receiverUrl=new URL(asset);
       receiverUrl.hash=id;
       channel=new BroadcastChannel('sq-tv-'+id);
-      channel.onmessage=event=>{if(event.data==='ready' && frame)channel?.postMessage({frame});};
+      channel.onmessage=event=>{
+        if(event.data==='ready' && frame){ channel?.postMessage({frame});previousLine='';matrixLines(); }
+      };
       watch.onclick=()=>window.open(receiverUrl.href,'_blank','noopener');
-    } else watch.hidden=true;
+    } else {
+      watch.hidden=true;
+      root.querySelector('[role="group"]').hidden=true;
+      mode='board';
+    }
+    root.querySelectorAll('[data-display]').forEach(button=>{
+      button.onclick=()=>selectDisplay(button.dataset.display);
+    });
     document.body.append(root);
     document.body.classList.add('sq-tv-mode-on');
     root.querySelector('#sqTvExit').focus();
-    sync();
+    selectDisplay(mode);
     const opened=root;
     __sqEnsureV2PBWR().then(result=>{if(root===opened){cache=result;schedule();}});
     buildRecordPaceSeries(MAX_ROUNDS,true).then(result=>{if(root===opened){pace=result?[0,...result.data]:null;schedule();}});
@@ -249,7 +296,9 @@
   function disable(finished=false){
     if (!root) return;
     menuObserver?.disconnect(); menuObserver=null;
+    accepted=null;
     clearInterval(tick);
+    clearInterval(lineTimer);lineTimer=0;previousLine='';displayMode='board';
     cancelAnimationFrame(pending); pending=0;
     if (!finished) channel?.postMessage({closed:true});
     channel?.close(); channel=null;
@@ -258,7 +307,7 @@
     document.body.classList.remove('sq-tv-mode-on');
     if (!finished) trigger?.focus?.();
   }
-  window.__sqTvModeToggle=on=>on===false?(disable(),false):enable();
+  window.__sqTvModeToggle=(on,mode)=>on===false?(disable(),false):enable(mode);
   window.__sqTvModeIsActive=()=>Boolean(root);
   window.__sqTvModeSync=schedule;
   window.addEventListener('pagehide',()=>disable());

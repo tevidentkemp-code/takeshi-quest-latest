@@ -5,11 +5,23 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.11.00",
-  "currentReleaseId": "FINAL-DART",
+  "currentVersion": "3.12.00",
+  "currentReleaseId": "TV-AND-MENUS",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.12.00",
+      "releaseId": "TV-AND-MENUS",
+      "date": "2026-12-27",
+      "title": "TV mode and second phone controls",
+      "changes": [
+        "Switch between the scoreboard and a Dot Matrix display for scores and commentary. Keep scoring on your phone.",
+        "Open Settings on the second phone to move the Miss button, adjust feedback or check the connection.",
+        "Your player summary starts loading when you sign in. Find Premier League first in the rankings menu.",
+        "Updated game menus make it clearer when you’re restarting, discarding a game or leaving a match."
+      ]
+    },
     {
       "version": "3.11.00",
       "releaseId": "FINAL-DART",

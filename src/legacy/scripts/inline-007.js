@@ -95,6 +95,11 @@ function __sqDmdInitV7(){
 
   const q = [];
   let active = null;
+  // Read the existing, already selected call. An audience never rolls its own banter.
+  window.__sqDmdCurrentLines = () => ({
+    headline:String(active?.z2 || '').slice(0,64),
+    subline:String(active?.z3 || '').slice(0,96)
+  });
 
   let idleText = "";
   let idleOffset = 0;

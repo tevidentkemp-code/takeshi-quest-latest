@@ -255,4 +255,11 @@ async function main(width) {
     check(width+' no unexpected JavaScript page errors',!pageErrors.length,pageErrors);
   } finally {await browser.close();}
 }
-(async()=>{for(const width of [320,390,430])await main(width);console.log('ALL PASS ('+checks+' checks)');})().catch(e=>{console.error(e);process.exit(1);});
+(async()=>{
+  const widths=[320,390,430];
+  // With no matrix selection the local command still checks every width.
+  const selected=process.env.SQ_VIS002_WIDTH;
+  if(selected!==undefined)assert.ok(widths.includes(Number(selected)), 'Unsupported League test width');
+  for(const width of selected===undefined?widths:[Number(selected)])await main(width);
+  console.log('ALL PASS ('+checks+' checks)');
+})().catch(e=>{console.error(e);process.exit(1);});

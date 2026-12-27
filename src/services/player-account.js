@@ -20,7 +20,78 @@
   let auth, identity, generation = 0, dialog, opener;
   let problem = '', account = null, recent = null;
   let loading, exchanging = false;
+  // Only the signed-in player's official summary is prepared. Deeper reports
+  // still require intent. No persistent copy or background refresh loop.
+  let starter = null, warmTimer = 0;
+  function invalidateStats() {
+    clearTimeout(warmTimer);
+    starter = null;
+  }
+  function usable(item) {
+    return !!item && item === starter && gate.active && !gate.guest &&
+      item.turn === generation && account?.profile?.id === item.id &&
+      Date.now() < item.until;
+  }
+  function warmStats() {
+    if (!gate.active || !account?.profile?.id || !account.profile.name ||
+        account.paused || account.deletionPending || usable(starter) ||
+        document.body.dataset.page !== 'details' || document.hidden) return;
+    const {id,name} = account.profile;
+    const item = starter = {id,name,turn:generation,until:Date.now()+90000};
+    // The normal loader orders XP, awards and misfires ahead of larger reads.
+    const live = () => usable(item) && (item.claimed ||
+      (!document.hidden && document.body.dataset.page === 'details'));
+    const drop = () => {if (starter === item) starter = null;};
+    try {
+      item.directory = __sqLoadPlayerStatsPlayers(true);
+      item.directory.catch(drop);
+      const primary = item.primary = __sqPlayerStatsPrimary(name, live);
+      primary.history = {player:Promise.resolve({player_id:String(id),name})};
+      Promise.all([primary.xp,primary.games,primary.rank]).then(([xp,,rank])=>{
+        if (xp?.available === false || !rank?.available ||
+            !primary.history.positiveState?.available || !primary.history.misfiresState?.available) drop();
+      },drop);
+    } catch { drop(); }
+  }
+  function queueStats(){
+    clearTimeout(warmTimer);
+    if (gate.active && account?.profile) warmTimer = setTimeout(warmStats,240);
+  }
+  // A save or admin correction can clear the game cache several times in
+  // one operation. Evict immediately and coalesce the recent-score read.
+  let recentTimer = 0, scoreRequest = 0;
+  function gamesChanged(){
+    invalidateStats();
+    clearTimeout(recentTimer);
+    if (!gate.active || !account?.profile || gate.guest) return;
+    const turn=generation, profile=account.profile;
+    ++scoreRequest;
+    recent=null;
+    recentTimer=setTimeout(()=>{
+      if (turn!==generation || !gate.active || account?.profile!==profile || gate.guest) return;
+      void scores(profile,turn);
+      queueStats();
+    },180);
+  }
+  window.SQLinkedStats = Object.freeze({
+    gamesChanged,
+    take(name){
+      if (!usable(starter) || starter.name !== name) return null;
+      starter.claimed = true;
+      return starter.primary;
+    },
+    directory(){ return usable(starter) ? starter.directory : null; },
+    queue:queueStats
+  });
+  window.addEventListener('sq:entered',queueStats);
+  window.addEventListener('sq:profile',queueStats);
+  window.addEventListener('sq:players-changed',invalidateStats);
+  window.addEventListener('pagehide',()=>{clearTimeout(recentTimer);invalidateStats();});
+  window.addEventListener('sq:score-accepted',gamesChanged);
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden) queueStats();});
   function refresh() {
+    clearTimeout(recentTimer);
+    invalidateStats();
     loading = loadAccount();
     return loading;
   }
@@ -31,6 +102,7 @@
     return account?.profile || null;
   }
   async function scores(profile, turn) {
+    const request=++scoreRequest;
     try {
       const source = window.sb.from('v_player_game_scores_official_clean');
       const fields = 'game_id,ts,score,player_id,player_id_alt';
@@ -38,11 +110,11 @@
       const byId = query().or('player_id.eq.'+profile.id+',player_id_alt.eq.'+profile.id);
       const results = await Promise.all([byId, ...(account.legacy ?
         [query().is('player_id',null).is('player_id_alt',null).eq('player_name',profile.name)] : [])]);
-      if (turn !== generation) return;
+      if (turn !== generation || request !== scoreRequest) return;
       if (results.some(r=>r.error || !Array.isArray(r.data))) throw new Error();
       recent = results.flatMap(r=>r.data).sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts)).slice(0,5);
     } catch {
-      if (turn !== generation) return;
+      if (turn !== generation || request !== scoreRequest) return;
       recent = false;
     }
     const node = dialog?.querySelector('.sq-recent');
@@ -488,6 +560,7 @@
       },true),button('Cancel',hub,false,'sq-signout'));
   }
   function invalidateProfile(profile) {
+    invalidateStats();
     window.__sqInvalidatePlayersFetchCache?.('hub');
     if (window.__sqPlayerStatsSelectedName===profile?.name) window.__sqPlayerStatsSelectedName='';
     window.__sqPlayerStatsPlayers=[];

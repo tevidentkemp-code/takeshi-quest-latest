@@ -506,7 +506,13 @@ jobs:
             qa-artifacts-vis001/
 
   vis002-mobile:
-    name: League mobile — Chromium + WebKit source + dist
+    name: League mobile — ${{ matrix.width }}px Chromium + WebKit source + dist
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [320, 390, 430]
+    env:
+      SQ_VIS002_WIDTH: ${{ matrix.width }}
     needs: static-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -544,7 +550,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: core-release-vis002-mobile-evidence
+          name: core-release-vis002-mobile-evidence-${{ matrix.width }}
           retention-days: 14
           path: |
             core-vis002-*.txt

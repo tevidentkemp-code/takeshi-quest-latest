@@ -2261,7 +2261,7 @@ function openStatsHubDialog(){
   // shared close/Escape/stack/focus behaviour.
   const m = sqModal({
     header: (typeof __sqStatsHeader==='function')
-      ? __sqStatsHeader('Player Stats', 'Choose a stats view')
+      ? __sqStatsHeader('Game & match stats', 'Choose a report')
       : (()=>{ const h=document.createElement('h3'); h.textContent='Player Stats'; return h; })(),
     maxWidth: '520px',
     closeButton: 'Close',

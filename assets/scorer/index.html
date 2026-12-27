@@ -10,10 +10,10 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../src/styles/live-game/classic-stage1.css">
   <link rel="stylesheet" href="../../src/styles/live-game/v2-panel.css">
-  <link rel="stylesheet" href="./pad.css">
-  <script defer src="./pad.js"></script>
+  <link rel="stylesheet" href="./pad.css?v=2">
+  <script defer src="./pad.js?v=2"></script>
   <script defer src="./transport.js"></script>
-  <script defer src="./client.js"></script>
+  <script defer src="./client.js?v=2"></script>
 </head>
 <body class="livev2-on" data-page="game">
   <main id="padBar">
@@ -25,6 +25,9 @@
         <span>Dart <b id="dart"></b></span>
       </div>
       <span id="status" role="status" data-status="connecting">CONNECTING</span>
+      <button id="settings" type="button" aria-label="Scorer settings" aria-haspopup="dialog" title="Scorer settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+      </button>
     </header>
     <p id="message" role="status" hidden></p>
     <section id="welcome">
@@ -53,5 +56,27 @@
       </div>
     </section>
   </main>
+  <dialog id="padSettings" aria-labelledby="settingsTitle">
+    <header><h2 id="settingsTitle">Scorer settings</h2><button id="closeSettings" aria-label="Close settings" autofocus>×</button></header>
+    <div class="options">
+      <section>
+        <h3>This phone</h3>
+        <button id="side" aria-pressed="false">Miss button <b>Left</b></button>
+        <button id="audio" aria-pressed="false">Tap sounds <b>Off</b></button>
+        <button id="buzz" aria-pressed="false">Vibration <b>Off</b></button>
+        <button id="stay" aria-pressed="true">Keep awake <b>On</b></button>
+        <button id="expand">Full screen <b>↗</b></button>
+      </section>
+      <section>
+        <h3>Scoring link</h3>
+        <div id="linkState" role="status"></div>
+        <button id="recheck">Check connection <b>↻</b></button>
+        <details><summary>Scoring shortcuts</summary><p>Hold Single, Double or Treble and slide to repeat. Hold Miss for a bounce-out. Miss × marks all remaining darts as misses.</p><p>Undo corrects the last dart. Skip defers an absent player’s turn.</p></details>
+        <p>The main phone controls the TV, scorecard, stats, player changes and final result.</p>
+        <p id="padMessage" role="status"></p>
+      </section>
+    </div>
+    <button id="returnPad">Back to scoring</button>
+  </dialog>
 </body>
 </html>

@@ -258,3 +258,22 @@
 .sq-maint summary {cursor:pointer;padding:14px;color:#bdd6f4}
 :is(#dataAdminModal,#pbgrAdminModal,#allGamesModal,#leagueLowsAdminModal) .modal {background:#0b182e;border:1px solid #38587b;color:#fff}
 :is(#dataAdminModal,#pbgrAdminModal,#allGamesModal,#leagueLowsAdminModal) .btn {min-height:44px;border-radius:4px}
+
+/* Keep the profile and league landing screens. Carry their typography, edge
+   colours and touch targets through sign-in, admin and the lower reports. */
+:is(#adminHubModal,#sqAccount,#sqAdminSignInOverlay,#addPlayerModal) :is(.menu-row,.sq-choice,.btn,input,select,.sq-close,.icon-btn){min-height:44px;box-sizing:border-box}
+:is(#adminHubModal,#sqAccount,#addPlayerModal,#sqAdminSignInOverlay) :is(input,select){font-size:16px!important;color:#f6faff;border-color:#47749c!important;background:#061630!important}
+#adminHubModal .admin-menu-modal .menu-row{border-left:3px solid #53d9ff!important;background:linear-gradient(111deg,#163963,#0c2141 58%,#091932)!important}
+#adminHubModal .admin-menu-modal :is([data-review-players],#openSavedPlayersAdminBtn,#sqAddPortrait){border-left-color:#ffb23e!important}
+#adminHubModal .admin-menu-modal .danger-row{border-left-color:#ff5874!important}
+#adminHubModal .admin-menu-modal .menu-row-title{font:800 clamp(16px,4.7vw,20px)/1.05 SQAccountDisplay,Impact,sans-serif!important;white-space:normal;text-transform:uppercase}
+#adminHubModal .admin-menu-modal .menu-row-sub{font:700 14px/1.15 SQAccountBody,system-ui,sans-serif!important;letter-spacing:.015em!important;color:#c2d7ef!important}
+#adminHubModal .sq-maint>summary{min-height:44px;padding:12px 4px;color:#91eaff}
+:is(#sqAccount,#adminHubModal,#addPlayerModal,#sqAdminSignInOverlay) :focus-visible{outline:3px solid #75e6ff;outline-offset:-3px}
+#sqAccount :is(.sq-recent,.sq-choice,.sq-row){border-color:#315479}
+#sqAccount .sq-recent small{color:#81defc;letter-spacing:.1em}
+#sqAccount :is(h1,h2,h3){text-wrap:balance}
+#sqAccount :is(p,small){overflow-wrap:anywhere}
+body :is(.sq132-bd,.sq136-pl-bd,.sq-hs-league-backdrop,.sq-streak-league-backdrop,.sq-rhs-fix97-backdrop,.sq-fix166-top50,.sq-latest-scores-backdrop,.sq-league-rankings-backdrop) :is(.sq-pill,.menu-row,.btn){border-radius:7px!important}
+body :is(.sq-league-rankings-backdrop,.sq-player-stats-hub) :is(.menu-row-sub,.menu-row-desc){color:#b4cfe8;letter-spacing:.02em}
+body :is(.sq-league-rankings-backdrop,.sq-player-stats-hub) .menu-row{min-height:44px}

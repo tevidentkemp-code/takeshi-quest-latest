@@ -279,10 +279,10 @@
     ranges.style.justifyContent = 'flex-start';
     ranges.style.marginLeft = '0';
     [
-      { key:'all', label:'ALL TIME', title:'All DB-backed H2H timeline rows.' },
-      { key:'last_6_months', label:'6 MONTHS', title:'Last 6 months from the DB-backed H2H timeline.' },
-      { key:'last_1_month', label:'1 MONTH', title:'Last 1 month from the DB-backed H2H timeline.' },
-      { key:'last_1_week', label:'1 WEEK', title:'Last 1 week from the DB-backed H2H timeline.' }
+      { key:'all', label:'ALL TIME', title:'All match history rows.' },
+      { key:'last_6_months', label:'6 MONTHS', title:'Last 6 months from the match history.' },
+      { key:'last_1_month', label:'1 MONTH', title:'Last 1 month from the match history.' },
+      { key:'last_1_week', label:'1 WEEK', title:'Last 1 week from the match history.' }
     ].forEach(function(r){
       var x = btn(r.label, activeRange === r.key, false, r.title);
       x.dataset.range = r.key;
@@ -412,7 +412,7 @@
     var body = document.createElement('div'); body.className = 'modal-body';
     var loading = document.createElement('p');
     loading.className = 'muted';
-    loading.textContent = 'Loading DB-backed H2H timeline...';
+    loading.textContent = 'Loading matchups…';
     body.appendChild(loading);
     var ft = document.createElement('div'); ft.className = 'modal-footer';
     var back = document.createElement('button'); back.className = 'btn'; back.textContent = 'Back';
@@ -455,7 +455,7 @@
         body.textContent = '';
         var loadMsg = document.createElement('p');
         loadMsg.className = 'muted';
-        loadMsg.textContent = 'Loading DB-backed H2H timeline...';
+        loadMsg.textContent = 'Loading matchups…';
         body.appendChild(loadMsg);
         var result = await client.rpc('rpc_h2h_official_pair_timeline', {
           p_player_a_key: playerAKey,
@@ -568,7 +568,7 @@
       canvas.style.maxWidth = 'none';
       canvas.style.height = '100%';
       canvas.style.display = 'block';
-      canvas.setAttribute('aria-label', 'DB-backed rolling H2H win percentage graph');
+      canvas.setAttribute('aria-label', 'Head-to-head win rate over time');
       wrap.appendChild(canvas);
 
       var graphShell = document.createElement('div');
@@ -649,11 +649,11 @@
 	    var hint = document.createElement('div');
 	    hint.className = 'muted';
 	    hint.style.margin = '0 0 10px';
-	    hint.textContent = 'Clean official H2H League from Supabase. Click an opponent row for the DB-backed rolling graph.';
+	    hint.textContent = 'Choose an opponent to see how your win rate has changed.';
 	    body.appendChild(hint);
 	
 	    if (h2hUnavailable){
-	      var p = document.createElement('p'); p.textContent = 'H2H League data is not available yet. Required Supabase RPC/data source is missing.'; body.appendChild(p);
+	      var p = document.createElement('p'); p.textContent = 'We couldn’t load these matchups. Please try again.'; body.appendChild(p);
 	    } else if (!rows.length){
 	      var p = document.createElement('p'); p.textContent = 'No H2H records yet for this player.'; body.appendChild(p);
 	    } else {
@@ -669,7 +669,7 @@
 	          tr.className = 'sq-h2h-ineligible';
 	          tr.style.opacity = '.52';
 	        }
-	        tr.title = r.isEligible ? 'Open DB-backed rolling graph' : 'Needs 4 games to qualify; click to inspect DB timeline';
+	        tr.title = r.isEligible ? 'Open win rate chart' : 'Needs 4 games to qualify; click to inspect match history';
 	        tr.style.cursor = 'pointer';
 	        tr.addEventListener('click', function(){ openH2HOpponentGraph(playerName, r); });
 	        var td = function(t,c){ var x=document.createElement('td'); x.textContent=t; if(c) x.className=c; return x; };

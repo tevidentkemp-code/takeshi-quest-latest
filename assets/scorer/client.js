@@ -155,7 +155,7 @@
     window.addEventListener(name, changed);
   }
   document.addEventListener('visibilitychange', changed);
-  pad.bind({ send, start() {
+  pad.bind({ send, refresh:changed, start() {
     if (started) return;
     started = true;
     try { sessionStorage.setItem(key, JSON.stringify(grant)); } catch {}
