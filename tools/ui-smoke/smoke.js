@@ -27,9 +27,10 @@ function check(name, ok, detail) {
 }
 
 async function finishToLeaderboard(page, label) {
-  await page.locator('#sqPostGame [data-do=close]').click();
-  check(label+' completion is dismissible', !(await page.$('#sqPostGame')));
-  await page.click('#pad [data-finish-game]');
+  await page.locator('#sqMiniWin [data-do=complete]').click();
+  await page.locator('#sqConfirm [data-do=cancel]').click();
+  check(label+' cancellation preserves the final dart', await page.locator('#sqMiniWin').isVisible() &&
+    await page.evaluate(()=>state.finished&&!state.gameAwarded&&!state.__sqCompletionSnapshot));
   await H.finishGame(page);
   check(label+' accepted on the leaderboard', await page.evaluate(()=>state.gameAwarded));
 }

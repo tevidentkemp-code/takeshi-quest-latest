@@ -517,7 +517,25 @@ main:has(.arena) header{display:none}
 .mini main{pointer-events:none}
 .mini #scene{justify-content:center;overflow:visible}
 #sqMiniWin{pointer-events:auto;display:block;position:relative;width:100%;padding:0;border:0;background:transparent;isolation:isolate;box-shadow:0 16px 22px #0008}
-#sqMiniWin:active{transform:none}
+#sqMiniWin{font:800 5cqw/1 SqWalkDisplay,sans-serif;text-transform:uppercase;letter-spacing:.025em;outline:none}
+.miniNav{gap:1.5cqw;padding:2cqw;background:linear-gradient(#0e2447,#03102a);border:1px solid #284264;border-top:0;box-shadow:none}
+.miniNav button{font-size:4.1cqw;min-height:clamp(48px,7.6dvh,72px);padding:0 .6cqw;white-space:nowrap}
+.miniNav button:nth-child(2){flex:1.2}
+.miniNav .primary{flex:1.38}
+.miniScreen.held,.miniScreen.held .miniHeading *,.miniScreen.held .miniPlate{animation:none}
+.miniScreen.held{background:#061533 url(./assets/finish/hold.jpg) center/cover}
+.miniScreen.impact .miniPlate{opacity:1}
+.miniScreen.impact:after{background-size:200% 100%;animation:glide 4.2s ease-in-out infinite alternate}
+@keyframes glide{to{background-position:100% 0}}
+#sqConfirm{width:min(90vw,360px);background:#081834;border:1px solid #365781;border-radius:12px;color:#fff;overflow:hidden;box-shadow:0 15px 60px #000b;padding:0;text-align:center}
+#sqConfirm::backdrop{background:#010712bb}
+#sqConfirm h2{padding:22px 8px 4px;font-size:30px;transform:skew(-9deg)}
+#sqConfirm p{font:700 16px/1.4 SqWalkBody,sans-serif;color:#dbeaff;margin:9px 8px 22px}
+#sqConfirm footer{gap:10px;padding:12px}
+#sqConfirm button{flex:1;font-size:22px;min-height:50px}
+#sqConfirm:before{content:'';display:block;height:3px;background:linear-gradient(90deg,#ff9421,#ffdf8b,#ff9421)}
+@media(max-height:375px){.mini #scene{overflow-y:auto;justify-content:safe center}.miniScreen{max-width:calc((100dvh - 76px)*1.5)}}
+
 .miniScreen{width:min(100%,117dvh);margin:auto;container-type:inline-size;display:block;position:relative;aspect-ratio:3/2;overflow:hidden;background:linear-gradient(125deg,#141331,#041538 78%);animation:openBand .23s cubic-bezier(.1,.78,.3,1) both}
 .miniScreen video,.miniFlash{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .miniScreen:before,.miniScreen:after{content:'';position:absolute;inset:0 0 auto;height:3px;z-index:2;background:linear-gradient(90deg,#f07c48,#fff2b9 18%,#ffb741 33%,#fff 68%,#4ad5ff 94%);box-shadow:0 0 12px #ffab50}
@@ -541,12 +559,12 @@ main:has(.arena) header{display:none}
 .miniCopy strong{font:800 9.6cqw/.98 SqWalkDisplay;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .miniCopy strong.longName{font-size:5.15cqw;line-height:1.08}
 .miniTotal{display:grid;justify-items:center;color:#ffd376;font-size:10.4cqw;transform:skew(-8deg)}
-.miniSkip{display:block;position:absolute;right:0;top:100%;padding:1.5cqw 3cqw 1.7cqw 5cqw;background:#061733ea;clip-path:polygon(9% 0,100% 0,100% 100%,0 100%);font-size:4.3cqw}
 .impact .miniHeading{opacity:1}
 .impact .miniHeading span{animation:gameIn .3s cubic-bezier(.2,.87,.32,1.18) both}
 .impact .miniHeading b{animation:winIn .32s .06s cubic-bezier(.15,.8,.34,1.15) both}
 .impact .miniPlate{animation:scoreIn .32s .18s cubic-bezier(.16,.83,.26,1.06) both}
-.impact .miniPlate:after{animation:fly .65s .5s both}
+.impact .miniPlate:after{animation:glint 5.8s .5s both infinite}
+@keyframes glint{0%{transform:translateX(-110%);opacity:0}6%{opacity:.85}15%,100%{transform:translateX(110%);opacity:0}}
 @keyframes openBand{from{clip-path:polygon(0 55%,100% 45%,100% 45%,0 55%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
 @keyframes gameIn{from{opacity:0;transform:translateX(-65%)}to{opacity:1;transform:none}}
 @keyframes winIn{from{opacity:0;transform:translateX(60%) scale(1.45)}to{opacity:1;transform:none}}

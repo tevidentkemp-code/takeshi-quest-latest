@@ -7,7 +7,6 @@ import {mountStage} from './stage.mjs'
 
 const rewardModes=['xp','achievements','rewards']
 let active
-const dismissed=new WeakMap()
 const media=matchMedia('(prefers-reduced-motion: reduce)')
 
 
@@ -30,28 +29,32 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   const model=results(st, unranked==='TURBO'?'Turbo':unranked?'Practice':'Classic')
   if(model.win<0)return false
   const {names,win,finish}=model
-  const token=st.__gameToken
+  const token=st.__gameToken,gameId=st.__sqGameControl?.game_id
   const frozen=()=>!!(st.__sqCompletionSnapshot || st.__sqAcceptedGameReceipt || st.gameAwarded)
   const registered=st.players.map(p=>p.type!=='guest' && !!window.SQ_GAMEPLAY?.playerId(p))
   const hasXP=!unranked && !accepted && registered.some(Boolean)
   const host=document.createElement('div')
   host.id='sqPostGame'
-  // During the brief handoff, keep the final board visible and replace only
-  // the legacy controls. Their fallback actions remain available on disposal.
+  // Keep the final board visible behind the decision and hide the old scoring pad.
   const cover=document.createElement('style')
   cover.textContent='body:has(#sqPostGame) #padBar{visibility:hidden!important}'
   host.append(cover)
   const root=host.attachShadow({mode:'open'})
   root.innerHTML=`<style>${presentation}</style>
     <dialog class="shell" aria-label="Game results">
-    <main><header><i>Shateki <em>Quest</em></i><small>Game ${model.gameNo} · Final</small><button data-action="gcClose" data-do="close" aria-label="Close results">×</button></header><div id="scene"></div></main>
-    </dialog><dialog class="details" aria-label="Achievement details"></dialog>`
+    <main><header><i>Shateki <em>Quest</em></i><small>Game ${model.gameNo} · Final</small></header><div id="scene"></div></main>
+    </dialog><dialog class="details" aria-label="Achievement details"></dialog>
+    <dialog id="sqConfirm" aria-labelledby="question" aria-describedby="consequence">
+      <h2 id="question">Are you sure?</h2>
+      <p id="consequence">This will complete the ${finish?'match':'game'}.</p>
+      <footer>${btn('cancel','No','','autofocus')}${btn('confirm','Yes','primary')}</footer>
+    </dialog>`
   const shell=root.querySelector('.shell'), main=root.querySelector('main'), scene=root.getElementById('scene')
   main.style.setProperty('--players',String(names.length))
-  const details=root.querySelector('.details')
+  const details=root.querySelector('.details'),confirm=root.getElementById('sqConfirm')
   const lifetime=new AbortController(),options={signal:lifetime.signal}
   const valid=()=>current()===st && st.__gameToken===token && host.isConnected
-  let mode,from,stage,cancelWin,expiry,loading=false,rows,expired=false,selected=hasXP&&!registered[win]?registered.indexOf(true):win,cancelXP
+  let mode,from,stage,cancelWin,projection,loading=false,rows,expired=false,stageReturn,selected=hasXP&&!registered[win]?registered.indexOf(true):win,cancelXP
   let sound=window.__sqV3SoundOn?.() ?? false, soundContext
   const seen=new Set()
   function stop(){
@@ -64,11 +67,10 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   })
   function dispose(){
     stop()
-    clearTimeout(expiry)
     routeObserver.disconnect()
     lifetime.abort()
     soundContext?.close().catch(()=>{})
-    details.close();shell.close();host.remove()
+    confirm.close();details.close();shell.close();host.remove()
     if(active?.dispose===dispose)active=null
   }
   function tick(high=false){
@@ -97,7 +99,6 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
     host.dataset.screen=next
     shell.classList.toggle('mini',next==='mini')
     main.classList.toggle('theatre',next==='stage'||next==='mini')
-    root.querySelector('[data-do=close]').hidden=frozen() || !['result','rounds'].includes(next)
     scene.className=cls
     scene.innerHTML=markup
     model.decorate(scene)
@@ -105,10 +106,23 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   }
   const last=()=>finish?btn('winner','Match winner ›','primary'):btn('standings','Leaderboard ›','primary')
   let warmedStage=false
+  function mini(animate=false){
+    render('mini',gameWin(model),'liveResult','#sqMiniWin')
+    cancelWin=playGameWin(scene.querySelector('#sqMiniWin'),animate,()=>{
+      if(sound && !document.hidden && window.__sqV3Audio?.state==='running'){
+        window.__sqV3Beep?.(1080,.28,'sine',.03)
+      }
+    })
+  }
+  function review(){
+    render('review',model.scorecard(true,btn('scorecard','‹ Back','primary')),'result')
+  }
   function result(rounds=false){
-    const next=frozen()?btn('retry','Retry save','primary'):hasXP?btn('xp','View XP ›','primary'):last()
-    const fresh=mode==='mini' && !media.matches
-    render(rounds?'rounds':'result',model.scorecard(rounds,next,frozen()),fresh?'result reveal':'result')
+    if(!st.gameAwarded)return
+    const controls=btn('scorecard',rounds?'‹ Scorecard':'Round scores')+
+      (hasXP?btn('xp','View XP ›','primary'):last())
+    const fresh=mode==='saving' && !media.matches
+    render(rounds?'rounds':'result',model.scorecard(rounds,controls),fresh?'result reveal':'result')
     records()
     // Give the short game win priority over the much larger match movie.
     if(finish && !media.matches && !warmedStage){
@@ -129,28 +143,50 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   }
   function winner(replay){
     if(!finish)return
-    const saved=st.gameAwarded
+    if(mode!=='stage')stageReturn=mode
     render('stage','','arena')
     const {places}=model.standings()
     stage=mountStage({scene,btn,places,winner:places.find(p=>p.i===win),replay,
-      backButton:saved?'':hasXP?btn('rewards','‹ Rewards'):btn('result','‹ Scorecard'),
+      backButton:stageReturn==='standings'?'':hasXP?btn('rewards','‹ Rewards'):btn('result','‹ Scorecard'),
       celebrate:(el,i)=>model.portrait(el,i,true),muted:!sound,reduce:media.matches,onAction:act})
   }
   function standings(){
     render('standings',model.leaderboard(),'after standings')
   }
   function issue(){
-    render('error','<div class="quiet"><h1 tabindex="-1">Save pending</h1><p>Your board is still here. Retry to confirm the result.</p></div><footer>'+btn('result','‹ Scorecard')+btn('retry','Retry save','primary')+'</footer>','after')
+    render('error','<div class="quiet"><h1 tabindex="-1">Save pending</h1><p>Your board is still here. Retry to confirm the result.</p></div><footer>'+btn('scorecard','Round scores')+btn('retry','Retry save','primary')+'</footer>','after')
   }
-  async function advance(){
-    if(loading||!valid())return
-    if(st.gameAwarded)return standings()
+  // Fetch projections against the pre-game baseline. Never count the new
+  // result in its own XP or record history, even when Yes is tapped early.
+  function prefetch(){
+    const read=Promise.resolve().then(()=>window.__sqSc038StartXpPrefetch?.(st)).catch(()=>null)
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>resolve(null),6500)
+      const abandon=()=>{clearTimeout(timer);resolve(null)}
+      lifetime.signal.addEventListener('abort',abandon,{once:true})
+      read.then(data=>{
+        lifetime.signal.removeEventListener('abort',abandon)
+        clearTimeout(timer)
+        resolve(data)
+      })
+    })
+  }
+  async function complete(){
+    if(loading||!valid()||st.gameAwarded)return
     loading=true
     render('saving','<div class="quiet" role="status"><h1 tabindex="-1">Saving game…</h1></div>','after')
     try{
+      if(projection){
+        const data=await projection
+        projection=null
+        rows=Array.isArray(data)&&data.length===names.length?data.filter(r=>registered[r.index]):null
+        expired=!rows
+      }
+      if(!valid()||!st.finished||st.__sqGameControl?.game_id!==gameId)return dispose()
       await saveGame()
       if(!valid())return
-      if(!st.gameAwarded || !st.__sqAcceptedGameReceipt)return issue()
+      if(!st.gameAwarded || !st.__sqAcceptedGameReceipt ||
+        (gameId && st.__sqAcceptedGameReceipt.game_id!==gameId))return issue()
       if(hasXP){
         window.__sqGcXpPrefetch=null
         window.__sqSc038XpPrefetch=null
@@ -159,13 +195,23 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
           xp._cache=null
           for(const p of st.players){
             for(const [field,key] of [['player_id',p.player_id || p.id],['name',p.name]]){
-              if(key)xp._oneCache?.delete(field+':'+String(key).trim().toLowerCase())
+              if(!key)continue
+              const cacheKey=field+':'+String(key).trim().toLowerCase()
+              xp._oneCache?.delete(cacheKey)
+              // A timed-out baseline read can still settle after the write.
+              const pending=xp._oneInflight?.get(cacheKey)
+              if(pending){
+                xp._oneInflight.delete(cacheKey)
+                pending.then(row=>{
+                  if(xp._oneCache?.get(cacheKey)?.row===row)xp._oneCache.delete(cacheKey)
+                },()=>{})
+              }
             }
           }
         }
         if(window.SQ_ACH)window.SQ_ACH._cache={}
       }
-      standings()
+      result()
     }catch(error){
       console.warn('[Finish] Completion handoff failed',error)
       if(valid())issue()
@@ -191,14 +237,33 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})
     lifetime.signal.addEventListener('abort',()=>observer.disconnect(),{once:true})
   }
-  function closeResults(){
-    if(frozen())return
-    dismissed.set(st,st.history?.at(-1))
-    dispose()
-    document.querySelector('#pad [data-finish-game]')?.focus({preventScroll:true})
-  }
   function act(action){
     if(!valid()||loading)return
+    if(confirm.open){
+      if(action==='cancel')confirm.close()
+      if(action==='confirm'){
+        confirm.close()
+        if(mode==='mini'&&!frozen())complete()
+      }
+      return
+    }
+    if(action==='complete' && mode==='mini'&&!frozen()){
+      confirm.showModal()
+      confirm.querySelector('[data-do=cancel]').focus({preventScroll:true})
+      return
+    }
+    if(action==='retry'&&mode==='error')return complete()
+    if(action==='scorecard'){
+      if(mode==='mini'||mode==='error'){from=mode;return review()}
+      if(mode==='review')return from==='error'?issue():mini()
+      return result(mode!=='rounds')
+    }
+    if(action==='undo'&&mode==='mini'&&!frozen()){
+      undoDart()
+      if(!st.finished)dispose()
+      return
+    }
+    if(!st.gameAwarded)return
     if(action==='fx'){
       sound=!sound;window.__sqV3SetSound?.(sound)
       if(stage)stage.toggle(sound)
@@ -208,19 +273,14 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
         b.setAttribute('aria-pressed',String(sound))
         if(sound)tick(true)
       }
-    }else if(action==='undo'&&!frozen()){
-      undoDart()
-      if(!st.finished)dispose()
-    }else if(action==='close')closeResults()
-    else if(action==='result')result()
-    else if(action==='scorecard')result(mode!=='rounds')
+    }else if(action==='result')result()
     else if(action==='dismiss')details.close()
     else if(rewardModes.includes(action))rewards(action)
     else if(action.startsWith('pick')){selected=Number(action.slice(4));rewards(mode,true)}
     else if(action.startsWith('award'))inspectAward(details,rows.find(x=>x.index===selected),Number(action.slice(5)))
     else if(action==='winner'||action==='again'||action==='revisit')winner(true)
     else if(action==='skip')winner(false)
-    else if(action==='standings'||action==='retry')advance()
+    else if(action==='standings')standings()
     else if(action==='history')render('history',model.history(),'after history')
     else if(action.startsWith('game-')){
       if(mode!=='detail')from=mode
@@ -231,13 +291,13 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
     else if(action==='stats')delegate('statsHubBtnFinal')
   }
   function back(){
-    if(mode==='result'&&!frozen())return closeResults()
-    if(mode==='stage')return st.gameAwarded?standings():act(hasXP?'rewards':'result')
+    if(mode==='review'||mode==='rounds')return act('scorecard')
+    if(mode==='stage')return act(stageReturn)
     if(mode==='detail')return act(from)
     if(mode==='history')return standings()
     if(mode==='rewards')return act('achievements')
     if(mode==='achievements')return act('xp')
-    if(!loading&&!st.gameAwarded)result()
+    if(mode==='xp')result()
   }
   root.addEventListener('click',e=>{
     const b=e.target.closest('button[data-do]')
@@ -246,7 +306,7 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   shell.addEventListener('cancel',e=>{e.preventDefault();back()},options)
   media.addEventListener('change',()=>{
     if(mode==='stage')winner(false)
-    else if(mode==='mini')result()
+    else if(mode==='mini'&&media.matches)mini()
     else if(rewardModes.includes(mode))rewards(mode)
   },options)
   document.addEventListener('visibilitychange',()=>{
@@ -258,33 +318,10 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   routeObserver.observe(document.body,{attributes:true,attributeFilter:['data-page']})
   shell.showModal()
   if(accepted || st.gameAwarded) {standings();return true}
-  if(frozen()){issue();return true}
-  if(hasXP){
-    const ready=data=>{
-      if(!valid()||st.gameAwarded)return
-      rows=Array.isArray(data)&&data.length===names.length?data.filter(r=>registered[r.index]):null
-      expired=!rows
-      if(rewardModes.includes(mode)&&!details.open)rewards(mode)
-      else if(['result','rounds'].includes(mode))records()
-    }
-    expiry=setTimeout(()=>ready(null),6500)
-    Promise.resolve(window.__sqSc038StartXpPrefetch?.(st)).then(data=>{clearTimeout(expiry);ready(data)},()=>{clearTimeout(expiry);ready(null)})
-  }
+  if(frozen()){expired=true;issue();return true}
+  if(hasXP)projection=prefetch()
   window.__sqQuickEntry?.close?.()
-  const reopen=dismissed.has(st) && dismissed.get(st)===st.history?.at(-1)
-  dismissed.delete(st)
-  if(reopen || media.matches){result();return true}
-  render('mini',gameWin(model),'liveResult','button')
-  cancelWin=playGameWin(scene.querySelector('#sqMiniWin'),()=>{
-    if(valid()&&st.finished&&mode==='mini')result()
-    else dispose()
-  },()=>{
-    // Starting a new audio device at impact blocks the reveal on some
-    // browsers. Use the scorer's already running output if available.
-    if(sound && !document.hidden && window.__sqV3Audio?.state==='running'){
-      window.__sqV3Beep?.(1080,.28,'sine',.03)
-    }
-  })
+  mini(!media.matches)
   return true
 }
 

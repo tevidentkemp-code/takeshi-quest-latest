@@ -1,4 +1,4 @@
-// Serve the materialized app on localhost and run with SQ_APP_URL=http://localhost:4207/index.html.
+// Serve the materialized app on localhost and run with SQ_APP_URL=http://127.0.0.1:4212/index.html.
 // The harness blocks the network. Only the existing offline match-control fixture sees saves.
 const assert = require('node:assert/strict');
 const H = require('./harness');
@@ -82,52 +82,60 @@ async function toLastDart(page, tied) {
 }
 
 async function finish(page, tied, expectedWinner = 'Bravo') {
-  // Observe the dart flight and winner reveal inside the browser. A busy runner may not get
-  // another Playwright protocol turn until the next screen is already visible.
-  await page.evaluate(early => {
-    winProbe.mini = winProbe.impact = null;
-    const observer = new MutationObserver(() => {
-      const btn = document.querySelector('#sqPostGame')?.shadowRoot?.querySelector('#sqMiniWin');
-      if (!btn) return;
-      observer.disconnect();
-      const screen = btn.querySelector('.miniScreen');
-      const hit = new MutationObserver(() => {
-        if (!screen.classList.contains('impact')) return;
-        hit.disconnect();
-        winProbe.impact = [
-          btn.querySelector('.miniHeading b').textContent, btn.querySelector('.miniTotal').firstChild.textContent,
-          btn.querySelector('.miniCopy small').textContent, state.gameAwarded, winProbe.attempts.length
-        ];
-      });
-      if (!early) hit.observe(screen, { attributes:true, attributeFilter:['class'] });
-      requestAnimationFrame(() => {
-        const rect = btn.getBoundingClientRect();
-        winProbe.mini = [document.body.dataset.page, rect.width > 0 && rect.height > 0,
-          btn.querySelector('strong').textContent.trim().toLowerCase(),
-          btn.querySelector('video')?.getAttribute('src'), state.finished, state.history.length];
-        if (early) btn.click();
-      });
-    });
-    observer.observe(document.body, {childList:true});
-  }, !tied);
+  const [attempts, seats] = await page.evaluate(() => [winProbe.attempts.length, state.players.length]);
   await page.locator('#pad .dtBullBtn:not(.inner):visible').click();
-  await action(page, 'scorecard').waitFor({ state:'visible' });
-  assert.deepEqual(await page.evaluate(() => winProbe.mini), ['game',true,expectedWinner.toLowerCase(),
-    './assets/finish/game-win.mp4',true,84]);
-  if (tied) assert.deepEqual(await page.evaluate(() => winProbe.impact), ['Winner','50','Won on countback',false,0]);
-  await page.locator('#sqMiniWin').waitFor({ state:'hidden' });
+  const mini = page.locator('section#sqMiniWin');
+  await mini.locator('.impact').waitFor({state:'visible'});
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (reduced) assert.equal(await mini.locator('video').count(), 0);
+  else assert.equal(await mini.locator('video').getAttribute('src'), './assets/finish/game-win.mp4');
+  assert.equal(await mini.locator('.miniTotal').evaluate(el => el.firstChild.textContent), tied ? '50' : seats === 3 ? '25' : '60');
+  assert.equal((await mini.locator('.miniCopy strong').textContent()).trim().toLowerCase(), expectedWinner.toLowerCase());
+  assert.match(await mini.locator('[data-do=complete]').innerText(), /complete game/i);
   assert.equal(await page.locator('.sq-decider-backdrop, .sq-shootoutcomplete-backdrop').count(), 0);
   const result = await page.evaluate(() => ({
-    darts:state.history.length, final:state.score[1][13].darts[2].points, finished:state.finished,
-    award:state.gameAwarded, frozen:!!state.__sqCompletionSnapshot,
+    page:document.body.dataset.page, darts:state.history.length, final:state.score.at(-1)[13].darts[2].points,
+    finished:state.finished, award:state.gameAwarded, frozen:!!state.__sqCompletionSnapshot,
     criterion:state._decider?.criterion ?? null, winner:state._decider?.winner ?? null,
+    attempts:winProbe.attempts.length,
   }));
   assert.deepEqual(result, {
-    darts:84, final:25, finished:true, award:false, frozen:false,
+    page:'game', darts:42*seats, final:25, finished:true,
+    award:false, frozen:false, attempts,
     criterion:tied ? 'Rounds won' : null, winner:tied ? 1 : null,
   });
+  if (tied) assert.match(await mini.innerText(), /countback/i);
+}
+
+async function confirmation(page, last, cancel = false) {
+  const before = await page.evaluate(() => winProbe.attempts.length);
+  await click(page, 'complete');
+  const dialog = page.locator('#sqConfirm');
+  await dialog.waitFor({ state:'visible' });
+  assert.equal(await dialog.locator('#question').textContent(), 'Are you sure?');
+  assert.equal(await dialog.locator('#consequence').textContent(), 'This will complete the ' + (last ? 'match.' : 'game.'));
+  assert.equal(await dialog.locator('[data-do=cancel]').textContent(), 'No');
+  assert.equal(await dialog.locator('[data-do=confirm]').textContent(), 'Yes');
+  assert.equal(await page.evaluate(() => winProbe.attempts.length), before);
+  await dialog.locator(cancel ? '[data-do=cancel]' : '[data-do=confirm]').click();
+  await dialog.waitFor({ state:'hidden' });
+  if (cancel) {
+    await action(page, 'complete').waitFor({ state:'visible' });
+    assert.deepEqual(await page.evaluate(() => [
+      state.finished, state.gameAwarded, !!state.__sqCompletionSnapshot, winProbe.attempts.length,
+    ]), [true,false,false,before]);
+  }
+}
+
+async function result(page, winner, {last = false, tied = false} = {}) {
+  await page.locator('#sqPostGame[data-screen=result] .gameNav').waitFor({ state:'visible' });
+  assert.equal(await page.evaluate(() => state.gameAwarded &&
+    state.__sqAcceptedGameReceipt?.game_id === state.__sqGameControl?.game_id), true);
+  assert.equal(await action(page, 'undo').count(), 0);
+  assert.equal(await action(page, 'complete').count(), 0);
   const hero = page.locator('#sqPostGame .hero');
-  assert.equal((await hero.locator('h1').innerText()).trim().toLowerCase(), expectedWinner.toLowerCase());
+  assert.match(await hero.innerText(), last ? /match winner/i : /game winner/i);
+  assert.equal((await hero.locator('h1').innerText()).trim().toLowerCase(), winner.toLowerCase());
   if (tied) {
     assert.match(await hero.innerText(), /countback/i);
     assert.match(await page.locator('#sqPostGame .banner').innerText(), /rounds won/i);
@@ -178,6 +186,16 @@ async function classic(page) {
   await start(page);
   await toLastDart(page, true);
   await finish(page, true);
+  // Hold beyond the old 1660 ms automatic handoff. Only the player may advance.
+  await page.waitForTimeout(2050);
+  assert.equal(await action(page, 'complete').isVisible(), true);
+  assert.equal(await page.locator('#sqPostGame .gameNav:visible').count(), 0);
+  await click(page, 'scorecard');
+  assert.deepEqual(await page.locator('#sqPostGame tbody tr.gold td').allTextContents(), ['Total','50','50']);
+  assert.deepEqual(await page.locator('#sqPostGame .gameNav button').allTextContents(), ['‹ Back']);
+  await click(page, 'scorecard');
+  assert.equal(await page.locator('#sqMiniWin .held.impact').count(), 1, 'Returning from round scores keeps the winner visible without replaying');
+  await confirmation(page, false, true);
   await click(page, 'undo');
   await page.locator('#sqPostGame').waitFor({ state:'detached' });
   assert.deepEqual(await page.evaluate(() => [
@@ -185,10 +203,10 @@ async function classic(page) {
     state.score[1][13].darts[2], state._decider, totalScoreForPlayer(1), winProbe.attempts.length,
   ]), [false,83,13,1,2,null,null,25,0], 'Undo must restore the last Bull before a save');
   await finish(page, true);
-  await rewards(page, false);
-  assert.equal(await page.evaluate(() => winProbe.attempts.length), 0);
-  await click(page, 'standings');
+  await confirmation(page, false);
   await page.waitForFunction(() => !!winProbe.release);
+  assert.equal(await page.locator('#sqPostGame .gameNav:visible').count(), 0);
+  assert.equal(await action(page, 'xp').count(), 0);
   assert.deepEqual(await page.evaluate(() => {
     // Even a stale input while awaiting acceptance cannot mutate the frozen game.
     undo();
@@ -197,6 +215,10 @@ async function classic(page) {
       state.match.wins, state.match.history.length, winProbe.games.length, winProbe.matches.length];
   }), [84,true,true,false,[0,0],0,0,0]);
   await page.evaluate(() => winProbe.release());
+  await result(page, 'Bravo', {tied:true});
+  await checkSave(page, 1, 1, [50,50]);
+  await rewards(page, false);
+  await click(page, 'standings');
   await checkSave(page, 1, 1, [50,50]);
   await click(page, 'nextGame');
   await page.waitForFunction(() => document.body.dataset.page === 'game' &&
@@ -208,8 +230,11 @@ async function classic(page) {
     state.match.history[0].board[0][13].roundTotal, !!state.__sqAcceptedGameReceipt,
   ]), [['Bravo','Alpha'],[1,0],0,25,false], 'AUTO rotation must preserve winner and board identity');
   await finish(page, false);
+  await confirmation(page, true, true);
+  await confirmation(page, true);
+  await result(page, 'Bravo', {last:true});
+  await checkSave(page, 2, 0, [60,25]);
   await rewards(page, true);
-  assert.equal(await page.evaluate(() => winProbe.attempts.length), 1);
   await click(page, 'standings');
   await checkSave(page, 2, 0, [60,25]);
   await click(page, 'history');
@@ -230,21 +255,18 @@ async function classic(page) {
     state.match.history.length, winProbe.games.length, winProbe.matches.length, winProbe.matches[0],
     winProbe.attempts.length, new Set(winProbe.attempts.map(a => a.body.game_id)).size,
   ]), [0,2,1,[2,0],2,2]);
-  console.log('PASS Classic countback, final Bull Undo/rethrow, delayed acceptance, AUTO rotation, match winner, two saves and one match log');
+  console.log('PASS Classic countback, persistent winner, pre-save rounds, game and match confirmation/cancellation, final Bull Undo/rethrow, delayed acceptance, AUTO rotation, match winner, two saves and one match log');
 }
 
 async function retryPractice(page) {
   await start(page, {practice:true});
   await toLastDart(page, false);
   await finish(page, false, 'Alpha');
-  for (const step of ['xp','achievements','rewards'])
-    assert.equal(await action(page, step).count(), 0, 'Unexpected Practice step: ' + step);
-  await click(page, 'winner');
-  await click(page, 'skip');
-  assert.match(await page.locator('#sqPostGame .ribbon h1').innerText(), /Alpha/i);
   await page.evaluate(() => { winProbe.dropNext = true; });
-  await click(page, 'standings');
+  await confirmation(page, true);
   await action(page, 'retry').waitFor({ state:'visible' });
+  assert.equal(await action(page, 'undo').count(), 0);
+  assert.equal(await action(page, 'winner').count(), 0);
   assert.deepEqual(await page.evaluate(() => [
     state.finished, state.gameAwarded, state.history.length, !!state.__sqCompletionSnapshot,
     !!state.__sqAcceptedGameReceipt, state.match.history.length, state.match.wins,
@@ -259,6 +281,15 @@ async function retryPractice(page) {
       state.match.history.length, winProbe.games.length];
   });
   assert.deepEqual(accepted, [4,'practice',true,true,true,1,3], 'Retry must use the original frozen game and request ID');
+  await result(page, 'Alpha', {last:true});
+  for (const step of ['xp','achievements','rewards'])
+    assert.equal(await action(page, step).count(), 0, 'Unexpected Practice step: ' + step);
+  await click(page, 'winner');
+  await click(page, 'skip');
+  assert.match(await page.locator('#sqPostGame .ribbon h1').innerText(), /Alpha/i);
+  await click(page, 'standings');
+  await action(page, 'endMatch').waitFor({ state:'visible' });
+  assert.equal(await page.evaluate(() => winProbe.attempts.length), 4);
   await click(page, 'endMatch');
   await page.locator('.sq-endmatch-yes').click();
   await page.waitForFunction(() => document.body.dataset.page === 'details' && !state.players.length);
@@ -266,14 +297,16 @@ async function retryPractice(page) {
 }
 
 async function mixedRoster(page) {
+  await page.emulateMedia({ reducedMotion:'reduce' });
   await start(page, {mixed:true});
   assert.equal(await page.evaluate(() => {
     for (let i=0; i<125; i++) recordThrow({kind:'Miss'});
     return state.__sqGameControl.mode;
   }), 'official');
-  await page.locator('#pad .dtBullBtn:not(.inner):visible').click();
-  await action(page, 'xp').waitFor({ state:'visible' });
-  assert.match(await page.locator('#sqPostGame .hero h1').innerText(), /Casey/i);
+  await finish(page, false, 'Casey');
+  await confirmation(page, false);
+  await result(page, 'Casey');
+  assert.equal(await page.evaluate(() => winProbe.attempts.length), 5);
   for (const step of ['xp','achievements','rewards']) {
     await click(page, step);
     await action(page, 'pick0').waitFor({ state:'visible' });
@@ -284,10 +317,10 @@ async function mixedRoster(page) {
   await click(page, 'standings');
   await action(page, 'nextGame').waitFor({ state:'visible' });
   assert.deepEqual(await page.evaluate(() => [
-    state.match.wins, winProbe.attempts.at(-1).body.winner_indexes,
+    winProbe.attempts.length, state.match.wins, winProbe.attempts.at(-1).body.winner_indexes,
     winProbe.attempts.at(-1).body.state.players[2].id,
-  ]), [[0,0,1],[2],null]);
-  console.log('PASS mixed Official roster credits the guest win and limits rewards to registered players');
+  ]), [5,[0,0,1],[2],null]);
+  console.log('PASS reduced motion keeps confirmation, mixed Official roster credits the guest win and limits rewards to registered players');
 }
 
 (async () => {
@@ -319,7 +352,8 @@ async function mixedRoster(page) {
   } catch (error) {
     console.error(await page.evaluate(() => ({
       turn:[state.currentRound,state.currentPlayer,state.currentDart,state.history.length,state.finished],
-      post:typeof window.__sqFinish, mini:window.winProbe?.mini,
+      post:typeof window.__sqFinish,
+      result:document.querySelector('#sqPostGame')?.shadowRoot?.querySelector('.shell')?.innerText.slice(-320),
       visible:document.body.innerText.slice(-360),
       page: document.body.dataset.page, screen: document.querySelector('#sqPostGame')?.dataset.screen,
       notice: document.querySelector('#sqSecurityStatus')?.innerText,

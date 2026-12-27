@@ -1,4 +1,6 @@
-// Short, skippable stinger on top of the final live board. Warm only one
+import {btn} from './results.mjs'
+
+// Play once and hold the winner over the final live board. Warm only one
 // muted clip, on Bull, so a slow connection cannot hold up score entry.
 let prepared
 function flight(){
@@ -18,7 +20,7 @@ export function gameWin(model){
   const {win,names,current,gameNo}=model
   const title=names.length>1?'Winner':'Complete'
   const name=names[win]
-  return `<button id="sqMiniWin" data-do="result" aria-label="Game ${gameNo} ${title}, ${name}, ${current.scores[win]} points${current.reason?', won on countback':''}. Show scorecard">
+  return `<section id="sqMiniWin" tabindex="-1" aria-label="Game ${gameNo} ${title}, ${name}, ${current.scores[win]} points${current.reason?', won on countback':''}">
     <span class="miniScreen">
       <span class="miniFlash"></span>
       <span class="miniHeading"><span>Game</span><b>${title}</b></span>
@@ -28,15 +30,23 @@ export function gameWin(model){
         <span class="miniTotal">${current.scores[win]}<small>Points</small></span>
       </span>
     </span>
-    <span class="miniSkip">Scorecard ›</span>
-  </button>`
+    <footer class="miniNav">
+      ${btn('undo','Undo dart')}
+      ${btn('scorecard','Round scores')}
+      ${btn('complete','Complete game','primary')}
+    </footer>
+  </section>`
 }
-export function playGameWin(button,complete,accent){
+export function playGameWin(panel,animate,accent){
+  const screen=panel.querySelector('.miniScreen')
+  const name=panel.querySelector('strong')
+  if(name.textContent.length>8)name.classList.add('longName')
+  if(!animate){
+    screen.classList.add('held','impact')
+    return
+  }
   const film=prepared || flight()
   prepared=null
-  const screen=button.querySelector('.miniScreen')
-  const name=button.querySelector('strong')
-  if(name.textContent.length>8)name.classList.add('longName')
   screen.prepend(film)
   let frame,prev,elapsed=0,hit=false,blocked=false,stopped=false
   const fallback=()=>{
@@ -45,23 +55,19 @@ export function playGameWin(button,complete,accent){
     screen.classList.add('noFilm')
   }
   const play=()=>film.play().catch(()=>{if(!document.hidden)fallback()})
-  // Count painted time. A busy scorer, a locked phone or a hidden tab
-  // must not consume the player's chance to see the winning name.
+  // Playback drives impact only. The panel stays until the player acts.
   const sync=now=>{
     if(stopped||document.hidden)return
     if(prev!==undefined)elapsed+=Math.min(300,now-prev)
     prev=now
-    if(!hit && (film.currentTime>=.55 || elapsed>=(blocked?340:980))){
+    if(film.currentTime>=.55 || elapsed>=(blocked?340:980)){
       if(film.currentTime<.45){
         film.pause()
         fallback()
       }
       hit=true
       screen.classList.add('impact')
-      elapsed=0
       accent()
-    }else if(hit && elapsed>=1660){
-      complete()
       return
     }
     frame=requestAnimationFrame(sync)
@@ -77,7 +83,7 @@ export function playGameWin(button,complete,accent){
       frame=requestAnimationFrame(now=>{
         if(stopped||document.hidden)return
         if(!blocked&&!film.ended)play()
-        sync(now)
+        if(!hit)sync(now)
       })
     })
   }

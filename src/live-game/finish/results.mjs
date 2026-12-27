@@ -81,7 +81,7 @@ export function results(st, variant) {
       <svg viewBox="0 0 340 100" preserveAspectRatio="none" role="img" aria-label="Cumulative scores by round"><defs><pattern id="grid" width="23.5" height="22" patternUnits="userSpaceOnUse"><path d="M23.5 0H0V22" stroke="#324c73" fill="none"/></pattern></defs><rect width="340" height="100" fill="url(#grid)"/>${lines}</svg>
       <div class="line"><small>${targets[first]}</small><small>${first?'20':'14'}</small><small>${first?'Doubles':'18'}</small><small>Bull</small></div></div>`
   }
-  function scorecard(roundView,next,frozen) {
+  function scorecard(roundView,controls) {
     const {scores,rounds,count,reason}=current
     const avg=i=>count[i]?(scores[i]/count[i]).toFixed(1):'–'
     const best=i=>Math.max(...rounds[i])
@@ -91,13 +91,13 @@ export function results(st, variant) {
       const rank=j===0?(seats.length>1?'Winner':'Solo'):['','','2nd','3rd','4th','5th'][place]
       return `<div class="row results ${j?'':'first'}">${title(i,rank+' <span data-record="'+i+'"></span>')}<div>${avg(i)}</div><div>${best(i)}<small>R${rounds[i].indexOf(best(i),first)+1}</small></div><b class="total">${scores[i]}</b></div>`
     }).join('')
-    return `<section class="hero winner"><div class="photo" data-face="${win}" data-celebrate></div><div class="copy"><small>${seats.length>1?'Game winner':'Game complete'}</small>
+    return `<section class="hero winner"><div class="photo" data-face="${win}" data-celebrate></div><div class="copy"><small>${st.gameAwarded&&finish?'Match winner':seats.length>1?'Game winner':'Game complete'}</small>
       <h1 tabindex="-1">${names[win]}</h1>${nick(win)?'<small>“'+nick(win)+'”</small>':''}<div class="tag">${reason?'Won on countback':caption(current)}</div></div></section>
       <div class="strip"><div>Final score<b class="tilt accent">${scores[win]}</b></div><div>Average<b class="tilt">${avg(win)}</b></div><div>Best round<b class="tilt">${best(win)}</b></div></div>
       <div class="content"><div class="line"><h2>${roundView?'Round scores':'Game scorecard'}</h2><small>Game ${gameNo} · ${variant}</small></div>
       ${reason?'<div class="banner line"><b>Countback</b><span>'+reason+'</span></div>':''}
       ${roundView?table(current):'<div class="panel"><div class="cols results"><span>Player</span><span>Avg</span><span>Best</span><span>Score</span></div>'+rows+'</div>'+race()}</div>
-      <footer class="gameNav">${!frozen && st.history?.length?btn('undo','↶ Undo dart'):''}${btn('scorecard',roundView?'‹ Scorecard':'Round scores')}${next}</footer>`
+      <footer class="gameNav">${controls}</footer>`
   }
   function standings(){
     const games=(match.history || []).map(g=>game(g.board,g.totals,g.countback))

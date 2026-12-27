@@ -194,7 +194,9 @@ async function domSnapshot(page) {
 // ranked rewards and the match-only celebration. No score/save shortcuts.
 async function finishGame(page) {
   const button=key=>page.locator('#sqPostGame [data-do="'+key+'"]:visible');
-  await button('scorecard').waitFor({timeout:12000});
+  await button('complete').click({timeout:12000});
+  await button('confirm').click();
+  await page.locator('#sqPostGame[data-screen=result] .gameNav').waitFor({timeout:20000});
   if(await button('xp').count()){
     for(const key of ['xp','achievements','rewards'])await button(key).click();
   }
