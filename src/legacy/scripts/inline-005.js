@@ -14750,6 +14750,9 @@ function buildPad(){
     padHint.textContent = '';
     return;
   }
+  // Warm the short, muted result shot on the last round. Never await media.
+  if (state.currentRound === MAX_ROUNDS - 1) window.__sqFinish?.warm?.(state);
+
 
   // Game page
   padHint.textContent = state.finished ? 'Game finished.' : '';

@@ -1,3 +1,4 @@
+import {gameWin,playGameWin,warmFlight} from './game-win.mjs'
 import {presentation} from './presentation.mjs'
 import {results,btn} from './results.mjs'
 import {recordFlagsFromSnapshot} from '../postgame-flow.mjs'
@@ -6,16 +7,16 @@ import {mountStage} from './stage.mjs'
 
 const rewardModes=['xp','achievements','rewards']
 let active
-const dismissed=new WeakSet()
+const dismissed=new WeakMap()
 const media=matchMedia('(prefers-reduced-motion: reduce)')
 
 
-function eligible(st) {
+function eligible(st,preparing=false) {
   const m=st.match
   // A restored pre-countback tie owns its existing completion dialog,
   // including its final Close → Finish Game handoff.
   if(st._decider && !st._decider.criterion)return false
-  if(!m || !st.players?.length || !st.finished || st.players.length>5) return false
+  if(!m || !st.players?.length || (!preparing&&!st.finished) || st.players.length>5) return false
   if(m.tournament || m.tournamentType || m.tournamentMatch || m.tournamentSize ||
     st.__sqTournamentDraft || st.__sqTournamentActive || window.__sqIsVsShadowRuntime?.())return false
   if([m.mode,m.practiceType,m.gameFormat,st.gameMode,st.mode,st.practiceType].some(x=>/shadow|training|tournament/i.test(x)))return false
@@ -50,11 +51,11 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   const details=root.querySelector('.details')
   const lifetime=new AbortController(),options={signal:lifetime.signal}
   const valid=()=>current()===st && st.__gameToken===token && host.isConnected
-  let mode,from,stage,miniTimer,expiry,loading=false,rows,expired=false,selected=hasXP&&!registered[win]?registered.indexOf(true):win,cancelXP
+  let mode,from,stage,cancelWin,expiry,loading=false,rows,expired=false,selected=hasXP&&!registered[win]?registered.indexOf(true):win,cancelXP
   let sound=window.__sqV3SoundOn?.() ?? false, soundContext
   const seen=new Set()
   function stop(){
-    clearTimeout(miniTimer)
+    cancelWin?.();cancelWin=null
     stage?.stop();stage=null
     cancelXP?.();cancelXP=null
   }
@@ -103,11 +104,19 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
     scene.querySelector(focus)?.focus({preventScroll:true})
   }
   const last=()=>finish?btn('winner','Match winner ›','primary'):btn('standings','Leaderboard ›','primary')
+  let warmedStage=false
   function result(rounds=false){
     const next=frozen()?btn('retry','Retry save','primary'):hasXP?btn('xp','View XP ›','primary'):last()
     const fresh=mode==='mini' && !media.matches
     render(rounds?'rounds':'result',model.scorecard(rounds,next,frozen()),fresh?'result reveal':'result')
     records()
+    // Give the short game win priority over the much larger match movie.
+    if(finish && !media.matches && !warmedStage){
+      warmedStage=true
+      const video=document.createElement('video')
+      video.preload='auto';video.muted=true;video.playsInline=true;video.src='./assets/finish/victory.mp4'
+      lifetime.signal.addEventListener('abort',()=>{video.removeAttribute('src');video.load()},{once:true})
+    }
   }
   function rewards(next,refocus=false){
     const key=next+selected, fresh=rows && !media.matches && !seen.has(key)
@@ -184,7 +193,7 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
   }
   function closeResults(){
     if(frozen())return
-    dismissed.add(st)
+    dismissed.set(st,st.history?.at(-1))
     dispose()
     document.querySelector('#pad [data-finish-game]')?.focus({preventScroll:true})
   }
@@ -262,24 +271,28 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
     Promise.resolve(window.__sqSc038StartXpPrefetch?.(st)).then(data=>{clearTimeout(expiry);ready(data)},()=>{clearTimeout(expiry);ready(null)})
   }
   window.__sqQuickEntry?.close?.()
-  if(finish && !media.matches){
-    const video=document.createElement('video')
-    video.preload='auto';video.muted=true;video.playsInline=true;video.src='./assets/finish/victory.mp4'
-    lifetime.signal.addEventListener('abort',()=>{video.removeAttribute('src');video.load()},{once:true})
-  }
-  if(dismissed.delete(st) || media.matches){result();return true}
-  // Small, skippable lower third. The live final dart and board remain in view.
-  render('mini',`<button id="sqMiniWin" data-do="result" aria-label="Show scorecard">
-    <span class="miniPortrait" data-face="${win}" data-celebrate></span>
-    <span class="miniCopy"><small>★ ${names.length>1?'Game winner':'Game complete'}</small><strong>${names[win]}</strong></span>
-    <span class="miniTotal">${model.current.scores[win]}<small>${model.current.reason?'Countback':'Points'}</small></span>
-    </button>`,'liveResult','button')
-  miniTimer=setTimeout(()=>{if(valid()&&st.finished&&mode==='mini')result();else dispose()},1200)
+  const reopen=dismissed.has(st) && dismissed.get(st)===st.history?.at(-1)
+  dismissed.delete(st)
+  if(reopen || media.matches){result();return true}
+  render('mini',gameWin(model),'liveResult','button')
+  cancelWin=playGameWin(scene.querySelector('#sqMiniWin'),()=>{
+    if(valid()&&st.finished&&mode==='mini')result()
+    else dispose()
+  },()=>{
+    // Starting a new audio device at impact blocks the reveal on some
+    // browsers. Use the scorer's already running output if available.
+    if(sound && !document.hidden && window.__sqV3Audio?.state==='running'){
+      window.__sqV3Beep?.(1080,.28,'sine',.03)
+    }
+  })
   return true
 }
 
 window.__sqFinish={
   eligible,
+  warm(st){
+    if(!media.matches && !st.finished && eligible(st,true))warmFlight()
+  },
   open(...args){
     try{return open(...args)}catch(error){
       active?.dispose()

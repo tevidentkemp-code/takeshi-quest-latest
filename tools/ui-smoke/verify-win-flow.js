@@ -82,18 +82,29 @@ async function toLastDart(page, tied) {
 }
 
 async function finish(page, tied, expectedWinner = 'Bravo') {
-  // Observe the 1.2 s banner inside the browser. A busy runner may not get
+  // Observe the dart flight and winner reveal inside the browser. A busy runner may not get
   // another Playwright protocol turn until the next screen is already visible.
   await page.evaluate(early => {
-    winProbe.mini = null;
+    winProbe.mini = winProbe.impact = null;
     const observer = new MutationObserver(() => {
       const btn = document.querySelector('#sqPostGame')?.shadowRoot?.querySelector('#sqMiniWin');
       if (!btn) return;
       observer.disconnect();
+      const screen = btn.querySelector('.miniScreen');
+      const hit = new MutationObserver(() => {
+        if (!screen.classList.contains('impact')) return;
+        hit.disconnect();
+        winProbe.impact = [
+          btn.querySelector('.miniHeading b').textContent, btn.querySelector('.miniTotal').firstChild.textContent,
+          btn.querySelector('.miniCopy small').textContent, state.gameAwarded, winProbe.attempts.length
+        ];
+      });
+      if (!early) hit.observe(screen, { attributes:true, attributeFilter:['class'] });
       requestAnimationFrame(() => {
         const rect = btn.getBoundingClientRect();
         winProbe.mini = [document.body.dataset.page, rect.width > 0 && rect.height > 0,
-          btn.querySelector('strong').textContent.trim().toLowerCase()];
+          btn.querySelector('strong').textContent.trim().toLowerCase(),
+          btn.querySelector('video')?.getAttribute('src'), state.finished, state.history.length];
         if (early) btn.click();
       });
     });
@@ -101,7 +112,9 @@ async function finish(page, tied, expectedWinner = 'Bravo') {
   }, !tied);
   await page.locator('#pad .dtBullBtn:not(.inner):visible').click();
   await action(page, 'scorecard').waitFor({ state:'visible' });
-  assert.deepEqual(await page.evaluate(() => winProbe.mini), ['game',true,expectedWinner.toLowerCase()]);
+  assert.deepEqual(await page.evaluate(() => winProbe.mini), ['game',true,expectedWinner.toLowerCase(),
+    './assets/finish/game-win.mp4',true,84]);
+  if (tied) assert.deepEqual(await page.evaluate(() => winProbe.impact), ['Winner','50','Won on countback',false,0]);
   await page.locator('#sqMiniWin').waitFor({ state:'hidden' });
   assert.equal(await page.locator('.sq-decider-backdrop, .sq-shootoutcomplete-backdrop').count(), 0);
   const result = await page.evaluate(() => ({

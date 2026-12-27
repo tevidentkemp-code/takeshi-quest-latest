@@ -512,18 +512,46 @@ main{min-height:0}
 header{padding:0 3cqw}
 header small{margin-left:auto;background:#12624b}
 main:has(.arena) header{display:none}
-.shell.mini,.shell.mini::backdrop,.mini main{background:none;box-shadow:none;border:0}
+.shell.mini,.mini main{background:none;box-shadow:none;border:0}
+.shell.mini::backdrop{background:#00071969}
 .mini main{pointer-events:none}
-.mini #scene{justify-content:flex-end;padding:0 0 max(1.8dvh,8px)}
-#sqMiniWin{pointer-events:auto;position:relative;isolation:isolate;width:96%;height:clamp(82px,14dvh,134px);margin:auto auto 0;display:flex;align-items:center;gap:2.4cqw;text-align:left;padding:0 4% 0 0;overflow:hidden;background:linear-gradient(114deg,#ee5939,#671864 27%,#221655 58%,#1254a3);border:2px solid #ffcd67;box-shadow:0 9px 22px #020719aa,inset 0 0 15px #ffbd3126;animation:miniIn .34s cubic-bezier(.16,.84,.26,1) both}
-#sqMiniWin:after{position:absolute;content:'';inset:0 auto 0 -60%;width:45%;transform:skew(-25deg);background:linear-gradient(90deg,transparent,#fff7,transparent);animation:miniGlint .72s .15s forwards}
-.miniPortrait{height:100%;aspect-ratio:4/5;clip-path:polygon(0 0,100% 0,83% 100%,0 100%);flex:none}
-.miniCopy{flex:1;min-width:0;display:grid;gap:1cqw;transform:skew(-8deg)}
-.miniCopy small,.miniTotal small{color:#ffda82;letter-spacing:.06em}
-.miniCopy strong{font:800 7.7cqw/1 SqWalkDisplay;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.miniTotal{display:grid;justify-items:end;color:#ffd376;font-size:10cqw;transform:skew(-8deg)}
-@keyframes miniIn{from{opacity:0;transform:translateY(16px) scaleX(.84)}}
-@keyframes miniGlint{to{left:120%}}
+.mini #scene{justify-content:center;overflow:visible}
+#sqMiniWin{pointer-events:auto;display:block;position:relative;width:100%;padding:0;border:0;background:transparent;isolation:isolate;box-shadow:0 16px 22px #0008}
+#sqMiniWin:active{transform:none}
+.miniScreen{width:min(100%,117dvh);margin:auto;container-type:inline-size;display:block;position:relative;aspect-ratio:3/2;overflow:hidden;background:linear-gradient(125deg,#141331,#041538 78%);animation:openBand .23s cubic-bezier(.1,.78,.3,1) both}
+.miniScreen video,.miniFlash{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.miniScreen:before,.miniScreen:after{content:'';position:absolute;inset:0 0 auto;height:3px;z-index:2;background:linear-gradient(90deg,#f07c48,#fff2b9 18%,#ffb741 33%,#fff 68%,#4ad5ff 94%);box-shadow:0 0 12px #ffab50}
+.miniScreen:after{inset:auto 0 0}
+.noFilm video{display:none}
+.noFilm{background:radial-gradient(ellipse at center,#14336a,#031025 72%)}
+.noFilm .miniFlash{background:linear-gradient(102deg,transparent 40%,#52dbff,white 50%,#ff9b24 54%,transparent 64%);animation:fly .45s both}
+.miniFlash{pointer-events:none;opacity:0}
+.miniHeading,.miniPlate{position:absolute;opacity:0}
+.miniHeading{inset:8% 0 auto;text-align:center;transform:rotate(-3deg) skew(-11deg);filter:drop-shadow(1px 4px 0 #02081a) drop-shadow(0 3px 8px #000b)}
+.miniHeading span,.miniHeading b{display:block;font:800 18cqw/.95 SqWalkDisplay,sans-serif;letter-spacing:.02em;background:linear-gradient(#fff 35%,#97caff 79%,#fff 98%);color:transparent;background-clip:text}
+.miniHeading span{font-size:11cqw;letter-spacing:.11em;padding-left:1cqw}
+.miniHeading b{background-image:linear-gradient(#fffddf 12%,#ffdb7e 43%,#ff9e11 77%,#ffe196 96%);filter:drop-shadow(0 2px 0 #a64d0c)}
+.miniPlate{display:flex;align-items:center;gap:3cqw;inset:auto 6% 10%;height:31%;text-align:left;padding:0 6cqw 0 2.1cqw;overflow:hidden;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);isolation:isolate;background:linear-gradient(105deg,#ffad31,#fff3b0 24%,#ff981c 74%,#ffe1a1)}
+.miniPlate:before{content:'';position:absolute;inset:2px 3px;clip-path:inherit;z-index:-1;background:linear-gradient(110deg,#163e72,#0a2042 46%,#040e22 72%,#123568)}
+.miniPlate:after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 33%,#fff6,transparent 63%);transform:translateX(-110%)}
+.miniPortrait>span{display:block;width:100%;aspect-ratio:4/5;transform:translateY(-10%)}
+.miniPortrait{height:calc(100% - 4px);aspect-ratio:1.18;clip-path:polygon(11% 0,100% 0,82% 100%,0 100%);flex:none}
+.miniCopy{flex:1;min-width:0;display:grid;gap:1.1cqw;transform:skew(-8deg);margin-left:-2cqw}
+.miniCopy small,.miniTotal small{color:#ffdf98;letter-spacing:.075em;font-size:2.65cqw;white-space:nowrap}
+.miniCopy strong{font:800 9.6cqw/.98 SqWalkDisplay;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.miniCopy strong.longName{font-size:5.15cqw;line-height:1.08}
+.miniTotal{display:grid;justify-items:center;color:#ffd376;font-size:10.4cqw;transform:skew(-8deg)}
+.miniSkip{display:block;position:absolute;right:0;top:100%;padding:1.5cqw 3cqw 1.7cqw 5cqw;background:#061733ea;clip-path:polygon(9% 0,100% 0,100% 100%,0 100%);font-size:4.3cqw}
+.impact .miniHeading{opacity:1}
+.impact .miniHeading span{animation:gameIn .3s cubic-bezier(.2,.87,.32,1.18) both}
+.impact .miniHeading b{animation:winIn .32s .06s cubic-bezier(.15,.8,.34,1.15) both}
+.impact .miniPlate{animation:scoreIn .32s .18s cubic-bezier(.16,.83,.26,1.06) both}
+.impact .miniPlate:after{animation:fly .65s .5s both}
+@keyframes openBand{from{clip-path:polygon(0 55%,100% 45%,100% 45%,0 55%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes gameIn{from{opacity:0;transform:translateX(-65%)}to{opacity:1;transform:none}}
+@keyframes winIn{from{opacity:0;transform:translateX(60%) scale(1.45)}to{opacity:1;transform:none}}
+@keyframes scoreIn{from{opacity:0;transform:translateY(80%) scale(.82)}to{opacity:1;transform:none}}
+@keyframes fly{0%{transform:translateX(-110%);opacity:0}40%{opacity:1}100%{transform:translateX(110%);opacity:0}}
 .copy{width:51%;padding-right:2cqw}
 .copy h1,.copy>small,.person b,.leadHero h2,.legend span,.sequence button span,.histGrid span,.stageScores small,.choose button span,.xpCopy small,.tag,.podium h1,.postHead h1{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .copy h1{font-size:clamp(18px,var(--winner-size,11cqw),12cqw);padding-right:2px}
@@ -577,13 +605,14 @@ th:first-child,td:first-child{width:22%}
 #scene .quiet h1{font-size:10cqw}
 /* Carry the intro lighting behind the subject, never colour the faces or type. */
 .venue:after{content:'';position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(ellipse 67% 67% at 2% 26%,#ee00779e,transparent 80%),radial-gradient(ellipse 74% 61% at 39% 20%,#7221c778,transparent 76%),radial-gradient(ellipse 62% 68% at 98% 35%,#007cc489,transparent 77%)}
-.result .winner{background:radial-gradient(ellipse at 12% 115%,#85225f,transparent 62%),linear-gradient(120deg,#081233,#381673 47%,#147edc)}
-.xpHero,.podium{background:radial-gradient(ellipse at 0 66%,#81135e,transparent 55%),linear-gradient(120deg,#111336,#351574 46%,#0d5caf)}
-.postHead,.matchHeading{background:linear-gradient(114deg,#4a123f,#271552 47%,#092657 85%,#094a76)}
-.leadHero{background:linear-gradient(105deg,#36103f,#44166fb0 47%,#0b6aca66),url(./assets/finish/stage-clean.png) center 34%/cover}
-.steps .lit:first-child{background:#fb4994;box-shadow:0 0 9px #e62087}
-.steps .lit:nth-child(2){background:#b291ff;box-shadow:0 0 9px #794cff}
-.steps .lit:nth-child(3){background:#45dcff;box-shadow:0 0 9px #13acff}
+/* Restrict the colour wash to the outside of the scoring surface. */
+.shell:not(.mini){background:radial-gradient(ellipse at 0 20%,#ab125829,transparent 39%),radial-gradient(ellipse at 100% 75%,#008cd62e,transparent 38%),linear-gradient(#030b1fe8,#010716f5),url(./assets/finish/arena.jpg) center/cover}
+.postHead,.matchHeading{background:#091933}
+.result .hero,.xpHero{background:linear-gradient(112deg,#07152c,#102f59 54%,#091b36)}
+.podium{background:radial-gradient(ellipse at 50% 41%,#1e3a60,#091c39 68%,#051228)}
+.podium:before{opacity:.53}
+.result .content,.post,.after{background:#051229}
+.postHead,.matchHeading{border-bottom:1px solid #254268}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 `
