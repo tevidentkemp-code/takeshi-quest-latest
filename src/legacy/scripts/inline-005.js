@@ -21033,6 +21033,7 @@ function __sqMatchIntroArt(){
   return import(new URL('./assets/match-intro.js',document.baseURI).href);
 }
 function __sqRevealConfirmedThrowOrder(start,order){
+  try { window.SQWalkOn?.prepare(); } catch {}
   const players=state.players.slice();
   const practiceType=String(state.match?.practiceType||state.practiceType||'').toLowerCase();
   const bypass=()=>{ order?.remove(); return start(); };
@@ -23896,7 +23897,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '3.12.00';
+  const RUNNING_VERSION = '3.12.01';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
@@ -26827,13 +26828,27 @@ function __sqHideGameLoadOverlay(){
 
     if (window.__sqGameLoadHideT) { clearTimeout(window.__sqGameLoadHideT); window.__sqGameLoadHideT = null; }
 
-    const doHide = ()=>{
+    // Don't uncover the detail scorecard during a cold Classic handover.
+    // Never wait for artwork, and keep the usable scorer if the layout stalls.
+    const reveal = ()=>{
+      if (window.__sqGameLoadShownAt !== t0) return;
       try{
         ov.classList.remove('isOn');
         ov.setAttribute('aria-hidden','true');
         // after fade, remove from flow for taps
-        setTimeout(()=>{ ov.classList.add('sq-hide'); }, 240);
+        setTimeout(()=>{ if (window.__sqGameLoadShownAt === t0) ov.classList.add('sq-hide'); }, 240);
       }catch(_){}
+    };
+    const doHide = ()=>{
+      if (!window.__sqWalkOnLayout || document.body.dataset.page !== 'game' ||
+          !document.body.classList.contains('livev2-on') || document.body.classList.contains('sq-walk-on') ||
+          (window.SQWalkOn && !window.SQWalkOn.awaitingLayout)) return reveal();
+      let timeout = setTimeout(()=>{ timeout = null; reveal(); }, 3500);
+      window.__sqWalkOnLayout.then(()=>{
+        if (timeout === null) return;
+        clearTimeout(timeout);
+        reveal();
+      });
     };
 
     if (wait > 0){

@@ -46,11 +46,42 @@ async function verifyRaceLanding() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   try {
+    // A cold handover must be playable even if neither HD photo arrives.
+    // Drop the first stylesheet response too, to exercise recovery.
+    await page.route("**/walk-on/*.webp", route => route.abort());
+    await page.route("**/walk-on/screen.css*", route => route.abort(), {times: 1});
     await H.boot(page, { settle: 500 });
     await H.toMatchCard(page);
     await H.addGuests(page, ["ALPHA", "BETA"]);
+    await page.evaluate(() => {
+      window.firstGameFrame = new Promise(resolve => {
+        const frame = () => {
+          if (document.body.dataset.page !== "game" ||
+              document.querySelector(".sq-throw-order-reveal, #gameLoadOverlay.isOn")) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          resolve(document.body.classList.contains("sq-walk-on"));
+        };
+        requestAnimationFrame(frame);
+      });
+    });
     await H.startMatch(page);
     await panel.waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(() => window.firstGameFrame), true, "first frame is live");
+    const plateReady = async (selector, photo) => {
+      const visible = await panel.locator(selector).first().evaluate(async (plate, file) => {
+        const layers = getComputedStyle(plate).backgroundImage;
+        const source = layers.match(/url\(["']?(data:image\/svg\+xml,[^"']+)["']?\)/);
+        if (!layers.includes(file) || !source) return false;
+        const image = new Image();
+        image.src = source[1];
+        await image.decode();
+        return image.naturalWidth > 0;
+      }, photo);
+      assert(visible, photo + " has a complete local board underneath");
+    };
+    await plateReady('.focusPlate', 'focus.webp');
     for (const [width, height] of [
       [320, 568],
       [390, 844],
@@ -271,6 +302,7 @@ async function verifyRaceLanding() {
     assert.equal(await panel.locator(".winnerPortrait").count(), 0);
     assert.deepEqual(await game(), [83, 13, 1, 2]);
     assert.equal(await current(), "B");
+    await plateReady('.bullCamera .focusPlate', 'bull.webp');
     assert.equal(await panel.locator(".dartGuide").count(), 28);
     const values = (await labels.allTextContents()).map(Number);
     assert(values.every((value, i) => value === 50 * i));

@@ -3169,6 +3169,7 @@ function __sqMatchIntroArt(){
   return import(new URL('./assets/match-intro.js',document.baseURI).href);
 }
 function __sqRevealConfirmedThrowOrder(start,order){
+  try { window.SQWalkOn?.prepare(); } catch {}
   const players=state.players.slice();
   const practiceType=String(state.match?.practiceType||state.practiceType||'').toLowerCase();
   const bypass=()=>{ order?.remove(); return start(); };

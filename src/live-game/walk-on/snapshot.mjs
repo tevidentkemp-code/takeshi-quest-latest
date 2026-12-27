@@ -20,10 +20,16 @@ export const full = [...targets.slice(0, 11), "Doubles", "Trebles", "Bull"];
 const ink = ["#ff9c41", "#52d9ff", "#f784ce", "#79e6b4", "#b3a3ff", "#ffe08a"];
 
 export function eligible(s) {
-  const m = s?.match;
   return (
     document.body.dataset.page === "game" &&
     document.body.classList.contains("livev2-on") &&
+    !document.body.classList.contains("livev3-on") &&
+    isWalkOnMatch(s)
+  );
+}
+export function isWalkOnMatch(s) {
+  const m = s?.match;
+  return (
     s?.players?.length >= 2 &&
     s.players.length <= 6 &&
     (m?.mode === "match" || m?.gameFormat === "match_play") &&
@@ -37,8 +43,7 @@ export function eligible(s) {
       /turbo|practice|training|shadow|tournament/i.test(x || ""),
     ) &&
     !window.__sqIsTurboRuntimeState?.(s) &&
-    !window.__sqIsVsShadowRuntime?.() &&
-    !document.body.classList.contains("livev3-on")
+    !window.__sqIsVsShadowRuntime?.()
   );
 }
 function mark(dart, round) {

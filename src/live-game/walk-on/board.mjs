@@ -47,6 +47,31 @@ export const bands = {
   B25: ring(6.6, 15.65),
   B50: ring(0.01, 6.4),
 };
+// First paint and offline fallback. The vector plate uses the exact origin,
+// radii and rotation of the HD plate and the animated scoring overlay.
+// Build it once per screen, never on the dart input path.
+export function boardUnderlay() {
+  const face = sectors.map((n, i) => {
+    const bed = i % 2 ? "#e8d9b7" : "#20252b";
+    const stripe = i % 2 ? "#138760" : "#cb332d";
+    return `<g transform="rotate(${18 * i})">
+      <path fill="${bed}" d="${band(15.9, 162, -9, 9)}"/>
+      <path fill="${stripe}" d="${band(99, 107, -9, 9)} ${band(162, 170, -9, 9)}"/>
+      <text y="-182" fill="#fff9e8" stroke="none">${n}</text>
+    </g>`;
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-224 -224 448 448"
+      text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="22"
+      stroke="#c1bec0" stroke-width=".68" stroke-linejoin="round">
+    <circle r="219" fill="#11151e"/>
+    <circle r="190" fill="none" stroke="#767880" stroke-width=".7"/>
+    ${face.join("")}
+    <circle r="15.9" fill="#12845b"/>
+    <circle r="6.45" fill="#cf322e"/>
+  </svg>`;
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+
 export function boardState(d, point) {
   const standard = d.r < 11,
     bull = d.r === 13,
