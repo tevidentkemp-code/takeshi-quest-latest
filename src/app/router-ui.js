@@ -1040,6 +1040,7 @@ window.__sqInvalidateAllGamesFetchCache = function __sqInvalidateAllGamesFetchCa
     window.__sqAllGamesFetchInFlight = null;
     window.__sqAllGamesFetchGeneration = (Number(window.__sqAllGamesFetchGeneration) || 0) + 1;
     window.__sqAllGamesFetchInvalidatedFor = String(reason || 'manual');
+    window.SQLinkedStats?.gamesChanged();
   } catch (_) {}
   return true;
 };

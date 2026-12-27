@@ -2576,9 +2576,9 @@ body[data-page="game"] .sq-menu106-modal .sq-season-motion select {
    dialogs that still used the first arcade skin. Keep the approved live,
    setup, outcome and leaderboard components responsible for their layout. */
 body :is(.sq-stats-bd,.sq-arcade-dlg,.sq-latest-matches-backdrop,.sq-endmatch-confirm-bd,.sq-turbo-ready-backdrop,
- #allGamesModal,#allScoresModal,#pbgrAdminModal,#savedPlayersAdminModal,#dataAdminModal,#dataChartModal,#leagueLowsAdminModal)>.modal,
+ :where(#allGamesModal,#allScoresModal,#pbgrAdminModal,#savedPlayersAdminModal,#dataAdminModal,#dataChartModal,#leagueLowsAdminModal))>.modal,
 body :is(.sq-admin-report,.modal-throworder-amend,.sq-wide-modal,.pp-trophy-detail,.sq-turbo-ready-modal),
-body[data-page=leaderboard] .modal-backdrop>.modal:not(.sq-player-stats-hub){
+body:where([data-page=leaderboard]) .modal-backdrop>.modal:where(:not(.sq-player-stats-hub)){
   --detail-blue:#10294b;
   --detail-edge:#315379;
   --detail-bright:#73e2ff;

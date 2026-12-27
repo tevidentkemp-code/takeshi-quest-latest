@@ -57,7 +57,24 @@
     clearTimeout(warmTimer);
     if (gate.active && account?.profile) warmTimer = setTimeout(warmStats,240);
   }
+  // A save or admin correction can clear the game cache several times in
+  // one operation. Evict immediately and coalesce the recent-score read.
+  let recentTimer = 0, scoreRequest = 0;
+  function gamesChanged(){
+    invalidateStats();
+    clearTimeout(recentTimer);
+    if (!gate.active || !account?.profile || gate.guest) return;
+    const turn=generation, profile=account.profile;
+    ++scoreRequest;
+    recent=null;
+    recentTimer=setTimeout(()=>{
+      if (turn!==generation || !gate.active || account?.profile!==profile || gate.guest) return;
+      void scores(profile,turn);
+      queueStats();
+    },180);
+  }
   window.SQLinkedStats = Object.freeze({
+    gamesChanged,
     take(name){
       if (!usable(starter) || starter.name !== name) return null;
       starter.claimed = true;
@@ -69,13 +86,11 @@
   window.addEventListener('sq:entered',queueStats);
   window.addEventListener('sq:profile',queueStats);
   window.addEventListener('sq:players-changed',invalidateStats);
-  window.addEventListener('pagehide',invalidateStats);
-  window.addEventListener('sq:score-accepted',()=>{
-    invalidateStats();
-    if (gate.active && account?.profile) void scores(account.profile,generation);
-  });
+  window.addEventListener('pagehide',()=>{clearTimeout(recentTimer);invalidateStats();});
+  window.addEventListener('sq:score-accepted',gamesChanged);
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) queueStats();});
   function refresh() {
+    clearTimeout(recentTimer);
     invalidateStats();
     loading = loadAccount();
     return loading;
@@ -86,7 +101,6 @@
     do { observed = loading; await observed; } while (loading !== observed);
     return account?.profile || null;
   }
-  let scoreRequest=0;
   async function scores(profile, turn) {
     const request=++scoreRequest;
     try {

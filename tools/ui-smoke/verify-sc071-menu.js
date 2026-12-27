@@ -43,14 +43,14 @@ async function modeCase(page,mode,width,base){
  const before=await snapshot(page);
  await open(page);await shape(page,0);
  const labels=await page.locator(menu+' .sq-menu106-label').allTextContents();
- assert.deepEqual(labels,['Stats',...(mode==='classic'?['Scorecard']:[]),'TV Mode (Beta)','SECONDARY SCORER','Add Player','Remove Player','Match Display','Amend Initial Order','Restart Game','End Game','End Match']);checks++;
+ assert.deepEqual(labels,['Stats',...(mode==='classic'?['Scorecard']:[]),'TV mode','SECONDARY SCORER','Add Player','Remove Player','Match Display','Amend Initial Order','Restart Game','Discard game','End Match']);checks++;
  check(!labels.some(x=>/New Layout/.test(x)),'experimental menu entry absent');
  await sameState(page,before,'opening menu does not mutate game state');
  await page.evaluate(()=>window.__sqOpenGameMenu106());
  check(await page.locator(menu).count()===1,'reopening cannot duplicate menu');
  check(await page.evaluate(()=>window.__sqModalStack.filter(x=>document.contains(x.overlay)&&x.overlay.classList.contains('sq-menu106-bd')).length===1),'one live shared-stack entry');
  if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(process.env.SQ_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.SQ_SCREENSHOTS,`sc071-${mode}-${width}.png`)});}
- await row(page,'Stats').click();await title(page,'Player Stats');await shape(page,1);
+ await row(page,'Stats').click();await title(page,'Game & match stats');await shape(page,1);
  await page.locator(menu+' .sq-menu106-back').click();await title(page,'Game Menu');
  await row(page,'Match Display').click();await title(page,'Match Display');await shape(page,1);
  await page.locator(menu+' .sq-menu106-row').first().click();await title(page,'Match Initials');await shape(page,1);
@@ -67,7 +67,7 @@ async function modeCase(page,mode,width,base){
    await page.locator(menu+' .sq-menu106-back').click();await title(page,'Add Player');
    await page.locator(menu+' .sq-menu106-back').click();await title(page,'Game Menu');
  }else{await title(page,'Game Menu');check(!truth.gate.ok,'mode-specific late-entry gate remains denied');}
- for(const action of ['Restart Game','End Game','End Match']){
+ for(const action of ['Restart Game','Discard game','End Match']){
    await row(page,action).click();
    const confirm=page.locator('.sq-confirm-bd');
    if(await confirm.count()){await confirm.locator('.sq-endmatch-no').click();check(await confirm.count()===0,action+' cancellation closes confirmation');}

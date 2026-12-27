@@ -7410,6 +7410,7 @@ window.__sqInvalidateAllGamesFetchCache = function __sqInvalidateAllGamesFetchCa
     window.__sqAllGamesFetchInFlight = null;
     window.__sqAllGamesFetchGeneration = (Number(window.__sqAllGamesFetchGeneration) || 0) + 1;
     window.__sqAllGamesFetchInvalidatedFor = String(reason || 'manual');
+    window.SQLinkedStats?.gamesChanged();
   } catch (_) {}
   return true;
 };
@@ -23895,7 +23896,7 @@ window.closeModal = window.closeModal || function(id){
 // >>> PATCH:SC050_RELEASE_NOTES START
 (function(){
   const META_URL = './assets/release-metadata.json';
-  const RUNNING_VERSION = '3.11.00';
+  const RUNNING_VERSION = '3.12.00';
   const UPDATE_CHECK_MS = 5 * 60 * 1000;
   let releaseMetaPromise = null;
   let updateCheckPromise = null;
