@@ -1,9 +1,9 @@
 // Walk-On uses the actual match rail and throwpad. Swapping back to the
 // detailed scorecard keeps its scroll position, controls and DMD intact.
-import { eligible, snapshot } from "./snapshot.mjs";
+import { eligible, isWalkOnMatch, snapshot } from "./snapshot.mjs";
 import { render, talkingPoint } from "./view.mjs";
 import { callFor } from "./call.mjs";
-import { targetMotion } from "./board.mjs";
+import { boardUnderlay, targetMotion } from "./board.mjs";
 import { direct } from "./motion.mjs";
 import { prepareRace, fitRaceLabels } from "./race.mjs";
 
@@ -26,7 +26,6 @@ const panel = document.getElementById("liveV2Panel");
 const pad = document.getElementById("padBar");
 const stories = new WeakMap();
 let ready = false,
-  loading = false,
   scheduled = false,
   details = false,
   fromMenu = false,
@@ -45,22 +44,29 @@ const plotResize = new ResizeObserver(([entry]) => {
 });
 const byId = (id) => document.getElementById(id);
 const utilities = ["v2QuickMenu", "v2QuickTv", "v2QuickSound"];
-function styleSheet(parent, file) {
+function styleSheet(parent, file, retry = true) {
   return new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "./assets/walk-on/" + file + ".css?v=3.10.02";
+    link.href = "./assets/walk-on/" + file + ".css?v=3.12.01";
     link.onload = resolve;
-    link.onerror = () => reject(new Error("Could not load " + file));
+    link.onerror = () => {
+      link.remove();
+      if (retry) resolve(styleSheet(parent, file, false));
+      else reject(new Error("Could not load " + file));
+    };
     parent.append(link);
   });
 }
 function init() {
-  if (loading) return;
-  loading = true;
   body.append(host);
   root.append(region);
-  Promise.all([
+  host.style.setProperty("--board-underlay", boardUnderlay());
+  const observer = new ResizeObserver(() =>
+    host.style.setProperty("--controls", pad.offsetHeight + "px"),
+  );
+  observer.observe(pad);
+  return Promise.all([
     styleSheet(document.head, "controls"),
     styleSheet(root, "screen"),
   ])
@@ -69,10 +75,17 @@ function init() {
       refresh();
     })
     .catch(fallback);
-  const observer = new ResizeObserver(() =>
-    host.style.setProperty("--controls", pad.offsetHeight + "px"),
-  );
-  observer.observe(pad);
+}
+
+// Request the photograph during throw order. A slow or failed request must
+// never block showing the board or recording a throw.
+let photo;
+function prepare() {
+  if (photo || !screenFit.matches || !isWalkOnMatch(state)) return;
+  photo = new Image();
+  photo.decoding = "async";
+  photo.onerror = () => { photo = null; };
+  photo.src = "./assets/walk-on/focus.webp";
 }
 function release() {
   plotResize.disconnect();
@@ -179,10 +192,7 @@ function sync() {
     details = false;
     matrix = false;
   }
-  if (!ready) {
-    init();
-    return;
-  }
+  if (!ready) return;
   if (details) {
     if (rail) release();
     if (!back.isConnected) byId("sqDmdTopBar").prepend(back);
@@ -371,7 +381,11 @@ new MutationObserver(() => {
   attributeFilter: ["data-page", "class"],
 });
 window.SQWalkOn = {
+  prepare,
   refresh,
+  get awaitingLayout() {
+    return !ready && screenFit.matches && eligible(state);
+  },
   get canShowScorecard() {
     return !host.hidden && eligible(state) && !state.match.tournamentType;
   },
@@ -389,4 +403,7 @@ window.SQWalkOn = {
     refresh();
   },
 };
+// Resolve the two small stylesheets while setup is on screen. Keep the
+// optional presentation independent from DMD and the gameplay controller.
+export const layoutReady = init();
 refresh();

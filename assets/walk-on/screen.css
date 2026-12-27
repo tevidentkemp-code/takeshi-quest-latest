@@ -1464,7 +1464,8 @@ button:active:not(:disabled) {
   transform-origin: 50% 50%;
 }
 .focusPlate {
-  background: var(--focus) center / contain no-repeat;
+  background: url("focus.webp") center / contain no-repeat,
+    var(--board-underlay) center / contain no-repeat;
   clip-path: circle(49.15%);
   filter: contrast(1.2) saturate(1.22);
 }
@@ -1671,7 +1672,9 @@ button:active:not(:disabled) {
 .bullCamera .focusPlate {
   inset: 28.125%;
   clip-path: none;
-  background-image: var(--bull);
+  /* The bull photo covers the innermost 7/16 of the same board. */
+  background-image: url("bull.webp"), var(--board-underlay);
+  background-size: contain, 228.57143% 228.57143%;
 }
 .lensLight {
   opacity: 0.27;
@@ -1809,8 +1812,6 @@ button:active:not(:disabled) {
 }
 :host {
   --arena: url("../setup/arena.jpg");
-  --focus: url("focus.webp");
-  --bull: url("bull.webp");
 }
 .announcement {
   position: absolute;
