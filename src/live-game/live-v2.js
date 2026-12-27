@@ -2229,8 +2229,11 @@ function buildPad(){
   const __sqVsShadowRetrySave = !!(typeof __sqIsVsShadowRuntime === 'function' && __sqIsVsShadowRuntime() && state.shadow && state.shadow.saveFailed === true);
   finishBtn.textContent = __sqVsShadowRetrySave ? 'Retry Save → Leaderboard' : 'Finish Game → Leaderboard';
   finishBtn.dataset.finishGame = 'true';
+  const viewResult = !state.gameAwarded && window.__sqFinish?.eligible(state);
+  if (viewResult) finishBtn.textContent = 'View game result';
   if (unresolvedDrawPlayers().length) finishBtn.textContent = 'Resume Decider';
   finishBtn.onclick = async () => {
+    if (viewResult) return openGameCompleteDialog();
     await awardAndShowLeaderboard();
   };
   pad.appendChild(finishBtn);
@@ -4450,6 +4453,8 @@ window.__sqLiveV3Sync = function(){
 };
 
 function updateUI() {
+  // Resolve before the first finished frame is broadcast or persisted.
+  if (state.finished && state.__sqClassicCountback === 13 && !state._decider) unresolvedDrawPlayers();
   window.SQSecondary?.changed();
   window.__sqTvModeSync?.();
   try {

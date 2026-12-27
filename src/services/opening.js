@@ -121,6 +121,11 @@
     const numbers = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
     const step = TAU / 20;
     ring(ctx, 268, ink, 536);
+    // Cast a narrow shadow into the beds and bevel each raised wire.
+    const steel = ctx.createLinearGradient(-430,-330,445,310);
+    ['#23466a','#f8ffff','#558bb8','#12345e','#b8edff','#ffdc9e','#18365f'].forEach(
+      (c,i)=>steel.addColorStop(i/6,c));
+    ring(ctx, 532, steel, 7);
     for (let j = 0; j < 20; j++) {
       const a = -Math.PI / 2 - step / 2,
         b = a + step;
@@ -139,16 +144,167 @@
     }
     ring(ctx, 20, '#168eff', 40);
     ring(ctx, 8, orange, 16);
-    for (const r of [16, 39, 242, 262, 395, 417, 504]) ring(ctx, r, '#d7edff', 2);
+    const rim=ctx.createRadialGradient(0,0,150,0,0,535);
+    rim.addColorStop(0,'#05245000');
+    rim.addColorStop(.79,'#05245044');
+    rim.addColorStop(1,'#000210bb');
+    ring(ctx,268,rim,534);
+    for (const r of [16, 39, 242, 262, 395, 417, 504]){
+      ring(ctx,r+2,'#00112f99',6);
+      ring(ctx,r,steel,3.6);
+    }
   }
 
-  // Project a spinning four-fin dart. As the camera swings behind it, the
+  // A single depth-tested mesh, also used to stamp the three darts into
+  // the cached crest. The tip is the origin of the existing camera move.
+  function makeDart() {
+    const surface = document.createElement('canvas');
+    surface.width = 768;
+    surface.height = 1536;
+    const gl = surface.getContext('webgl', {alpha:true, antialias:true, depth:true, powerPreference:'low-power'});
+    if (!gl) return;
+    const program = gl.createProgram();
+    function shader(type, code) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, code);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      gl.attachShader(program,s);
+      gl.deleteShader(s);
+    }
+    shader(gl.VERTEX_SHADER, `
+      attribute vec3 point, normal;
+      attribute float finish;
+      uniform vec4 pose;
+      varying vec3 N, P;
+      varying float kind;
+      vec3 orient(vec3 v){
+        vec2 r=vec2(v.x*pose.x-v.z*pose.y,v.x*pose.y+v.z*pose.x);
+        return vec3(r.x,-v.y*pose.z+r.y*pose.w,v.y*pose.w+r.y*pose.z);
+      }
+      void main(){
+        P=orient(point); N=orient(normal); kind=finish;
+        float w=1.-P.z/1500.;
+        gl_Position=vec4(P.x/384.,(-P.y-448.*w)/768.,-P.z/1700.,w);
+      }`);
+    shader(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      varying vec3 N, P;
+      varying float kind;
+      uniform vec3 team;
+      float strip(float x,float w){return exp(-x*x/w);}
+      void main(){
+        vec3 v=normalize(vec3(0.,0.,1500.)-P),n=normalize(N);
+        if(dot(n,v)<0.)n=-n;
+        vec3 r=reflect(-v,n);
+        float key=strip(r.x+.48-r.y*.36,.052);
+        float bar=strip(r.x+.23-r.y*.33,.004)+strip(r.x-.68+r.y*.38,.019);
+        float edge=pow(max(0.,1.-dot(n,v)),3.);
+        float hot=strip(r.x+.82+r.y*.24,.04);
+        float lamp=strip(r.y-.15+r.x*.34,.12);
+        vec3 sky=vec3(.12,.34,.69)*(.35+.48*abs(r.y))+key*vec3(.78,1.,1.16)
+          +vec3(.63,.86,1.)*bar+team*hot*.84+vec3(.85,.94,1.)*edge;
+        vec3 metal=sky*(.47+.65*lamp)+.10+bar*.46;
+        vec3 color=metal;
+        if(kind>.5)color=vec3(.017,.035,.082)+sky*.14; // carbon and grooves
+        if(kind>1.5)color=team*(.68+hot*.38+key*.43)+sky*.20; // anodised trim
+        if(kind>2.5)color=vec3(.016,.044,.11)+sky*.20+lamp*.045; // enamel
+        if(kind>3.5)color=vec3(.75,.89,1.)*(.84+.32*lamp)+sky*.43;
+        gl_FragColor=vec4(color,1.);
+      }`);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const mesh=[];
+    const quad=(a,b,c,d)=>mesh.push(...a,...b,...c,...a,...c,...d);
+    // Turn the point, collar, cut grip, ferrules and stem on one axis.
+    const profile=[[0,0],[54,4,0],[161,6,0],[164,12,1],[175,20,0],[184,23,2],[196,26,0],[204,29,1],[209,30,2],[213,30,0]];
+    for(let j=0;j<15;j++){
+      const d=213+13*j;
+      profile.push([d+2,27,0],[d+6,27,1],[d+8,31,0],[d+13,31,j%5===1?2:0]);
+    }
+    profile.push([413,30,0],[418,29,2],[438,19,0],[443,14,1],[449,14,2],[454,12,0],
+      [460,11,1],[585,9,1],[591,9,0],[597,9,2],[603,9,0],[675,6,1],[880,4,1],[893,0,0]);
+    for(let k=1;k<profile.length;k++){
+      const [d0,r0]=profile[k-1], [d1,r1,mat]=profile[k];
+      const vertex=(j,d,r)=>{
+        const a=j*TAU/48, u=Math.cos(a), v=Math.sin(a);
+        return [u*r,d,v*r,u,(r0-r1)/(d1-d0),v,mat];
+      };
+      for(let j=0;j<48;j++)
+        quad(vertex(j,d0,r0),vertex(j+1,d0,r0),vertex(j+1,d1,r1),vertex(j,d1,r1));
+    }
+    // Solid cruciform flight. Both faces carry the original chevron,
+    // surrounded by a rolled silver edge that catches the rig as it spins.
+    const foil=[[595,1],[710,116],[740,128],[837,103],[896,19],[891,1]];
+    for(let j=0;j<4;j++){
+      const a=j*TAU/4, u=Math.cos(a),v=Math.sin(a);
+      const vertex=([d,r],z,mat,side)=>[r*u-z*v,d,r*v+z*u,-v*side,0,u*side,mat];
+      for(const side of [-1,1]){
+        function face(points,mat,offset){
+          const vs=points.map(p=>vertex(p,side*offset,mat,side));
+          for(let i=2;i<vs.length;i++)mesh.push(...vs[0],...vs[i-1],...vs[i]);
+        }
+        face(foil,2,1.5);
+        face([[630,6],[718,103],[742,112],[828,90],[878,17],[875,6]],3,1.9);
+        face([[650,11],[726,94],[745,100],[817,82],[750,89],[731,83]],0,2.3);
+        face([[682,14],[746,78],[788,70],[733,43]],4,2.7);
+        face([[733,43],[800,54],[841,17],[760,30]],4,2.7);
+        for(let k=0;k<3;k++)
+          face([[792+k*15,73-k*10],[809+k*15,68-k*10],[793+k*15,60-k*10]],2,2.7);
+      }
+      for(let k=0;k<foil.length;k++){
+        const a=foil[k],b=foil[(k+1)%foil.length];
+        quad(vertex(a,-1.5,4,1),vertex(b,-1.5,4,1),vertex(b,1.5,4,1),vertex(a,1.5,4,1));
+      }
+    }
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
+    for(const [key,n,offset] of [['point',3,0],['normal',3,12],['finish',1,24]]){
+      const loc=gl.getAttribLocation(program,key);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc,n,gl.FLOAT,false,28,offset);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    const pose=gl.getUniformLocation(program,'pose'),team=gl.getUniformLocation(program,'team');
+    const count=mesh.length/7;
+    return {
+      render(ctx,roll,pitch,color){
+        if(gl.isContextLost())return false;
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.uniform4f(pose,Math.cos(roll),Math.sin(roll),Math.cos(pitch),Math.sin(pitch));
+        if(color===orange)gl.uniform3f(team,1,.315,.035);
+        else gl.uniform3f(team,.045,.59,1);
+        gl.drawArrays(gl.TRIANGLES,0,count);
+        ctx.drawImage(surface,-384,-1216);
+        return true;
+      },
+      dispose(){
+        gl.deleteBuffer(buffer);
+        gl.deleteProgram(program);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    };
+  }
+
+  let model;
+  function releaseModel(){
+    model?.dispose();
+    model=null;
+  }
+
+  // Software fallback. Project a spinning four-fin dart. As the camera swings behind it, the
   // flight comes closer to the lens and the barrel foreshortens.
   function dart(ctx, x, y, length, angle, roll, pitch, color) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.scale(length / 900, length / 900);
+    if(model?.render(ctx,roll,pitch,color)){
+      ctx.restore();
+      return;
+    }
     ctx.lineJoin = 'round';
     const sin = Math.sin(pitch),
       cos = Math.cos(pitch);
@@ -460,6 +616,7 @@
     c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
     atmosphere(t);
     if (t < 2.8) flight(t);
+    else if(model)releaseModel();
     if (t >= 2.8 && t < 3.65) {
       const k = clamp((t - 2.8) / 0.85);
       const width = Math.min(w, h) * 1.15 * (1 + k ** 3 * 45);
@@ -547,6 +704,7 @@
   }
 
   function close() {
+    releaseModel();
     phase = 'closed';
     cancelAnimationFrame(frame);
     clearTimeout(timer);
@@ -583,6 +741,7 @@
   }
 
   function fallback(){
+    releaseModel();
     if(entry.active)return close();
     clearTimeout(timer);
     cancelAnimationFrame(frame);
@@ -593,6 +752,7 @@
   }
 
   function hold() {
+    releaseModel();
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     const keyboard = document.activeElement === skip && skip.matches(':focus-visible');
@@ -660,7 +820,11 @@
     await Promise.race([font, new Promise((resolve) => setTimeout(resolve, 580))]);
     if (phase !== 'loading') return;
     target = layer(1100, board);
+    if(!motion.matches && !entry.skip){
+      try { model=makeDart(); } catch { /* Keep the software projection. */ }
+    }
     crest = layer(1240, emblem);
+    if(motion.matches || entry.skip)releaseModel();
     if (motion.matches || entry.skip) return hold();
     timer = setTimeout(
       () => {

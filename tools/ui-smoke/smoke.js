@@ -26,39 +26,12 @@ function check(name, ok, detail) {
   console.log((ok ? 'PASS' : 'FAIL') + '  ' + name + (ok || !detail ? '' : '  — ' + detail));
 }
 
-async function dismissCompletion(page, label) {
-  const gc = await page.$('.sq-gamecomplete-backdrop');
-  check(`${label}: completion overlay appears`, !!gc);
-
-  let usedExplicit = false;
-  const closeBtn = await page.$('.sq-gamecomplete-backdrop [data-action="gcClose"]');
-  if (closeBtn) {
-    await closeBtn.click();
-    usedExplicit = true;
-  } else {
-    await page.evaluate(() => {
-      const ov = document.querySelector('.sq-gamecomplete-backdrop');
-      if (ov) ov.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-  }
-  await page.waitForTimeout(800);
-  check(`${label}: completion overlay dismissible${usedExplicit ? ' (explicit control)' : ' (backdrop only)'}`, !(await page.$('.sq-gamecomplete-backdrop')));
-}
-
 async function finishToLeaderboard(page, label) {
-  const buttons = await page.$$('#pad button');
-  let clicked = false;
-  for (const b of buttons) {
-    const t = (await b.textContent() || '').trim();
-    if (/Finish Game/i.test(t)) {
-      await b.click();
-      clicked = true;
-      break;
-    }
-  }
-  check(`${label}: Finish Game control available`, clicked);
-  await page.waitForFunction(() => document.body.dataset.page === 'leaderboard', { timeout: 15000 }).catch(() => {});
-  check(`${label}: leaderboard reached via Finish Game`, await page.evaluate(() => document.body.dataset.page === 'leaderboard'));
+  await page.locator('#sqPostGame [data-do=close]').click();
+  check(label+' completion is dismissible', !(await page.$('#sqPostGame')));
+  await page.click('#pad [data-finish-game]');
+  await H.finishGame(page);
+  check(label+' accepted on the leaderboard', await page.evaluate(()=>state.gameAwarded));
 }
 
 async function leaderboardState(page) {
@@ -87,7 +60,7 @@ async function continueMatch(page, label, nextGameNumber) {
   }));
   check(`${label}: AUTO throw-order rotation is enabled`, before.auto, JSON.stringify(before));
 
-  await page.click('#nextGameBtn');
+  await page.click('#sqPostGame [data-do=nextGame]');
   await page.waitForFunction(() => document.body.dataset.page === 'game', { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(900);
 
@@ -183,19 +156,16 @@ async function continueMatch(page, label, nextGameNumber) {
   // -- Game 1: first legitimate intermediate Leaderboard state.
   await H.playToCompletion(page, { onTurn: throwpadChecks.onTurn, strongPlayerName: 'TESTA' });
   throwpadChecks.finish();
-  await dismissCompletion(page, 'Game 1');
   await finishToLeaderboard(page, 'Game 1');
   await continueMatch(page, 'Game 1', 2);
 
   // -- Game 2: same intended player, independent of throw order.
   await H.playToCompletion(page, { strongPlayerName: 'TESTA' });
-  await dismissCompletion(page, 'Game 2');
   await finishToLeaderboard(page, 'Game 2');
   await continueMatch(page, 'Game 2', 3);
 
   // -- Game 3: TESTA reaches the canonical FT3 winning threshold.
   await H.playToCompletion(page, { strongPlayerName: 'TESTA' });
-  await dismissCompletion(page, 'Game 3');
   await finishToLeaderboard(page, 'Game 3');
 
   const lb = await leaderboardState(page);
@@ -203,19 +173,17 @@ async function continueMatch(page, label, nextGameNumber) {
   check('Final FT3 leaderboard hides NEXT GAME', !lb.nextVisible, JSON.stringify(lb));
   check('Final FT3 leaderboard shows END MATCH', lb.endVisible, JSON.stringify(lb));
 
-  // -- Game Scores popup from final leaderboard
-  await page.click('#gameScoresBtn').catch(() => {});
-  await page.waitForTimeout(800);
-  check('Game Scores opens', await page.evaluate(() => !!document.querySelector('.modal-backdrop:not(.hidden)')));
-  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-  check('Game Scores closes on Escape', await page.evaluate(() => !document.querySelector('.modal-backdrop:not(.hidden)')));
+  await page.click('#sqPostGame [data-do=history]');
+  check('Game history opens', await page.locator('#sqPostGame [data-do=game-0]').isVisible());
+  await page.keyboard.press('Escape');
+  check('Game history closes on Escape', await page.locator('#sqPostGame [data-do=history]').isVisible());
 
   // -- End match -> home
-  const end = await page.$('#newMatchBtn:not(.hidden)');
+  const end = await page.$('#sqPostGame [data-do=endMatch]');
   check('END MATCH control available after FT3 win', !!end);
   if (end) {
     await end.click(); await page.waitForTimeout(700);
-    const btns = await page.$$('.modal-backdrop:not(.hidden) button');
+    const btns = await page.$$('.sq-endmatch-confirm-bd button, .modal-backdrop:not(.hidden) button');
     for (const b of btns) {
       const t = (await b.textContent() || '').trim().toUpperCase();
       if (/YES|END MATCH|CONFIRM/.test(t)) { await b.click(); break; }

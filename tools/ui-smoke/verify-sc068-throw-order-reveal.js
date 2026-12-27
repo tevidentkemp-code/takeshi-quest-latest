@@ -78,10 +78,7 @@ async function preparationSnapshot(page){
 }
 async function canonicalAcceptedCompletion(page,strongPlayerName){
   await H.playToCompletion(page,{strongPlayerName});
-  await page.waitForSelector('.sq-gamecomplete-backdrop');
-  await page.locator('.sq-gamecomplete-backdrop [data-action="gcClose"]').click();
-  await page.waitForFunction(()=>!document.querySelector('.sq-gamecomplete-backdrop'));
-  await page.locator('#pad button').filter({hasText:'Finish Game'}).click();
+  await H.finishGame(page);
   await page.waitForFunction(()=>document.body.dataset.page==='leaderboard'&&state.gameAwarded&&
     state.__sqAcceptedGameReceipt?.game_id===state.__sqGameControl?.game_id&&state.match.history.length===1);
   const accepted=await page.evaluate(()=>({gameAwarded:state.gameAwarded,receipt:state.__sqAcceptedGameReceipt?.game_id,
@@ -304,7 +301,7 @@ async function shot(page,name){if(process.env.SQ_SCREENSHOTS){fs.mkdirSync(proce
     await page.waitForFunction(()=>!document.querySelector('.modal-throworder-amend'));assert.equal((await read(page)).starts,amendBefore.starts);assert.equal(await page.locator('.sq-throw-order-reveal').count(),0);
     const amended=(await read(page)).players;
     const accepted=await canonicalAcceptedCompletion(page,amended[0].name);
-    await page.click('#nextGameBtn');await playable(page);assert.equal(await page.locator('.sq-throw-order-reveal').count(),0);assert.deepEqual((await read(page)).players,amended.slice(1).concat(amended[0]));
+    await page.click('#sqPostGame [data-do=nextGame]');await playable(page);assert.equal(await page.locator('.sq-throw-order-reveal').count(),0);assert.deepEqual((await read(page)).players,amended.slice(1).concat(amended[0]));
     await page.evaluate(()=>{recordThrow({kind:'S'});save();});const saved=await read(page);await boot();
     // A real document reload removes the prior native start observer. Restore
     // the same observer before resume and the later preparation-count proofs.

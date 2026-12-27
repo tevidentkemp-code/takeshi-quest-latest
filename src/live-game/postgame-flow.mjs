@@ -144,7 +144,14 @@ export function projectedMatchCompletion(st, modeOverride = '') {
   return { complete, targetWins, winnerIndex, projectedWins, gameWinnerIndex, mode };
 }
 
+function countbackResult(st) {
+  const result = st?._decider;
+  return result?.resolved && result.criterion && result.gameToken === (st.__gameToken || 0)
+    && st.players?.[result.winner] ? result : null;
+}
+
 function scorecardRows(st) {
+  const result = countbackResult(st);
   const players = Array.isArray(st && st.players) ? st.players : [];
   const totals = players.map((_, index) => scoreForPlayer(st, index));
   const max = totals.length ? Math.max(...totals) : 0;
@@ -159,9 +166,9 @@ function scorecardRows(st) {
       score: totals[index] || 0,
       average: (totals[index] || 0) / rounds,
       best: bestRoundSummary(rows),
-      winner: (totals[index] || 0) === max
+      winner: result ? result.winner === index : (totals[index] || 0) === max
     };
-  }).sort((a, b) => (b.score - a.score) || a.parts.main.localeCompare(b.parts.main));
+  }).sort((a, b) => (b.score - a.score) || Number(b.winner) - Number(a.winner) || a.parts.main.localeCompare(b.parts.main));
 }
 
 function injectStyles() {
@@ -547,7 +554,8 @@ function updateHero(modal, st) {
   }
 
   const kicker = modal.querySelector('.gc-arcade-kicker');
-  if (kicker) kicker.textContent = 'GAME WINNER';
+  const result = countbackResult(st);
+  if (kicker) kicker.textContent = result ? 'Countback · ' + result.criterion : 'GAME WINNER';
   try { window.SQSeason?.result(winnerEl, winnerIndex, false); } catch {}
 
   const best = bestRoundSummary(st.score?.[winnerIndex] || []);
@@ -562,10 +570,11 @@ function updateHero(modal, st) {
 
 function buildScorecard(modal, st, opts = {}) {
   const screen = document.createElement('section');
+  const result = countbackResult(st);
   screen.className = 'sq-pg-screen sq-pg-scorecard';
   screen.hidden = true;
   screen.innerHTML = `
-    <h2 class="sq-pg-scorecard-title">${esc(opts.title || 'GAME SCORECARD')}</h2>
+    <h2 class="sq-pg-scorecard-title">${esc(opts.title || 'GAME SCORECARD')}${result ? ' · ' + esc(result.criterion) : ''}</h2>
     <div class="sq-pg-score-head" aria-hidden="true">
       <span>Name</span><span>Score</span><span>Avg</span><span>Best Round</span>
     </div>
@@ -615,7 +624,7 @@ function openMatchGameScores(st = getState()) {
 
   history.forEach((game, index) => {
     const board = Array.isArray(game?.board) ? game.board : [];
-    const pseudo = { players, score: board };
+    const pseudo = { players, score: board, __gameToken:game.gameToken, _decider:game.countback };
     const built = buildScorecard(m.modal, pseudo, { title:`GAME ${index + 1} SCORECARD` });
     built.screen.hidden = false;
     built.screen.classList.add('sq-pg-history-scorecard');
@@ -673,6 +682,7 @@ function buildMatchWinScreen(st, matchState) {
     '<div class="sq-pg-match-stage">'
       + '<div class="sq-pg-match-copy">'
         + '<div class="sq-pg-match-kicker">MATCH WINNER</div>'
+        + (countbackResult(st) ? '<div>Final game · Countback · ' + esc(st._decider.criterion) + '</div>' : '')
         + '<div class="sq-pg-match-name">' + esc(parts.main) + '</div>'
         + '<div class="sq-pg-match-nick"></div>'
         + '<div class="sq-pg-match-score">' + esc(scoreText) + '</div>'

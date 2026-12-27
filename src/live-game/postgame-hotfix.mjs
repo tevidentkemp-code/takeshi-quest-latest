@@ -91,9 +91,10 @@ export function patchAchievementDetector(host = globalThis) {
         if (ri === 13 && rtot >= 100) add('strong_finish');
       }
 
-      const won = totals[p] === maxTotal && maxTotal > 0;
+      const resolved = Number.isInteger(opts.winnerIndex);
+      const won = resolved ? opts.winnerIndex === p : totals[p] === maxTotal && maxTotal > 0;
       const topCount = totals.filter(t => t === maxTotal).length;
-      const uniqueWon = won && topCount === 1;
+      const uniqueWon = won && (resolved || topCount === 1);
       const running = Array(board.length).fill(0);
       let neverBehind = true;
       const roundN = Math.max.apply(null, board.map(rs => (rs || []).length).concat([0]));

@@ -256,13 +256,15 @@ async function verifyRaceLanding() {
       String(window.__sqAvatarIdForPlayer(state.players[0])),
     );
     assert.equal(actual, expected);
-    const banner = await panel.locator(".flightStage").boundingBox();
-    const modal = await page.locator(".modal-gamecomplete").boundingBox();
-    assert(
-      banner.y + banner.height <= modal.y + 1,
-      "winner camera visible above results",
-    );
-    await tap("[data-action=gcClose]");
+    const result=page.locator('#sqPostGame .hero h1');
+    await result.waitFor();
+    assert.equal(await page.locator('#sqMiniWin').count(),0,'reduced motion skips mini');
+    await tap('[data-action=gcClose]');
+    assert(await panel.locator('.flightStage').isVisible(), 'winner camera visible after closing results');
+    await tap('#pad [data-finish-game]');
+    await result.waitFor();
+    assert.equal(await page.evaluate(()=>state.gameAwarded),false,'reopening cannot save');
+    await tap('[data-action=gcClose]');
     await page.getByText("Undo final dart", { exact: true }).click();
     assert.equal(await panel.locator(".winnerPortrait").count(), 0);
     assert.deepEqual(await game(), [83, 13, 1, 2]);

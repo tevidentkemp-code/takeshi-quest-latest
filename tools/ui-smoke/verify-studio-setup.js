@@ -240,6 +240,9 @@ async function verifyStudio(page) {
   }));
   assert.deepEqual(result,{names:['Fixture 1','Fixture 0','Fixture 2','Fixture 3','Guest <4>'],
     avatar:30,id:'00000000-0000-4000-8000-000000000001',auto:false,games:2,variant:'turbo'});
+  // Let the intercepted PB/WR reads finish before destroying this page.
+  // WebKit reports cancelled in-flight fetches as cross-origin page errors.
+  await page.waitForLoadState('networkidle');
   await page.reload({waitUntil:'domcontentloaded'});
   await resume.waitFor();
   // Leave enough scores in the feed to force a cut on the small screen.

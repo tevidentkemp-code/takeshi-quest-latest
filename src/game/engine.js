@@ -1720,6 +1720,7 @@ function undo(){
       state.currentRound=Number(cur.round??last.round??0);
       state.currentDart=Number(cur.dart??0);
       state.finished=!!cur.finished;
+      if (state._decider?.criterion) state._decider = null;
       __sqReapplyFinalBullCutoffs();
       if(last.type==='absenceBullTimeout'){
         const job=__sqFinalBullReturnTimerJob(pIdx);
@@ -1971,14 +1972,23 @@ async function awardAndShowLeaderboard(){
     const receipt=await recordFullGameToSupabase();
     if(!receipt)throw new Error('completion_not_accepted');
     if(state!==awardingState){window.SQ_GAMEPLAY.notice('The previous completed game was accepted. Current setup is preserved.');return;}
-    const count=isVsShadow&&typeof __sqRealPlayersOnly==='function'?__sqRealPlayersOnly(state.players||[]).length:state.players.length;
-    if(!state.match.wins||state.match.wins.length!==count)state.match.wins=Array.from({length:count},()=>0);
-    if(!isVsShadow)winners.forEach(i=>state.match.wins[i]++);
-    const board=JSON.parse(JSON.stringify(state.score));
-    const historyTotals=isVsShadow&&typeof __sqRealOnlyTotals==='function'?__sqRealOnlyTotals(totals,state.players||[]):totals.slice();
-    const historyBoard=isVsShadow&&typeof __sqRealOnlyBoard==='function'?__sqRealOnlyBoard(board,state.players||[]):board;
-    state.match.history.push({totals:historyTotals,board:historyBoard,gameToken:state.__gameToken||0,game_id:receipt.game_id});
-    logCompletedGame(historyTotals,isVsShadow?[]:winners,historyBoard);
+    // A retry can reuse an accepted receipt after a local interruption. The
+    // existing history entry owns this award even if gameAwarded was not saved.
+    const recorded=receipt.game_id && state.match.history.some(game=>game?.game_id===receipt.game_id);
+    if(!recorded){
+      const count=isVsShadow&&typeof __sqRealPlayersOnly==='function'?__sqRealPlayersOnly(state.players||[]).length:state.players.length;
+      const board=JSON.parse(JSON.stringify(state.score));
+      const historyTotals=isVsShadow&&typeof __sqRealOnlyTotals==='function'?__sqRealOnlyTotals(totals,state.players||[]):totals.slice();
+      const historyBoard=isVsShadow&&typeof __sqRealOnlyBoard==='function'?__sqRealOnlyBoard(board,state.players||[]):board;
+      const game = {totals:historyTotals,board:historyBoard,gameToken:state.__gameToken||0,game_id:receipt.game_id};
+      if (state._decider?.criterion && state._decider.gameToken === game.gameToken) {
+        game.countback = {...state._decider};
+      }
+      if(!state.match.wins||state.match.wins.length!==count)state.match.wins=Array.from({length:count},()=>0);
+      if(!isVsShadow)winners.forEach(i=>state.match.wins[i]++);
+      state.match.history.push(game);
+      logCompletedGame(historyTotals,isVsShadow?[]:winners,historyBoard);
+    }
     const targetWins=state.match.targetWins||1;const countPlayed=state.match.history.length;
     const maxWins=state.match.wins.length?Math.max(...state.match.wins):0;
     const done=isVsShadow?countPlayed>=targetWins:maxWins>=targetWins;
@@ -1986,12 +1996,19 @@ async function awardAndShowLeaderboard(){
     if(!isVsShadow&&done&&!state.match.completedLogged){logCompletedMatch();state.match.completedLogged=true;}
     state.gameAwarded=true;state.match.gameNumber=state.match.history.length+1;
     if(state.shadow){state.shadow.saveInFlight=false;state.shadow.saveFailed=false;state.shadow.lastSaveError='';}
-    state.__sqAwardInFlight=false;save();showLeaderboard();
+    state.__sqAwardInFlight=false;save();
   }catch(error){
     state.finished=true;state.gameAwarded=false;
     if(state.shadow){state.shadow.saveInFlight=false;state.shadow.saveFailed=true;state.shadow.lastSaveError=String(error.code||error.message||'Save failed');}
     window.SQ_GAMEPLAY.failure(error);show('game');updateUI();
+    return;
   }finally{awardingState.__sqAwardInFlight=false;}
+  // A display failure cannot turn an accepted game back into a pending save.
+  try{showLeaderboard();}
+  catch(error){
+    console.warn('[SQ] Could not display the saved game leaderboard',error);
+    toast('Game saved. Reopen the leaderboard to view the result.');
+  }
 }
 // next line should exist already in your file:
 const lbTable = byId('lbTable');
@@ -2123,10 +2140,16 @@ function updateLeaderboardTable(){
 
   // Rows: G1..Gn (clickable to open score sheet)
   for (let g = 0; g < gamesPlayed; g++){
+    const result = state.match.history[g]?.countback;
     addRow('G' + (g+1),
-      perPlayer.map(p => String(p.perGame[g] || 0)),
+      perPlayer.map((p, i) => (result?.winner === i ? '★ ' : '') + String(p.perGame[g] || 0)),
       { click: () => openScoreSheetFromHistory(g), title: 'Open Game ' + (g+1) + ' score sheet' }
     );
+    if (result && perPlayer[result.winner]) {
+      const cell = lbTBody.insertRow().insertCell();
+      cell.colSpan = perPlayer.length + 1;
+      cell.textContent = perPlayer[result.winner].name + ' won on countback · ' + result.criterion;
+    }
   }
 
   // AVG
@@ -2210,6 +2233,11 @@ function showLeaderboard() {
 
   // Show the screen
   show('leaderboard');
+  if (state.gameAwarded && state.__sqAcceptedGameReceipt) {
+    window.__sqFinish?.open(state, {
+      current: () => state, accepted: true, unranked: __sqUnrankedXpMode()
+    });
+  }
 
   // Re-apply after the leaderboard and Premier League injector finish rendering.
   try { [0, 80, 250, 700].forEach(ms => setTimeout(function(){ try{ if (window.__sqFix83PatchTournamentLeaderboardNow) window.__sqFix83PatchTournamentLeaderboardNow(); }catch(_){} }, ms)); } catch(_) {}
@@ -3525,6 +3553,8 @@ async function startNewGame(setOrder=false){
   delete state.__sqInitialOrderAmended;
   delete state.__sqInitialRoundComplete;
   state._decider = null;
+  if (__sqClassicCountbackGame()) state.__sqClassicCountback = 13;
+  else delete state.__sqClassicCountback;
   state.score = Array.from({length:state.players.length},
     ()=>Array.from({length:MAX_ROUNDS},()=>({darts:[null,null,null],roundTotal:0})));
   state.currentRound = 0;
@@ -3598,6 +3628,10 @@ function swapPlayers(i, j) {
       }
       // Historical round boards are index-owned too. Keep them aligned with
       // player identity whenever manual or automatic order changes.
+      if (g?.countback) {
+        if (g.countback.winner === i) g.countback.winner = j;
+        else if (g.countback.winner === j) g.countback.winner = i;
+      }
       if (g && Array.isArray(g.board)) {
         [g.board[i], g.board[j]] = [g.board[j], g.board[i]];
       }

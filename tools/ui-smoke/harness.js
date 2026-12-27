@@ -150,7 +150,7 @@ async function playToCompletion(page, opts = {}) {
       } catch (_) {}
       return {
         pg: document.body.dataset.page,
-        modal: !!document.querySelector('.modal-backdrop:not(.hidden)'),
+        modal: !!document.querySelector('#sqPostGame,.modal-backdrop:not(.hidden)'),
         currentPlayerName,
       };
     });
@@ -190,4 +190,20 @@ async function domSnapshot(page) {
   });
 }
 
-module.exports = { skipMatchIntro, launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL, PUBLIC_URL, legacySetupUrl };
+// Advance through the same controls a player sees, including the optional
+// ranked rewards and the match-only celebration. No score/save shortcuts.
+async function finishGame(page) {
+  const button=key=>page.locator('#sqPostGame [data-do="'+key+'"]:visible');
+  await button('scorecard').waitFor({timeout:12000});
+  if(await button('xp').count()){
+    for(const key of ['xp','achievements','rewards'])await button(key).click();
+  }
+  if(await button('winner').count()){
+    await button('winner').click();
+    if(await button('skip').isVisible())await button('skip').click();
+  }
+  await button('standings').click();
+  await button('history').waitFor({timeout:15000});
+  await page.waitForFunction(()=>document.body.dataset.page==='leaderboard' && state.gameAwarded && !!state.__sqAcceptedGameReceipt);
+}
+module.exports = { finishGame, skipMatchIntro, launch, boot, toMatchCard, addGuests, startMatch, playToCompletion, domSnapshot, APP_URL, PUBLIC_URL, legacySetupUrl };
