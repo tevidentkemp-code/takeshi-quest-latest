@@ -21033,6 +21033,7 @@ function __sqMatchIntroArt(){
   return import(new URL('./assets/match-intro.js',document.baseURI).href);
 }
 function __sqRevealConfirmedThrowOrder(start,order){
+  try { window.SQWalkOn?.prepare(); } catch {}
   const players=state.players.slice();
   const practiceType=String(state.match?.practiceType||state.practiceType||'').toLowerCase();
   const bypass=()=>{ order?.remove(); return start(); };
@@ -21156,7 +21157,6 @@ function __sqRevealConfirmedThrowOrder(start,order){
   }
 }
 function showPlayerOrderDialog(opts={}) {
-  try { window.SQWalkOn?.prepare(); } catch {}
   const amend=opts.amend===true;
   if(amend){ const gate=__sqInitialOrderAmendEligibility(); if(!gate.ok){toast(gate.reason);return;} }
   const draft=state.players.map((_,i)=>i);
