@@ -103,6 +103,51 @@ const nativeClickOptions=process.env.SQ_BROWSER==='webkit'?{timeout:15000}:undef
       }
       return state.history.length;
     });
+    // A new Classic board resolves a level finish by countback. With no
+    // scoring darts the scheduled Bull order is the final tie-breaker.
+    assert.equal(await page.evaluate(()=>state.__sqClassicCountback),13);
+    const result=action=>page.locator('#sqPostGame [data-do="'+action+'"]:visible');
+    const countbackFrame=async()=>{
+      await watcher.getByRole('heading',{name:'Game winner',exact:true}).waitFor();
+      assert.equal(await watcher.locator('.centre-head h2').getAttribute('data-game-winner'),'0');
+      assert.equal(await watcher.locator('.centre-head .sub').textContent(),'Countback · Bull order');
+      assert.equal((await watcher.locator('.target-word.victor').textContent()).toUpperCase(),names[0].toUpperCase());
+      assert.equal(await watcher.locator('.scorepad').count(),0);
+    };
+    await key('Miss').click(nativeClickOptions);
+    await page.locator('#sqMiniWin .impact').waitFor();
+    assert.equal(await page.getByRole('dialog',{name:'Draw decider shootout'}).count(),0);
+    assert.match(await page.locator('#sqMiniWin .miniCopy').innerText(),/countback/i);
+    assert.deepEqual(await page.evaluate(()=>[state.finished,state.history.length,state._decider?.winner,
+      state._decider?.criterion,state.gameAwarded,!!state.__sqCompletionSnapshot]),[true,finalHistory+1,0,'Bull order',false,false]);
+    await countbackFrame();
+    await watcher.reload();
+    await countbackFrame();
+    await result('complete').click(nativeClickOptions);
+    await result('cancel').click(nativeClickOptions);
+    await result('undo').click(nativeClickOptions);
+    await key('Inner 50').waitFor();
+    await watcher.locator('.thrower-identity:not(.departing-name) h2').waitFor();
+    assert.deepEqual(await page.evaluate(()=>[state.history.length,state.currentRound,state.currentDart,state._decider]),
+      [finalHistory,13,2,null]);
+    await key('Miss').click(nativeClickOptions);
+    await countbackFrame();
+    await H.finishGame(page);
+    assert.deepEqual(await page.evaluate(()=>[state.match.wins,state.match.history.length,
+      state.match.history[0].countback.winner,state.match.history[0].countback.criterion,
+      state.match.history[0].game_id===state.__sqAcceptedGameReceipt.game_id]),[[1,0],1,0,'Bull order',true]);
+    console.log('PASS Classic TV countback, spectator reload, cancel, Undo, rethrow and accepted leaderboard');
+
+    // Model a board started before v13. Existing shootouts keep their
+    // scorer, reconnect and correction paths, even after a modern result.
+    await result('nextGame').click(nativeClickOptions);
+    await page.waitForFunction(()=>document.body.dataset.page==='game'&&!state.finished&&SQ_GAMEPLAY.canThrow());
+    await page.locator('#gameLoadOverlay').waitFor({state:'hidden'});
+    await page.evaluate(()=>{
+      delete state.__sqClassicCountback;
+      for(let i=0;i<83;i++)recordThrow({kind:'Miss'});
+      window.__sqTvModeToggle(true);
+    });
     await key('Miss').click(nativeClickOptions);
     await page.getByRole('dialog',{name:'Draw decider shootout'}).waitFor();
     await watcher.getByRole('heading',{name:'Tied for first'}).waitFor();
@@ -111,7 +156,7 @@ const nativeClickOptions=process.env.SQ_BROWSER==='webkit'?{timeout:15000}:undef
     await page.getByRole('button',{name:'Close decider'}).click(nativeClickOptions);
     await page.getByRole('button',{name:'Undo final dart'}).click(nativeClickOptions);
     await key('Inner 50').waitFor();
-    assert.deepEqual(await page.evaluate(()=>[state.history.length,state.currentRound,state.currentDart]),[finalHistory,13,2]);
+    assert.deepEqual(await page.evaluate(()=>[state.history.length,state.currentRound,state.currentDart]),[83,13,2]);
     await key('Inner 50').click(nativeClickOptions);
     await watcher.getByRole('heading',{name:'Game winner'}).waitFor();
     assert.equal(await watcher.locator('.running-total').first().textContent(),'50');

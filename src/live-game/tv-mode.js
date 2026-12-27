@@ -115,6 +115,8 @@
       completedRounds:state.finished?MAX_ROUNDS:view.tableRound,
       deciderWinner:state._decider?.resolved && state._decider.gameToken===(state.__gameToken||0) ?
         state._decider.winner : null,
+      countback:state.finished && state._decider?.resolved && state._decider.gameToken===(state.__gameToken||0) ?
+        state._decider.criterion : undefined,
       round, thrower, dartIndex:state.currentDart, visits, darts:visits[thrower], rows,traces,
       // A deferred absence skip has taken its turn without three scored darts.
       // Derive this from the displayed round so Undo/catch-up/reopen stay truthful.

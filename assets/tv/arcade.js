@@ -68,7 +68,9 @@ function roundPanel(finished,effect){
 }
 function liveTotals(){return state.totals;}
 function standings(){
-  return liveTotals().map((points,index)=>({index,points})).sort((a,b)=>b.points-a.points||a.index-b.index);
+  const winner=state.countback?state.deciderWinner:null;
+  return liveTotals().map((points,index)=>({index,points})).sort((a,b)=>
+    b.points-a.points||Number(b.index===winner)-Number(a.index===winner)||a.index-b.index);
 }
 function roundScoreCell(points,round,player,roundHigh,records){
   if(points==null)return '<td class="previous"></td>';
@@ -105,9 +107,12 @@ function leaderboard(){
           const row=state.rows[index];
           const {heat}=state.forms[index];
           const form=heat>=80?'hot':heat>=52?'warm':heat<28?'cold':'neutral';
-          const place=leaders.findIndex(entry=>entry.points===points)+1;
-          const tied=leaders[place]?.points===points;
-          return `<tr data-player="${index}" data-form="${form}" data-heat="${heat}" style="--beat:${(2.3-(heat/100)*1.5).toFixed(2)}s" class="${turnClasses(index)}${points>0&&points===highest?' leading':''}">
+          const won=state.countback && index===state.deciderWinner;
+          const place=won?1:leaders.findIndex(entry=>entry.points===points &&
+            (!state.countback || entry.index!==state.deciderWinner))+1;
+          const tied=!won && leaders[place]?.points===points;
+          const leading=state.countback?won:points>0&&points===highest;
+          return `<tr data-player="${index}" data-form="${form}" data-heat="${heat}" style="--beat:${(2.3-(heat/100)*1.5).toFixed(2)}s" class="${turnClasses(index)}${leading?' leading':''}">
             <th scope="row"><span class="identity"><span class="position" style="--trace:${traceColours[index]}" aria-hidden="true">${tied?'=':''}${place}</span><span class="sr-only">${tied?'Tied in position':'Position'} ${place}, </span>${nameMarkup(index)}<span class="sr-only">, ${form} form</span></span></th>
             ${last.map((turn,i)=>roundScoreCell(turn<state.completedRounds?row[turn]:null,turn,index,roundHighs[i],state.records)).join('')}
             <td class="total"><span class="running-total">${points}</span>${points<highest?`<span class="deficit" title="${highest-points} points behind first">(−${highest-points})</span>`:''}</td></tr>`;
@@ -124,7 +129,7 @@ function centrePanel(target,finished,effect){
   const identity=playerIdentity(state.thrower);
   const heading=finished?(tied?'Tied for first':'Game winner'):state.paused?'Interval':identity.name;
   const winnerAttr=finished&&!tied?` data-game-winner="${winner}"`:'';
-  const sub=finished?(tied?'Shootout required':''):state.paused?'':'To throw';
+  const sub=finished?(tied?'Shootout required':state.countback?'Countback · '+esc(state.countback):''):state.paused?'':'To throw';
   const title=finished?(tied?'Level':esc(names[winner])):typeof target==='number'?`${target}<small>s</small>`:target.toUpperCase();
   const timer=state.returnSeconds!==null;
   const cue=timer?{title:'First dart'}:state.cue;

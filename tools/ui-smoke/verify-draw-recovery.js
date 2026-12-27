@@ -16,6 +16,8 @@ const H = require('./harness');
     await page.waitForFunction(() => document.body.dataset.page === 'game' && window.SQ_GAMEPLAY.canThrow());
     await page.locator('#gameLoadOverlay').waitFor({state:'hidden'});
     await page.evaluate(() => {
+      // Simulate a board started before v13. These games retain their shootout.
+      delete state.__sqClassicCountback;
       for (let i=0; i<126; i++) recordThrow({kind:'Miss'});
     });
     const modal = page.getByRole('dialog',{name:'Draw decider shootout'});

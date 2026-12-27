@@ -1623,6 +1623,9 @@ function buildPad(){
     padHint.textContent = '';
     return;
   }
+  // Warm the short, muted result shot on the last round. Never await media.
+  if (state.currentRound === MAX_ROUNDS - 1) window.__sqFinish?.warm?.(state);
+
 
   // Game page
   padHint.textContent = state.finished ? 'Game finished.' : '';
@@ -2229,8 +2232,11 @@ function buildPad(){
   const __sqVsShadowRetrySave = !!(typeof __sqIsVsShadowRuntime === 'function' && __sqIsVsShadowRuntime() && state.shadow && state.shadow.saveFailed === true);
   finishBtn.textContent = __sqVsShadowRetrySave ? 'Retry Save → Leaderboard' : 'Finish Game → Leaderboard';
   finishBtn.dataset.finishGame = 'true';
+  const viewResult = !state.gameAwarded && window.__sqFinish?.eligible(state);
+  if (viewResult) finishBtn.textContent = 'View game result';
   if (unresolvedDrawPlayers().length) finishBtn.textContent = 'Resume Decider';
   finishBtn.onclick = async () => {
+    if (viewResult && window.__sqFinish?.eligible(state)) return openGameCompleteDialog();
     await awardAndShowLeaderboard();
   };
   pad.appendChild(finishBtn);
@@ -4450,6 +4456,8 @@ window.__sqLiveV3Sync = function(){
 };
 
 function updateUI() {
+  // Resolve before the first finished frame is broadcast or persisted.
+  if (state.finished && state.__sqClassicCountback === 13 && !state._decider) unresolvedDrawPlayers();
   window.SQSecondary?.changed();
   window.__sqTvModeSync?.();
   try {

@@ -148,6 +148,7 @@ export function snapshot(s, feed) {
     game: s.match.gameNumber || 1,
     finished: s.finished,
     decided,
+    countback: decided && !!s._decider.criterion,
     target: full[r],
     total: current.roundTotal,
     shots: current.darts.map((d) => mark(d, r)),

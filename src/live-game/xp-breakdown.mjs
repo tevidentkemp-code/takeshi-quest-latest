@@ -437,6 +437,7 @@ function keyFromHistoryRow(row) {
 async function fetchCloudContext(host, playerRows) {
   const context = {
     previousBest: new Map(),
+    bestRows: null,
     priorGames: new Map(),
     allRowsByGame: new Map(),
     historyAvailable: false,
@@ -449,6 +450,7 @@ async function fetchCloudContext(host, playerRows) {
       .from('v_player_best_official_ranked')
       .select('player_id,player_name,best_score');
     if (!bestRes?.error && Array.isArray(bestRes?.data)) {
+      context.bestRows = bestRes.data;
       bestRes.data.forEach(row => {
         const id = String(row && row.player_id || '').trim();
         const name = norm(row && row.player_name);
@@ -568,11 +570,25 @@ function addStreakMisfires(events, context, row, currentTotal, currentUniqueLast
   }
 }
 
+// Resolve awards from the same winner as the game controller. Never re-break
+// historical ties from reordered seats or cumulative points.
+function resolvedWinner(st) {
+  const result = st._decider;
+  return result?.resolved && result.gameToken === (st.__gameToken || 0) && st.players[result.winner]
+    ? result.winner : null;
+}
+function wonGame(totals, playerIndex, winner) {
+  if (Number.isInteger(winner)) return playerIndex === winner;
+  const max = Math.max(...totals);
+  return totals[playerIndex] === max && totals.indexOf(max) === totals.lastIndexOf(max);
+}
+
 function awardMapFromRuntime(host, board, players, st) {
   const byPlayer = new Map();
   try {
     const results = host.SQ_ACH.detectGame(board, {
       players,
+      winnerIndex: resolvedWinner(st),
       is_tiebreak: !!(st.is_tiebreak || st.currentGameIsTiebreak),
     }) || [];
     results.forEach(result => {
@@ -600,18 +616,18 @@ function supplementCurrentGameAwards(host, map, playerIndex, rows, totals, st, c
   const total = Number(totals[playerIndex] || 0);
   const maxTotal = Math.max(0, ...totals);
   const topCount = totals.filter(value => value === maxTotal).length;
-  const uniqueWin = maxTotal > 0 && total === maxTotal && topCount === 1;
+  const uniqueWin = wonGame(totals, playerIndex, resolvedWinner(st));
   const prevBest = previousBestFor(context, playerRow);
 
   SCORE_MILESTONES.forEach(threshold => {
-    if (total >= threshold && prevBest < threshold) addAwardIfKnown(host, map, `score_${threshold}`);
+    if (context.bestRows && total >= threshold && prevBest < threshold) addAwardIfKnown(host, map, `score_${threshold}`);
   });
 
   if (uniqueWin) {
     const runners = totals.filter((_, index) => index !== playerIndex);
     const runner = runners.length ? Math.max(...runners) : 0;
     const margin = total - runner;
-    if (margin >= 1 && margin <= 10) addAwardIfKnown(host, map, 'photo_finish');
+    if (runners.length && margin >= 0 && margin <= 10) addAwardIfKnown(host, map, 'photo_finish');
     if (margin >= 200) addAwardIfKnown(host, map, 'runaway');
 
     const running = totals.map(() => 0);
@@ -648,13 +664,9 @@ function supplementCurrentGameAwards(host, map, playerIndex, rows, totals, st, c
   }
 
   const priorHistory = Array.isArray(st.match?.history) ? st.match.history : [];
-  const matchGameTotals = priorHistory.map(game => Array.isArray(game?.totals) ? game.totals.map(Number) : []);
-  matchGameTotals.push(totals.map(Number));
-  const results = matchGameTotals.map(gameTotals => {
-    const max = Math.max(0, ...gameTotals);
-    const count = gameTotals.filter(value => value === max).length;
-    return max > 0 && count === 1 && Number(gameTotals[playerIndex] || 0) === max;
-  });
+  const results = priorHistory.map(game =>
+    wonGame(game.totals || [], playerIndex, game.countback?.winner ?? game.winnerIndex));
+  if (!st.gameAwarded) results.push(uniqueWin);
   const targetWins = Number(st.match?.targetWins || 1);
   const winsAfter = results.filter(Boolean).length;
   if (uniqueWin && winsAfter >= targetWins && targetWins >= 3) {
@@ -692,11 +704,9 @@ function awardDetails(host, map) {
 function matchWinBaseXp(st, playerIndex, totals) {
   const targetWins = Number(st.match?.targetWins || 1);
   if (targetWins < 2) return 0;
-  const max = Math.max(0, ...totals);
-  const unique = max > 0 && totals.filter(value => value === max).length === 1;
-  if (!unique || Number(totals[playerIndex] || 0) !== max) return 0;
+  if (!wonGame(totals, playerIndex, resolvedWinner(st))) return 0;
   const existingWins = Number(st.match?.wins?.[playerIndex] || 0);
-  if (existingWins + 1 < targetWins) return 0;
+  if (existingWins + (st.gameAwarded ? 0 : 1) < targetWins) return 0;
   return 150;
 }
 
@@ -927,9 +937,7 @@ async function buildPlayerData(host, st) {
   const statePlayers = Array.isArray(st.players) ? st.players : [];
   const totals = statePlayers.map((_, index) => scoreRowsTotal(board[index]));
   const maxTotal = Math.max(0, ...totals);
-  const deciderWinner = st._decider && st._decider.resolved && Number.isInteger(st._decider.winner)
-    ? st._decider.winner
-    : null;
+  const deciderWinner = resolvedWinner(st);
 
   let prefetchedXp = null;
   try {
@@ -949,6 +957,7 @@ async function buildPlayerData(host, st) {
       rawName,
       name: prettyPlayerName(player, index),
       playerId: String(xpRow && xpRow.player_id || player && (player.player_id || player.id) || '').trim(),
+      hasBaseline: xpRow?.total_xp != null && Number.isFinite(Number(xpRow.total_xp)),
       pre: Number(xpRow && xpRow.total_xp || 0),
       allPlayerRows: null,
     };
@@ -962,13 +971,16 @@ async function buildPlayerData(host, st) {
 
   return playerRows.map(row => {
     const p = row.index;
-    const won = deciderWinner != null ? p === deciderWinner : (maxTotal > 0 && totals[p] === maxTotal);
+    const won = wonGame(totals, p, deciderWinner);
     const awardMap = runtimeAwards.get(p) || new Map();
     supplementCurrentGameAwards(host, awardMap, p, board[p] || [], totals, st, context, row);
     const positive = awardDetails(host, awardMap);
 
     const negative = detectImmediateMisfires(board[p] || [], totals[p]);
-    addStreakMisfires(negative, context, row, totals[p], bottomCount === 1 && totals[p] === minTotal);
+    // v_misfire_penalty_events checks for one lowest score. Countback
+    // decides the winner, but it doesn't change a shared minimum.
+    const soleLast = totals.length > 1 && bottomCount === 1 && totals[p] === minTotal;
+    addStreakMisfires(negative, context, row, totals[p], soleLast);
     const normalWorst = negative
       .filter(item => !isVoldeCode(item && item.code))
       .reduce((worst, item) => Math.min(worst, Number(item && item.penalty || 0)), 0);
@@ -996,6 +1008,8 @@ async function buildPlayerData(host, st) {
 
     return {
       ...row,
+      bestRows: context.bestRows,
+      historyAvailable: context.historyAvailable,
       won,
       total:totals[p],
       base,
@@ -1013,10 +1027,16 @@ async function buildPlayerData(host, st) {
 function startDetailedXpPrefetch(host, st = getState()) {
   try {
     if (!host || !st || !host.SQ_XP || !host.SQ_ACH || !isRankedXpMode(st)) return Promise.resolve(null);
-    const key = xpPrefetchKey(st);
+    const key = xpPrefetchKey(st) + '|' + JSON.stringify([st.match?.id, st.score, st._decider?.winner]);
+    // Undo and AUTO can mutate the live arrays during a slow history read.
+
     const existing = host.__sqSc038XpPrefetch;
     if (existing && existing.key === key && existing.promise) return existing.promise;
-    const promise = buildPlayerData(host, st).then(data => {
+    const frozen = {...st, score: JSON.parse(JSON.stringify(st.score || [])),
+      players: st.players.map(player => ({...player})),
+      match: {...st.match, wins: st.match?.wins?.slice(), history: (st.match?.history || []).map(g =>
+        ({totals:g.totals?.slice(),countback:g.countback && {...g.countback},winnerIndex:g.winnerIndex}))}};
+    const promise = buildPlayerData(host, frozen).then(data => {
       try {
         if (host.__sqSc038XpPrefetch && host.__sqSc038XpPrefetch.key === key) {
           host.__sqSc038XpPrefetch.resolved = data;

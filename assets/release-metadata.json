@@ -5,11 +5,23 @@
     "scheme": "major.feature.tweak",
     "policy": "Use major.XX.XX with two digits each for features and tweaks. Increase the first number only for a major change to the game and reset both following numbers. Increase the middle number for a feature update and reset the last number. Increase only the last number for tweaks and fixes."
   },
-  "currentVersion": "3.10.02",
-  "currentReleaseId": "WALK-ON-DARTS",
+  "currentVersion": "3.11.00",
+  "currentReleaseId": "FINAL-DART",
   "historyCoverage": "SC-015 onward",
   "historyNote": "Version 3 began with the match walk-on. The first number marks a major change to the game, the middle number a feature update and the last number a tweak or fix. Earlier releases keep their original numbers.",
   "releases": [
+    {
+      "version": "3.11.00",
+      "releaseId": "FINAL-DART",
+      "date": "2026-12-27",
+      "title": "From the final dart to the trophy",
+      "changes": [
+        "See the winner on the board, check every round and correct your final dart before saving.",
+        "New Classic games settle level scores on countback. The scorecard shows what separated the players.",
+        "See your projected XP, achievements and rewards in ranked games, then celebrate the match winner and revisit every game.",
+        "The opening now features a 3D dart with the same arena colours you’ll see at the finish."
+      ]
+    },
     {
       "version": "3.10.02",
       "releaseId": "WALK-ON-DARTS",

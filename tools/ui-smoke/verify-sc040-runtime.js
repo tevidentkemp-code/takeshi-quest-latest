@@ -157,6 +157,21 @@ fs.mkdirSync(out, {recursive:true});
       await other.page.evaluate(()=>syncSavedPlayersFromCloud());
       assert.equal(await other.page.evaluate(()=>getSavedPlayers().find(p=>p.name==='Avatar Tester').avatar_id),29);
     } finally { await other.browser.close(); }
+    const legacyPortrait = page.locator('.sq-gc-celebration-sprite');
+    const noCelebration = async where => {
+      assert.equal(await page.locator('#sqPostGame [data-celebrate], .sq-gc-celebration-sprite').count(),0,
+        'celebration art must not render ' + where);
+    };
+    const checkWinner = async portrait => {
+      await portrait.waitFor({state:'visible'});
+      assert.equal(await portrait.getAttribute('data-avatar-id'),'29','second player must own the winner portrait');
+      const art = await portrait.evaluate(el => {
+        const css = getComputedStyle(el);
+        return { image:css.backgroundImage, position:css.backgroundPosition };
+      });
+      assert.match(art.image,/avatars\/celebration-sprite\.webp/);
+      assert.equal(art.position,'80% 100%','avatar 29 uses column five of the last sprite row');
+    };
     await H.toMatchCard(page);
     await page.evaluate(()=>showSelectPlayerDialog(0));
     assert.equal(await page.locator('#spPlayerList .sp2-row').filter({hasText:'AVATAR TESTER'}).locator('[data-avatar-id]').getAttribute('data-avatar-id'),'29');
@@ -165,7 +180,7 @@ fs.mkdirSync(out, {recursive:true});
     assert.equal(await page.locator('#msPlayersList [data-avatar-id]').first().getAttribute('data-avatar-id'),'29');
     await H.addGuests(page,['Beta']);
     assert.equal(await page.locator('#msPlayersList [data-avatar-id]').first().getAttribute('data-avatar-id'),'29');
-    assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'celebration art must not render during match setup');
+    await noCelebration('during match setup');
     await page.click('#startMatchBtn'); await page.waitForTimeout(500);
     const pickedLength = await page.evaluate(() => {
       const seg = document.querySelector('#mlGrid .mlw-seg[data-value="3"]');
@@ -178,32 +193,44 @@ fs.mkdirSync(out, {recursive:true});
     await page.waitForSelector('.modal-throworder');
     assert.equal(await page.locator('.modal-throworder .to-row').first().locator('[data-avatar-id]').getAttribute('data-avatar-id'),'29');
     assert.equal(await page.locator('.modal-throworder .to-row [data-avatar-id]').count(),2,'every Throw Order player must show an avatar');
-    assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'celebration art must not render in Throw Order');
+    await noCelebration('in Throw Order');
     await page.click('.modal-throworder .to-start'); await H.skipMatchIntro(page);
     await page.waitForFunction(()=>document.body.dataset.page==='game',{timeout:15000});
     await page.waitForTimeout(1200);
-    assert.equal(await page.locator('.sq-gc-celebration-sprite').count(),0,'celebration art must not render during live play');
+    await noCelebration('during live play');
     assert.equal(await page.evaluate(()=>state.players.find(p=>p.name==='Avatar Tester').avatar_id),29);
     assert((await page.evaluate(()=>state.players.map(p=>p.avatar_id))).every(Number.isInteger));
+    // Keep a tied board until the last Outer Bull. Only seat two wins.
     await page.evaluate(()=>{
       state.players[0].avatar_id=3;state.players[1].avatar_id=29;
-      state.score=state.players.map((_,i)=>Array.from({length:14},()=>({roundTotal:i?20:10,darts:[{kind:'S',points:i?20:10},{kind:'Miss',points:0},{kind:'Miss',points:0}]})));
-      state.currentRound=13;state.finished=true;state.gameAwarded=false;
-      openGameCompleteDialog();
+      for (let i=0; i<83; i++) recordThrow({kind:i===0||i===3?'S':'Miss'});
     });
-    await page.waitForSelector('.sq-gc-celebration-sprite');
-    assert.equal(await page.locator('.sq-gc-celebration-sprite').getAttribute('data-avatar-id'),'29');
+    await noCelebration('before the last dart');
+    await page.locator('#pad .dtBullBtn:not(.inner):visible').click();
+    const mini = page.locator('#sqPostGame #sqMiniWin');
+    await mini.locator('.impact').waitFor();
+    await checkWinner(mini.locator('.miniPortrait [data-celebrate][data-face="1"]'));
+    assert.equal(await legacyPortrait.count(),0,'new results must not also open the legacy overlay');
+    await mini.locator('.miniPlate').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     await page.screenshot({path:path.join(out,'winner-390.png')});
-    // A resolved tied game must use the shootout winner, not the first tied row.
+    await mini.locator('[data-do=scorecard]').click();
+    await checkWinner(page.locator('#sqPostGame .hero .photo[data-celebrate][data-face="1"]'));
+    await page.locator('#sqPostGame [data-do=scorecard]').click();
+    await mini.locator('[data-do=undo]').click();
+    await page.locator('#sqPostGame').waitFor({state:'detached'});
+    await noCelebration('after undoing the last dart');
+    assert.deepEqual(await page.evaluate(()=>[state.finished,state.history.length,state.gameAwarded]),[false,83,false]);
+
+    // Restore a pre-v13 result with the second tied player already awarded
+    // the shootout. It must use its original presentation and winning avatar.
     await page.evaluate(()=>{
-      document.querySelectorAll('.sq-gamecomplete-backdrop').forEach(el=>el.remove());
-      state.score[1]=JSON.parse(JSON.stringify(state.score[0]));
+      delete state.__sqClassicCountback;
       state._decider={resolved:true,winner:1,gameToken:state.__gameToken||0};
-      delete state.__sqGameCompleteOpen;
-      openGameCompleteDialog();
+      recordThrow({kind:'Miss'});
     });
-    await page.waitForSelector('.sq-gc-celebration-sprite');
-    assert.equal(await page.locator('.sq-gc-celebration-sprite').getAttribute('data-avatar-id'),'29');
+    assert.deepEqual(await page.evaluate(()=>[state.finished,totalScoreForPlayer(0),totalScoreForPlayer(1)]),[true,10,10]);
+    await checkWinner(legacyPortrait);
+    assert.equal(await page.locator('#sqPostGame').count(),0,'restored shootouts must not open the new overlay');
     assert.equal(consoleErrs.filter(x=>x.startsWith('pageerror:')).length,0,JSON.stringify(consoleErrs.filter(x=>x.startsWith('pageerror:'))));
     console.log('PASS fresh-cache canonical fetch, Select Player + Match Setup + Throw Order avatars, live celebration boundary, match state, actual second-player winner and no uncaught errors');
     console.log('SC-040 browser acceptance PASS (production network blocked)');

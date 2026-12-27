@@ -2418,7 +2418,7 @@ const SQ_ACH = {
     { code:'century_streak', name:'Century Streak',     icon:'💯', tier:'silver',    xp:40,  desc:'Score 100+ in two consecutive rounds' },
     { code:'runaway',        name:'Runaway',            icon:'💨', tier:'silver',    xp:30,  desc:'Win a game by 200+ points' },
     { code:'steady_eddie',   name:'Steady Eddie',       icon:'📏', tier:'silver',    xp:25,  desc:'Score in 10 consecutive rounds in one game' },
-    { code:'photo_finish',   name:'Photo Finish',       icon:'🏁', tier:'silver',    xp:20,  desc:'Win a game by 1–10 points' },
+    { code:'photo_finish',   name:'Photo Finish',       icon:'🏁', tier:'silver',    xp:20,  desc:'Win by 1–10 points or on countback at level scores' },
     { code:'flawless_game',  name:'Sharpshooter’s Game',icon:'✨', tier:'legendary', xp:120, desc:'No non-scoring darts for the entire game' },
     { code:'treble_sweep',   name:'Treble Sweep',       icon:'🔺', tier:'legendary', xp:250, desc:'Land a treble on every number 10–20' },
     { code:'inferno',        name:'Inferno',            icon:'🌋', tier:'gold',      xp:60,  desc:'Five full houses in a row' },

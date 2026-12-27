@@ -12,35 +12,6 @@ async function shot(page, name, selector) {
   else await page.screenshot({ path: file, fullPage: false });
 }
 
-async function dismissCompletion(page) {
-  await page.waitForSelector('.sq-gamecomplete-backdrop', { timeout: 12000 });
-  const close = await page.$('.sq-gamecomplete-backdrop [data-action="gcClose"]');
-  if (close) {
-    await close.click();
-  } else {
-    await page.evaluate(() => {
-      const ov = document.querySelector('.sq-gamecomplete-backdrop');
-      if (ov) ov.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-  }
-  await page.waitForFunction(() => !document.querySelector('.sq-gamecomplete-backdrop'), { timeout: 8000 }).catch(() => {});
-}
-
-async function finishToLeaderboard(page) {
-  const buttons = await page.$$('#pad button');
-  let clicked = false;
-  for (const b of buttons) {
-    const txt = String(await b.textContent() || '').trim();
-    if (/Finish Game/i.test(txt)) {
-      await b.click();
-      clicked = true;
-      break;
-    }
-  }
-  assert(clicked, 'Finish Game control was not available');
-  await page.waitForFunction(() => document.body.dataset.page === 'leaderboard', { timeout: 15000 });
-}
-
 function rotated(values) {
   return values.length > 1 ? values.slice(1).concat(values[0]) : values.slice();
 }
@@ -242,8 +213,7 @@ function rotated(values) {
     assert.equal(game1.auto, false, 'AUTO OFF choice did not persist into game state');
 
     await H.playToCompletion(page, { strongPlayerName: 'ALPHA' });
-    await dismissCompletion(page);
-    await finishToLeaderboard(page);
+    await H.finishGame(page);
     const offState = await page.evaluate(() => ({
       order: state.players.map(p => p.name),
       auto: state.match.autoRotateOrder,
@@ -254,7 +224,7 @@ function rotated(values) {
     assert.equal(offState.autoType, 'boolean', 'Guest Match Play lost its explicit throw-order policy after Game 1 classification');
     assert.equal(offState.auto, false, 'AUTO OFF preference changed during Game 1 completion');
     const offBefore = offState.order;
-    await page.click('#nextGameBtn');
+    await page.click('#sqPostGame [data-do=nextGame]');
     await page.waitForSelector('.modal-throworder');
     const offDialog = await page.evaluate(() => ({
       order: state.players.map(p => p.name),
@@ -278,10 +248,9 @@ function rotated(values) {
     assert.equal(game2.auto, true, 'AUTO ON did not persist for subsequent games');
 
     await H.playToCompletion(page, { strongPlayerName: 'ALPHA' });
-    await dismissCompletion(page);
-    await finishToLeaderboard(page);
+    await H.finishGame(page);
     const autoBefore = await page.evaluate(() => state.players.map(p => p.name));
-    await page.click('#nextGameBtn');
+    await page.click('#sqPostGame [data-do=nextGame]');
     await page.waitForFunction(() => document.body.dataset.page === 'game', { timeout: 15000 });
     await page.waitForTimeout(1100);
 

@@ -62,6 +62,13 @@ async function verifyStudio(page) {
   // whole window arriving at once must roll up and print one line at a time.
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
+  // WebKit can report the parent preference change before the Studio
+  // frame has enabled its printer. Wait for that frame and its layout.
+  await frame.locator('body:not(.quiet)').waitFor({state:'attached'});
+  await display.evaluate(async el=>{
+    await el.ownerDocument.fonts.ready;
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+  });
   const date='MON 14 DEC 2026', score='21:20 Chris (431) bts James (196) - CLASSIC';
   // Start sampling before the first update. Waiting for the queue to empty
   // first can miss the date on a busy browser worker.
@@ -240,6 +247,9 @@ async function verifyStudio(page) {
   }));
   assert.deepEqual(result,{names:['Fixture 1','Fixture 0','Fixture 2','Fixture 3','Guest <4>'],
     avatar:30,id:'00000000-0000-4000-8000-000000000001',auto:false,games:2,variant:'turbo'});
+  // Let the intercepted PB/WR reads finish before destroying this page.
+  // WebKit reports cancelled in-flight fetches as cross-origin page errors.
+  await page.waitForLoadState('networkidle');
   await page.reload({waitUntil:'domcontentloaded'});
   await resume.waitFor();
   // Leave enough scores in the feed to force a cut on the small screen.

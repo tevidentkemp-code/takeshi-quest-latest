@@ -97,7 +97,7 @@ const H = require('./harness');
     await page.emulateMedia({reducedMotion:'no-preference'});
     // Hold the application clock inside the 210 ms cue window. This section
     // checks delivery, including on slow CI runners. Expiry runs above on the
-    // real clock, and browser animation/interaction timeouts remain unchanged.
+    // real clock, and browser animations continue at their normal rate.
     await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
     await H.boot(page,{settle:800});
     await page.evaluate(async()=>{
@@ -130,9 +130,18 @@ const H = require('./harness');
         if (cue) pulses.push(cue);
       }).observe(document.querySelector('.winter-frame'),{attributes:true,attributeFilter:['data-cue']});
     });
+    // Each accepted dart rebuilds the pad. Resolve and click the live key in
+    // one task, then wait for both the accepted score and its own cue. A 4K
+    // WebKit repaint can outlast the harness timeout on software-rendered CI.
     for (let i=1;i<=3;i++) {
-      await viewer.locator('[data-dart="Treble"]').evaluate(button=>button.click());
-      await viewer.waitForFunction(count=>pulses.length>=count,i);
+      await viewer.evaluate(dart=>{
+        const keys = document.querySelectorAll('.scorepad button[data-dart="Treble"]');
+        if (keys.length!==1 || keys[0].disabled || !keys[0].getClientRects().length) {
+          throw new Error(`Treble unavailable for dart ${dart} after ${state.historyLength} scores`);
+        }
+        keys[0].click();
+      },i);
+      await viewer.waitForFunction(count=>state.historyLength===count && pulses.length===count,i,{timeout:30000});
     }
     assert.deepEqual(await viewer.evaluate(()=>[state.historyLength,state.totals,pulses]),[3,[90,0],['lead','hit','major']]);
     assert.deepEqual(consoleErrs.filter(s=>s.startsWith('pageerror:')),[]);

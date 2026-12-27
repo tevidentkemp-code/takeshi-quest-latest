@@ -40,7 +40,7 @@ void main(){
   float n=fBm(q+warp*2.65+vec2(.0,.28*t));
   float curl=fBm(q*1.8+3.2*warp+n*2.);
   float plumes=pow(clamp(.74*n+.55*curl-.23,0.,1.),2.6)*5.5;
-  vec3 ice=vec3(.035,.32,1.),pink=mix(vec3(.94,.015,.51),vec3(1.,.23,.025),amber);
+  vec3 ice=vec3(.035,.38,1.),pink=mix(vec3(.91,.025,.60),vec3(.96,.07,.52),amber);
   vec3 hot=vec3(1.,.235,.024);
 #ifdef SQ_TURBO
   pink=vec3(.025,.115,1.);
@@ -49,6 +49,9 @@ void main(){
 #endif
   float zone=rr(.23,.74,y+.52*(warp.x-.5)+.19*sin(2.3*t+x*5.));
   vec3 tint=mix(pink,ice,zone);
+#ifndef SQ_TURBO
+  tint+=vec3(.035,.015,.28)*4.*zone*(1.-zone);
+#endif
   vec3 col=vec3(.009,.024,.069)+vec3(.025,.065,.119)*n;
   float amp=.12+peak*(.84-.63*rr(3.1,3.9,t)+.35*rr(6.,6.5,t));
   amp+=.4*beam(t-7.76,.26);
@@ -144,8 +147,8 @@ function createFlatSurface(canvas,electric){
  return {dispose(){},draw(t,amber,players){
    const {width:w,height:h}=canvas;
    const bg=c.createLinearGradient(0,0,w,h);
-   bg.addColorStop(0,electric?'#0636bd':amber?'#9b350d':'#861451');
-   bg.addColorStop(.5+.12*Math.sin(2*t),'#071223');
+   bg.addColorStop(0,electric?'#0636bd':amber?'#a41561':'#861451');
+   bg.addColorStop(.5+.12*Math.sin(2*t),electric?'#071223':'#351067');
    bg.addColorStop(1,electric?'#007ce8':'#10458d');
    c.fillStyle=bg;c.fillRect(0,0,w,h);
    if(electric&&t>=3.45)discharge.titles(c,t,w,h,players.length);

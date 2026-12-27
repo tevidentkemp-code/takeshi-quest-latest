@@ -268,7 +268,7 @@ function sync() {
     region.textContent = d.finished
       ? winner.length === 1
         ? winner[0].name + " wins. " + d.top + " points."
-        : "Level scores. Decider."
+        : "Level scores. Checking the result."
       : [
           cue.value,
           cue.caption,

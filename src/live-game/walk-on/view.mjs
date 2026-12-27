@@ -422,7 +422,7 @@ function Table({ d }) {
           "div",
           { className: "points" + (x.v >= 1e3 ? " large" : "") },
           h("strong", null, x.v),
-          x.v === d.top && d.top > 0 && h(Icon, { k: "cup" }),
+          x.v === d.top && d.top > 0 && (!d.decided || x.active) && h(Icon, { k: "cup" }),
         ),
       ),
     ),
@@ -932,7 +932,7 @@ function Broadcast({ d, op, reduced, matrix, toggle, point, cue, past }) {
             tied
               ? "Decider"
               : d.decided
-                ? "Shootout"
+                ? d.countback ? "Countback" : "Shootout"
                 : d.top -
                   Math.max(...d.rows.filter((x) => !x.active).map((x) => x.v)),
           ),

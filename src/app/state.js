@@ -279,6 +279,67 @@ async function __sqGcXpReveal(host, onComplete){
   }catch(_){ if (onComplete) onComplete(); }
 }
 
+// v13 §12. Only a new Classic board opts in. Loading an older board never
+// upgrades a result or changes an in-progress shootout.
+function __sqClassicCountbackGame(){
+  const m = state.match || {};
+  const mode = String(m.mode || state.mode || 'match').toLowerCase();
+  const format = String(m.gameFormat || state.gameFormat || 'match_play').toLowerCase();
+  const variant = String(m.gameVariant || state.gameVariant || 'classic').toLowerCase();
+  const practice = String(m.practiceType || state.practiceType || 'classic').toLowerCase();
+  return state.players.length >= 2 && state.players.length <= 5 &&
+    ['match', 'official', 'practice', 'match_play'].includes(mode) &&
+    format === 'match_play' && variant === 'classic' && practice === 'classic' &&
+    !m.tournament && !m.tournamentType && !m.tournamentMatch && !m.tournamentSize &&
+    !state.__sqTournamentDraft && !state.__sqTournamentActive &&
+    !(typeof __sqIsVsShadowRuntime === 'function' && __sqIsVsShadowRuntime()) &&
+    __sqComputeGameMode() !== 'turbo';
+}
+
+// The scorer records a valid Robin Hood as its inherited hit. Never infer
+// doubles or trebles from totals, a Bull, or a dart on the wrong target.
+function __sqCountbackMultiplier(dart, round){
+  if (!dart || dart.bounceOut || dart.void || dart.miss || dart.wrongTarget || !(dart.points > 0)) return 0;
+  if (round.type === 'number'){
+    if (dart.sector != null && dart.sector !== round.target) return 0;
+    if (dart.kind === 'T' && dart.points === round.target * 3) return 3;
+    if (dart.kind === 'D' && dart.points === round.target * 2) return 2;
+  } else if (Number.isInteger(dart.sector) && dart.sector >= 1 && dart.sector <= 20){
+    if (round.type === 'triples' && dart.kind === 'Triple' && dart.points === dart.sector * 3) return 3;
+    if (round.type === 'doubles' && dart.kind === 'Double' && dart.points === dart.sector * 2) return 2;
+  }
+  return 0;
+}
+
+function __sqClassicCountback(board, tied){
+  const stats = board.map(() => ({rounds:0, trebles:0, doubles:0, best:0}));
+  ROUNDS.forEach((round, r) => {
+    // Every seat competes for a round, including players below the final tie.
+    const scores = board.map(rows => rows[r]?.roundTotal || 0);
+    const high = Math.max(...scores);
+    const first = scores.indexOf(high);
+    if (first === scores.lastIndexOf(high)) stats[first].rounds++;
+    for (const i of tied){
+      const row = board[i][r];
+      stats[i].best = Math.max(stats[i].best, scores[i]);
+      for (const dart of row?.darts || []){
+        const multiplier = __sqCountbackMultiplier(dart, round);
+        if (multiplier === 3) stats[i].trebles++;
+        if (multiplier === 2) stats[i].doubles++;
+      }
+    }
+  });
+  // tied starts in the scheduled seat order. Filtering preserves Bull order
+  // even if the last actual throw came from a catch-up visit.
+  for (const [key, criterion] of [['rounds','Rounds won'], ['trebles','Trebles'],
+                                  ['doubles','Doubles'], ['best','Best round']]){
+    const high = Math.max(...tied.map(i => stats[i][key]));
+    tied = tied.filter(i => stats[i][key] === high);
+    if (tied.length === 1) return {winner:tied[0], criterion};
+  }
+  return {winner:tied[0], criterion:'Bull order'};
+}
+
 function unresolvedDrawPlayers(){
   if (!state.finished || state.gameAwarded || state.__sqAcceptedGameReceipt || state.__sqCompletionSnapshot ||
       (typeof __sqIsVsShadowRuntime === 'function' && __sqIsVsShadowRuntime())) return [];
@@ -288,6 +349,11 @@ function unresolvedDrawPlayers(){
   const decider = state._decider;
   if (tied.length < 2 || (decider?.resolved && decider.gameToken === (state.__gameToken || 0) &&
       tied.includes(decider.winner))) return [];
+  if (state.__sqClassicCountback === 13 && !decider && __sqClassicCountbackGame()){
+    state._decider = {resolved:true, gameToken:state.__gameToken || 0,
+      ...__sqClassicCountback(state.score, tied)};
+    return [];
+  }
   return tied;
 }
 
@@ -318,6 +384,15 @@ function openGameCompleteDialog() {
     window.sqDmdShowZones?.({ z2:'GAME OVER', z3:'' }, { type:'pulseFull', ms:60 * 60 * 1000 });
   }catch(_){ }
 
+  // Resolve once in the controller above. Animation, replay and navigation
+  // read that result and have no independent scoring or persistence path.
+  if (window.__sqFinish?.open(state, {
+    current: () => state,
+    saveGame: () => awardAndShowLeaderboard(),
+    undoDart: () => undo(),
+    unranked: __sqUnrankedXpMode()
+  })) return;
+
   const totals = state.players.map((_, i) => totalScoreForPlayer(i));
   if (!totals.length) return;
   
@@ -338,14 +413,16 @@ function openGameCompleteDialog() {
 
   const winnerNames = winnerIdx.map(i => __sqPlayerPretty(state.players[i]) || state.players[i].name || ('Player ' + (i+1)));
   const isDraw = winnerNames.length > 1;
-  // If a draw was resolved via decider shootout, treat as single winner for UI + awards
+  // One resolved winner for both countback and resumed legacy shootouts.
   const __dec = state && state._decider && state._decider.resolved ? state._decider : null;
   const __drawResolved = !!(__dec && ( __dec.gameToken === (state.__gameToken || 0) ) && typeof __dec.winner === 'number');
 
-  // Rank list (sorted desc)
+  const criterion = __drawResolved && __dec.criterion;
+  const rankByScore = (a, b) => b.score - a.score ||
+    (criterion ? Number(b.index === __dec.winner) - Number(a.index === __dec.winner) : 0);
   const ranking = totals
     .map((score, index) => ({ index, score }))
-    .sort((a, b) => b.score - a.score);
+    .sort(rankByScore);
 
   const ord = (n) => {
     if (n === 1) return '1ST';
@@ -427,12 +504,12 @@ function openGameCompleteDialog() {
         average: score / rounds,
         bestRound: bestRoundForPlayer(index)
       };
-    }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+    }).sort((a, b) => rankByScore(a, b) || a.name.localeCompare(b.name));
 
     let lastScore = null;
     let currentPosition = 0;
     rows.forEach((row, idx) => {
-      if (lastScore === null || row.score !== lastScore) currentPosition = idx + 1;
+      if (lastScore === null || row.score !== lastScore || (criterion && idx === 1)) currentPosition = idx + 1;
       row.position = currentPosition;
       lastScore = row.score;
     });
@@ -601,7 +678,7 @@ function openGameCompleteDialog() {
       <div class="gc-arcade-confetti" aria-hidden="true"></div>
       <div class="gc-arcade-visual" aria-hidden="true"></div>
       <div class="gc-arcade-content">
-        <div class="gc-arcade-kicker">MATCH COMPLETE</div>
+        <div class="gc-arcade-kicker">${criterion ? "Countback · " + escGc(criterion) : "MATCH COMPLETE"}</div>
         <div class="gc-winnerLabel">${winnerLabelHtml}</div>
         <div class="gc-winnerName" title="${escGc(winnerDisplay)}">${escGc(winnerDisplay)}</div>
 
@@ -661,7 +738,7 @@ function openGameCompleteDialog() {
       const p = state.players[row.index] || {};
       const nm = __sqPlayerPretty(p) || String(p.name || '').trim() || ('Player ' + (row.index + 1));
       const pos = ord(idx + 1);
-      const isWinnerRow = (row.score === max);
+      const isWinnerRow = criterion ? row.index === primaryWinnerIndex : row.score === max;
       const div = document.createElement('div');
       div.className = 'gc-rankRow' + (isWinnerRow ? ' isWinner' : '');
       const avgPts = (row.score / 14);
