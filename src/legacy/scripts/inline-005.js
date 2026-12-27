@@ -15360,7 +15360,7 @@ function buildPad(){
   if (viewResult) finishBtn.textContent = 'View game result';
   if (unresolvedDrawPlayers().length) finishBtn.textContent = 'Resume Decider';
   finishBtn.onclick = async () => {
-    if (viewResult) return openGameCompleteDialog();
+    if (viewResult && window.__sqFinish?.eligible(state)) return openGameCompleteDialog();
     await awardAndShowLeaderboard();
   };
   pad.appendChild(finishBtn);

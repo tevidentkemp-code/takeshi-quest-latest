@@ -12,6 +12,9 @@ const media=matchMedia('(prefers-reduced-motion: reduce)')
 
 function eligible(st) {
   const m=st.match
+  // A restored pre-countback tie owns its existing completion dialog,
+  // including its final Close → Finish Game handoff.
+  if(st._decider && !st._decider.criterion)return false
   if(!m || !st.players?.length || !st.finished || st.players.length>5) return false
   if(m.tournament || m.tournamentType || m.tournamentMatch || m.tournamentSize ||
     st.__sqTournamentDraft || st.__sqTournamentActive || window.__sqIsVsShadowRuntime?.())return false
