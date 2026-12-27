@@ -16,3 +16,17 @@ body.sq-tv-mode-on #padBar{visibility:hidden!important}
 }
 #sqTvModeOverlay .sq-tv-opening strong { font-size:clamp(24px,4vw,72px); color:#fff8de }
 #sqTvModeOverlay .sq-tv-opening span { color:#e0f7ff; white-space:pre-wrap; overflow-wrap:anywhere }
+
+/* Keep the scoring controls in reach when the audience changes displays. */
+#sqTvModeOverlay nav{background:#06142c;padding: max(5px,env(safe-area-inset-top)) 8px 5px;gap:5px;flex-wrap:wrap;justify-content:center}
+#sqTvModeOverlay nav [role=group]:not([hidden]){display:flex;gap:4px;margin-inline-end:auto}
+#sqTvModeOverlay nav button{font:700 14px/1.1 system-ui,sans-serif;min-width:44px;min-height:44px;background:#122b50;border-color:#325687;padding:6px 11px;color:#f3f8ff}
+#sqTvModeOverlay nav button[aria-pressed=true]{background:linear-gradient(#ffd574,#ff962c);border-color:#ffd678;color:#071325}
+#sqTvModeOverlay nav button:focus-visible{outline:3px solid #78ebff;outline-offset:-3px}
+#sqTvModeOverlay .sq-tv-opening{background:radial-gradient(ellipse at top,#173b6b,#071127 70%)}
+@media(max-width:590px){
+  #sqTvModeOverlay nav [role=group]{width:100%}
+  #sqTvModeOverlay nav button{flex:1;padding:5px;font-size:12px}
+  #sqTvModeOverlay #sqTvWatch{flex:1.55}
+  #sqTvModeOverlay #sqTvExit{flex:0 0 52px}
+}

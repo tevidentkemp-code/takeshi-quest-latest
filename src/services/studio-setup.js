@@ -100,6 +100,7 @@
     for (const id of ['details','players']) document.getElementById(id).inert = active;
     document.body.classList.toggle('sq-studio',active);
     if (lastPage !== page || lastPaused !== paused) {
+      if (home() && !paused && lastPage !== page) window.SQLinkedStats?.queue();
       lastPage = page;
       lastPaused = paused;
       view.display(home(),paused);

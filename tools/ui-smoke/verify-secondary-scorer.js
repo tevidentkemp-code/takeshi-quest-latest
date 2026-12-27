@@ -298,8 +298,10 @@ async function scoreOnlyOnPhone(test) {
     [true,84,'official',[60,77,108,13,14,15,16,17,18,19,20,62,93,125],true]);
   await paused(phone);
   // Saving and advancement stay on the original phone.
-  for (let i=0; i<3; i++) await owner.locator('.sq-pg-next').click();
-  await owner.locator('#nextGameBtn').click();
+  const finish = owner.locator('#sqPostGame');
+  for (const action of ['complete','confirm','xp','achievements','rewards','standings','nextGame']) {
+    await finish.locator('[data-do="'+action+'"]:visible').click();
+  }
   await gameReady(owner);
   const next = await synced(test);
   assert.deepEqual([next.game,next.player,next.n], [2,'Bravo',0]);

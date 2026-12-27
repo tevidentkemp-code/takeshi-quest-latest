@@ -120,9 +120,9 @@
       state.currentRound=0; state.currentPlayer=0; state.currentDart=0; state.history=[]; state.finished=false;
     }catch(e){ console.error('[SQ] reset game failed',e); }
   }
-  function doRestartGame(){ if(typeof __sqNewGamePlayerCountAllowed==='function' && !__sqNewGamePlayerCountAllowed()) return; window.__sqConfirm({ title:'Restart Game', message:'Restart game? This clears current game data and returns to throw order.' }, function(){ if(!window.SQ_GAMEPLAY.canDiscard())return; resetCurrentGameKeepPlayers(); try{save();}catch(_){} try{ if(typeof startNewGame==='function') startNewGame(); else if(typeof restartGameSafe==='function') restartGameSafe(); }catch(e){console.error(e);} }); }
-  function doEndGame(){ window.__sqConfirm({ title:'End Game', message:'End game? Current game data will be cleared and you will go to the end-game screen.' }, async function(){ try{if(!await window.SQ_GAMEPLAY.endGame())return;}catch(error){window.SQ_GAMEPLAY.failure(error);return;} resetCurrentGameKeepPlayers(); try{save();}catch(_){} try{ if(typeof showLeaderboard==='function') showLeaderboard(); else if(typeof _showPageSafe==='function') _showPageSafe('leaderboard'); }catch(e){console.error(e);} }); }
-  function doEndMatch(){ window.__sqConfirm({ title:'End Match', message:'End match? This will clear the current match state and return to the start screen.' }, async function(){ try{await window.SQ_GAMEPLAY.abandon();}catch(error){window.SQ_GAMEPLAY.failure(error);return;} try{ clearTournamentRuntime('end match'); state=JSON.parse(JSON.stringify(baseState)); save(); }catch(_){} try{ if(typeof navigateToStartScreen==='function') navigateToStartScreen(); else show('details'); }catch(_){ } setTimeout(refreshDeferredHome,80); }); }
+  function doRestartGame(){ if(typeof __sqNewGamePlayerCountAllowed==='function' && !__sqNewGamePlayerCountAllowed()) return; window.__sqConfirm({ title:'Restart game?',yesLabel:'Restart',noLabel:'Cancel', message:'Clear this game and return to throw order?' }, function(){ if(!window.SQ_GAMEPLAY.canDiscard())return; resetCurrentGameKeepPlayers(); try{save();}catch(_){} try{ if(typeof startNewGame==='function') startNewGame(); else if(typeof restartGameSafe==='function') restartGameSafe(); }catch(e){console.error(e);} }); }
+  function doEndGame(){ window.__sqConfirm({ title:'Discard game?',yesLabel:'Discard game',noLabel:'Cancel', message:'Clear this game and return to the leaderboard? This game won’t count.' }, async function(){ try{if(!await window.SQ_GAMEPLAY.endGame())return;}catch(error){window.SQ_GAMEPLAY.failure(error);return;} resetCurrentGameKeepPlayers(); try{save();}catch(_){} try{ if(typeof showLeaderboard==='function') showLeaderboard(); else if(typeof _showPageSafe==='function') _showPageSafe('leaderboard'); }catch(e){console.error(e);} }); }
+  function doEndMatch(){ window.__sqConfirm({ title:'Leave match?',yesLabel:'Leave match',noLabel:'Cancel', message:'Leave this match and return home? You will lose the game in progress.' }, async function(){ try{await window.SQ_GAMEPLAY.abandon();}catch(error){window.SQ_GAMEPLAY.failure(error);return;} try{ clearTournamentRuntime('end match'); state=JSON.parse(JSON.stringify(baseState)); save(); }catch(_){} try{ if(typeof navigateToStartScreen==='function') navigateToStartScreen(); else show('details'); }catch(_){ } setTimeout(refreshDeferredHome,80); }); }
 
   function __sqLateJoinEligibility(){
     try{
@@ -361,7 +361,7 @@
     (state.players||[]).forEach(function(player,index){
       var name=player.name||('Player '+(index+1));
       addRow(m.body,{ico:'remove',label:'Remove '+name,desc:'Current game only',cls:'danger',onClick:function(){
-        window.__sqConfirm({title:'Remove Player',message:'Remove '+name+' from the current game?'},async function(){
+        window.__sqConfirm({title:'Remove player?',yesLabel:'Remove',noLabel:'Cancel',message:'Remove '+name+' from the current game?'},async function(){
           if(!window.SQ_GAMEPLAY.canDiscard())return;
           var removingState=state;var players=state.players.filter(function(_,i){return i!==index;});
           window.__sqSecurityInputBlocked=true;
@@ -373,7 +373,7 @@
     });
   }
   function openMatchDisplayMenu(prev){
-    var m=openModalShell('Match Display','Only this match; saved player profiles stay unchanged',prev);
+    var m=openModalShell('Match Display','Changes apply to this match only.',prev);
     (state.players||[]).forEach(function(player,index){
       if(player?.isShadow||player?.virtual)return;
       addPlayerChoice(m.body,{label:player.name||'Player',desc:'Edit match initials',onClick:function(){
@@ -392,7 +392,7 @@
     addRow(m.body,{ico:'stats',label:'Stats',desc:'Race, game & match stats',cls:'blue',onClick:function(){m.close(); window.openStatsHubDialog();}});
     if(window.SQWalkOn?.canShowScorecard) addRow(m.body,{ico:'table',label:'Scorecard',desc:'Round history & averages',cls:'blue',onClick:function(){m.close(); window.SQWalkOn.showScorecard();}});
     var __tvOn=false; try{ __tvOn=!!(window.__sqTvModeIsActive&&window.__sqTvModeIsActive()); }catch(_){ }
-    addRow(m.body,{ico:'tv',label:'TV Mode (Beta)'+(__tvOn?' • ON':''),desc:'16:9 big-screen live view',cls:(__tvOn?'orange':''),onClick:function(){
+    addRow(m.body,{ico:'tv',label:'TV mode'+(__tvOn?' • On':''),desc:'Scoreboard or Dot Matrix on a second screen',cls:(__tvOn?'orange':''),onClick:function(){
       m.close();
       try{
         if(typeof window.__sqTvModeToggle==='function') window.__sqTvModeToggle(!__tvOn);
@@ -410,7 +410,7 @@
       m.close(); setTimeout(function(){ openAddPlayerMenu(window.__sqOpenGameMenu106); },0);
     }});
     addRow(m.body,{ico:'remove',label:'Remove Player',desc:'Remove from this game',onClick:function(){m.close(); openRemovePlayerMenu(window.__sqOpenGameMenu106);}});
-    addRow(m.body,{ico:'edit',label:'Match Display',desc:'Match-only initials; saved profiles unchanged',onClick:function(){m.close();openMatchDisplayMenu(window.__sqOpenGameMenu106);}});
+    addRow(m.body,{ico:'edit',label:'Match Display',desc:'Edit initials for this match',onClick:function(){m.close();openMatchDisplayMenu(window.__sqOpenGameMenu106);}});
     var __orderGate=typeof __sqInitialOrderAmendEligibility==='function'?__sqInitialOrderAmendEligibility():{ok:false,reason:'Initial order correction unavailable.'};
     addRow(m.body,{ico:'order',label:'Amend Initial Order',desc:(__orderGate.ok?'Game 1 • correction before Round 1 completes':__orderGate.reason),onClick:function(){
       if(!__orderGate.ok){try{toast(__orderGate.reason);}catch(_){}return;}
@@ -420,13 +420,13 @@
     // Destructive group, set apart below a divider.
     try{ m.body.insertAdjacentHTML('beforeend','<div class="sq-menu106-sep" aria-hidden="true"></div>'); }catch(_){ }
     addRow(m.body,{ico:'restart',label:'Restart Game',desc:'Reset this game',cls:'danger',onClick:function(){m.close(); doRestartGame();}});
-    addRow(m.body,{ico:'stop',label:'End Game',desc:'Go to game leaderboard',cls:'danger',onClick:function(){m.close(); doEndGame();}});
+    addRow(m.body,{ico:'stop',label:'Discard game',desc:'Clear this game and return to standings',cls:'danger',onClick:function(){m.close(); doEndGame();}});
     addRow(m.body,{ico:'finish',label:'End Match',desc:'Return to start screen',cls:'danger',onClick:function(){m.close(); doEndMatch();}});
   };
 
   window.openStatsHubDialog=function(){
     try{ if(typeof __sqSetStatsOrigin==='function') __sqSetStatsOrigin('ingame'); }catch(_){ }
-    var m=openModalShell('Player Stats','Choose a stats view',document.body.dataset.page==='game'?window.__sqOpenGameMenu106:null);
+    var m=openModalShell('Game & match stats','Choose a report',document.body.dataset.page==='game'?window.__sqOpenGameMenu106:null);
     addRow(m.body,{ico:'race',label:'Game Race',desc:'Score race chart',cls:'orange',onClick:function(){m.close(); openGameRaceDialog();}});
     addRow(m.body,{ico:'stats',label:'Game Stats',desc:'Current game breakdown',cls:'blue',onClick:function(){m.close(); openGameStatsDialog();}});
     addRow(m.body,{ico:'table',label:'Match Stats',desc:'Match totals and averages',cls:'blue',onClick:function(){m.close(); openMatchStatsDialog();}});

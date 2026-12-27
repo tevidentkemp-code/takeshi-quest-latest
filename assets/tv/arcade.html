@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shateki Quest | Arcade TV</title>
-<link rel="stylesheet" href="arcade.css?v=winter-arcade-3">
-<script src="arcade.js?v=winter-arcade-3" defer></script>
+<link rel="stylesheet" href="arcade.css?v=winter-arcade-4">
+<script src="arcade.js?v=winter-arcade-4" defer></script>
 </head>
 <body><main class="shell">
 <p id="connection" role="status">Connecting to scorer…</p>
-<section id="screen" class="screen" aria-label="Shateki scoring display" hidden></section>
+<section id="matrix" hidden aria-label="Dot Matrix">
+  <div class="dm-head"><span>SHATEKI <b>QUEST</b></span><span id="dm-round"></span><span id="dm-target"></span></div>
+  <div class="dm-face"><small id="dm-kicker"></small><strong id="dm-hit"></strong><span id="dm-call"></span></div>
+  <div class="dm-foot"><span id="dm-turn"></span><span id="dm-darts"></span><span id="dm-total"></span></div>
+</section>
+<section id="screen"  class="screen" aria-label="Shateki scoring display" hidden></section>
 </main></body></html>

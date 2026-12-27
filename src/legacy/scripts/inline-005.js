@@ -1444,9 +1444,10 @@ async function openAllScoresDialog(){
 
   modal.append(header, body, footer);
   body.appendChild(table);
+  modal.classList.add('sq-admin-report');
+  overlay.appendChild(modal);
   document.body.appendChild(overlay);
-  document.body.appendChild(modal);
-  overlay.onclick = close;
+  overlay.onclick = e=>{ if (e.target===overlay) close(); };
   document.addEventListener('keydown', esc);
 
   await render();
@@ -15388,7 +15389,7 @@ function openStatsHubDialog(){
   // shared close/Escape/stack/focus behaviour.
   const m = sqModal({
     header: (typeof __sqStatsHeader==='function')
-      ? __sqStatsHeader('Player Stats', 'Choose a stats view')
+      ? __sqStatsHeader('Game & match stats', 'Choose a report')
       : (()=>{ const h=document.createElement('h3'); h.textContent='Player Stats'; return h; })(),
     maxWidth: '520px',
     closeButton: 'Close',
@@ -21899,7 +21900,7 @@ async function openHighScoresMenuDialog(){
 
 async function openHighScoresAdminDialog(single=false){ 
   const overlay = document.createElement('div'); overlay.className='modal-backdrop'; 
-  const modal   = document.createElement('div'); modal.className='modal'; 
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3'); title.textContent=`High Scores — Admin (${single?'Practice':'League'})`; 
   const body    = document.createElement('div'); body.className='modal-body'; 
   const footer  = document.createElement('div'); footer.className='modal-footer';
@@ -21991,7 +21992,7 @@ async function openHighScoresAdminDialog(single=false){
 // League Low Scores — Admin dialog
 async function openLeagueLowsAdminDialog(){
   const overlay = document.createElement('div'); overlay.className='modal-backdrop';
-  const modal   = document.createElement('div'); modal.className='modal';
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3');  title.textContent='League Low Scores — Admin';
   const body    = document.createElement('div'); body.className='modal-body';
   const footer  = document.createElement('div'); footer.className='modal-footer';
@@ -22120,7 +22121,7 @@ async function openLeagueLowsAdminDialog(){
 // All Games dialog (cloud-only, with Delete and re-render)
 async function openAllGamesDialog(){
   const overlay = document.createElement('div'); overlay.className='modal-backdrop';
-  const modal   = document.createElement('div'); modal.className='modal';
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3');  title.textContent='All Games';
   const body    = document.createElement('div'); body.className='modal-body';
   const footer  = document.createElement('div'); footer.className='modal-footer';
@@ -27582,6 +27583,14 @@ window.openLeagueRankingsDialog = async function openLeagueRankingsDialog(){
 
   // Rows (names already in use)
   list.appendChild(makeRow({
+    id:'premierLeagueBtn',
+    label:'Premier League',
+    desc:'Highest monthly averages',
+    accent:'#f6c453',
+    svg:icons.trophy
+  }));
+
+  list.appendChild(makeRow({
     id:'powerRankingsBtn',
     label:'Power Rankings',
     desc:'Form Guide',
@@ -27590,17 +27599,9 @@ window.openLeagueRankingsDialog = async function openLeagueRankingsDialog(){
   }));
 
   list.appendChild(makeRow({
-    id:'premierLeagueBtn',
-    label:'Premier League',
-    desc:'Monthly Highest Average League',
-    accent:'#f6c453',
-    svg:icons.trophy
-  }));
-
-  list.appendChild(makeRow({
     id:'highScoreLeagueBtn',
     label:'High Score League',
-    desc:'Each Players PBs',
+    desc:'Personal bests',
     accent:'#f6c453',
     svg:icons.medal
   }));
@@ -27869,7 +27870,7 @@ window.openStreakLeagueDialog = async function openStreakLeagueDialog(initialMet
       if (!rows.length){
         var msg = mode === 'turbo'
           ? 'Turbo Streak League is not available yet because the streak source has no Turbo target-hit rows.'
-          : 'Streak League data is not available yet. Required Supabase view/data source is missing or empty.';
+          : 'No streaks to show for this selection.';
         list.innerHTML = '<p class="tag">'+esc(msg)+'</p>';
         return;
       }
@@ -27909,7 +27910,7 @@ window.openStreakLeagueDialog = async function openStreakLeagueDialog(initialMet
       });
     }catch(e){
       console.warn('[SQ] Streak League dependency missing or failed', e);
-      list.innerHTML = '<p class="tag">Streak League data is not available yet. Required Supabase view/data source is missing or empty.</p>';
+      list.innerHTML = '<p class="tag">No streaks to show for this selection.</p>';
       controls.querySelectorAll('button').forEach(b => { b.disabled = true; });
     }
   }
@@ -31356,7 +31357,10 @@ function __sqPlayerStatsPrimaryMetrics(name, primary){
 }
 
 function __sqPlayerStatsHubShell(name, mayStartSecondaries){
-  const primary = __sqPlayerStatsPrimary(name, mayStartSecondaries);
+  const warm = window.SQLinkedStats?.take(name);
+  // Share source promises, never DOM, view lifetimes or retry state.
+  const primary = warm ? { ...warm, phaseNodes:new Set(), preloaded:true } :
+    __sqPlayerStatsPrimary(name, mayStartSecondaries);
   const profile = document.createElement('div'); profile.setAttribute('aria-busy', 'true');
   profile.appendChild(__sqPlayerStatsHero(String(name || '').trim() || 'Player', '', __sqPlayerStatsPrimaryMetrics(name, primary), primary));
   const phase = document.createElement('p'); phase.className = 'muted pp-profile-phase'; phase.setAttribute('role', 'status');
@@ -32459,7 +32463,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
           profileHost.appendChild(status);
           console.warn('[SQ] Player profile background load failed', e);
         }
-      }, 1200);
+      }, shell.primary.preloaded ? 0 : 1200);
     };
     // XP starts immediately; the existing timer owns automatic critical history.
     // Full analytics are requested only by Stats or its existing explicit Retry.
@@ -32544,7 +32548,7 @@ window.openPlayerStatsHub = function openPlayerStatsHub(playerName, options){
     let linked;
     try{
       [hubPlayers,linked] = await Promise.all([
-        __sqLoadPlayerStatsPlayers(true),
+        window.SQLinkedStats?.directory() || __sqLoadPlayerStatsPlayers(true),
         studio && !currentName ? window.SQ_PLAYER?.currentProfile().catch(()=>null) : null
       ]);
     }catch(_){
@@ -34065,14 +34069,15 @@ function __sqSetTargetPctActionsEnabled(body, enabled, reason){
     buttons.forEach(btn => {
       btn.disabled = !enabled;
       btn.setAttribute('aria-disabled', enabled ? 'false' : 'true');
-      btn.title = enabled ? '' : String(reason || 'Unavailable until required Supabase data is available.');
+      btn.title = enabled ? '' : String(reason || 'More recorded games are needed for this report.');
       btn.style.opacity = enabled ? '' : '.45';
       btn.style.cursor = enabled ? '' : 'not-allowed';
     });
   }catch(_){}
 }
 function __sqShowTargetPctUnavailable(body, message, formula, dependency){
-  __sqSetTargetPctActionsEnabled(body, false, dependency);
+  if(dependency) console.warn('[SQ] Target report unavailable', dependency);
+  __sqSetTargetPctActionsEnabled(body, false, 'This view needs recorded target data.');
   body.innerHTML = '';
   const p = document.createElement('p');
   p.className = 'muted';
@@ -34081,11 +34086,15 @@ function __sqShowTargetPctUnavailable(body, message, formula, dependency){
   f.className = 'tag muted';
   f.style.marginTop = '10px';
   f.textContent = formula;
-  const d = document.createElement('p');
-  d.className = 'tag muted';
-  d.style.marginTop = '8px';
-  d.textContent = dependency;
-  body.append(p, f, d);
+  body.append(p, f);
+  const sheet=body.closest('.modal');
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='btn';retry.textContent='Try again';
+  const refresh=body.__sqRetryReport;
+  if(typeof refresh==='function'){
+    retry.onclick=()=>{sheet?.closest('.modal-backdrop')?.remove();refresh();};
+    body.appendChild(retry);
+  }
 }
 
 function __sqPctFmt(v, digits){
@@ -34935,7 +34944,7 @@ function __sqBuildTargetPctShell(title, subtitle, playerName, metricMode){
       fn(name, { parentOverlay:overlay });
       return;
     }
-    try{ if (typeof toast === 'function') toast('PROGRESS is not available until a Supabase target percentage progression view exists'); }catch(_){}
+    try{ if (typeof toast === 'function') toast('There isn’t enough target history to show progress yet.'); }catch(_){}
   };
   footer.append(backBtn, spacer, spiderBtn, progBtn);
   modal.append(header, body, footer); overlay.appendChild(modal); document.body.appendChild(overlay);
@@ -34943,6 +34952,7 @@ function __sqBuildTargetPctShell(title, subtitle, playerName, metricMode){
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   overlay.addEventListener('keydown', e => { if (e.key === 'Escape') overlay.remove(); });
   modal.tabIndex = 0; modal.focus();
+  body.__sqRetryReport=()=>metricMode==='hit' ? window.openPlayerTargetHitDialog(name) : window.openPlayerTargetPointsDialog(name);
   return { overlay, body };
 }
 
@@ -34963,8 +34973,8 @@ window.openPlayerTargetHitDialog = async function openPlayerTargetHitDialog(play
     });
     __sqShowTargetPctUnavailable(
       body,
-      'Target Hit % is not available yet. Accurate hit-rate data requires throw-level segment data or a Supabase view that records correct target hits.',
-      'Formula: Target Hit % = successful target hits / throws at that target. Number rounds require actual segment number truth; points alone are not used.',
+      'We couldn’t load the hit rate for these targets.',
+      'Hit rate shows how many darts hit the target out of all darts thrown at it.',
       'Missing dependency: v_player_target_hit_pct (player_id/player_key/player_name, target_key/target_label, throws, hits, hit_pct).'
     );
     return;

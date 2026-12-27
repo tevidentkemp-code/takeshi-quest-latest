@@ -127,9 +127,9 @@ function centrePanel(target,finished,effect){
   const tied=finished&&!decided&&leaders[0].points===leaders[1].points;
   const winner=finished?(decided?state.deciderWinner:leaders[0].index):null;
   const identity=playerIdentity(state.thrower);
-  const heading=finished?(tied?'Tied for first':'Game winner'):state.paused?'Interval':identity.name;
+  const heading=finished?(tied?'Tied for first':isMatchWinner(winner)?'Match winner':'Game winner'):state.paused?'Interval':identity.name;
   const winnerAttr=finished&&!tied?` data-game-winner="${winner}"`:'';
-  const sub=finished?(tied?'Shootout required':state.countback?'Countback · '+esc(state.countback):''):state.paused?'':'To throw';
+  const sub=finished?(tied?'Checking countback':state.countback?'Countback · '+esc(state.countback):''):state.paused?'':'To throw';
   const title=finished?(tied?'Level':esc(names[winner])):typeof target==='number'?`${target}<small>s</small>`:target.toUpperCase();
   const timer=state.returnSeconds!==null;
   const cue=timer?{title:'First dart'}:state.cue;
@@ -671,10 +671,15 @@ function clearTrim() {
 }
 // The game winner is already resolved by centrePanel. The postgame controller
 // alone can confirm when that same identity is being shown as match winner.
+function isMatchWinner(index) {
+  const result=state?.confirmedResult;
+  return !!result && Number.isInteger(index) && result.gameWinner===index &&
+    result.matchWinner===index && result.historyLength===state.historyLength && result.gameNumber===state.gameNumber;
+}
 function winnerHeading(index) {
   const heading = screen.querySelector('.centre-head h2[data-game-winner]');
   if (!heading) return false;
-  const match = Number.isInteger(index) && index === Number(heading.dataset.gameWinner);
+  const match = isMatchWinner(Number(heading.dataset.gameWinner)) || (Number.isInteger(index) && index === Number(heading.dataset.gameWinner));
   const label = match ? 'Match winner' : 'Game winner';
   if (heading.textContent !== label) heading.textContent = label;
   return match;
@@ -786,7 +791,48 @@ function paintSeason(previous, next, initial, lead=false) {
 
 let controls=null;
 window.setTvControls = handlers=>{controls=handlers;};
+// Interim text receiver for the existing DMD. Keep this display-only seam
+// independent of scoring, commentary selection and the regular board layout.
+const matrix = document.querySelector('#matrix');
+let matrixFrame=null;
+function matrixText(id,text) {
+  const el=document.querySelector('#dm-'+id);
+  const str=String(text||'');
+  if(el.textContent===str)return;
+  el.textContent=str;
+  if(id==='hit'||id==='call') el.style.setProperty('--chars',Math.max(str.length,5));
+}
+function drawMatrix(f,lines={}){
+  const end=f.round>=f.targets.length, target=f.targets[Math.min(f.round,f.targets.length-1)];
+  const result=end && f.confirmedResult?.gameNumber===f.gameNumber &&
+    f.confirmedResult?.historyLength===f.historyLength ? f.confirmedResult : null;
+  const last=f.last, winner=result?.gameWinner??f.deciderWinner??f.totals.indexOf(Math.max(...f.totals));
+  const i=end?winner:f.thrower, visit=f.visits?.[i]||[];
+  const points=last?.visit?.at(-1)?.points||0;
+  const hit=last?(points?'+'+points:last.hit==='BO'?'BOUNCE OUT':'MISS'):f.skipped!=null?'SKIP':'GAME ON';
+  const top=end?(result?(result.matchWinner!=null?'MATCH WINNER':'GAME WINNER'):'RESULT FOR REVIEW'):last?f.names[last.player]+'  /  '+last.hit:'CLASSIC';
+  matrixText('round','Game '+(f.gameNumber || 1)+'   /   Round '+Math.min(f.round+1,f.targets.length)+' of '+f.targets.length);
+  matrixText('target','Target '+(target==='Triples'?'Trebles':target));
+  matrixText('kicker',top);
+  matrixText('hit',end?f.names[i]:lines.headline||hit);
+  matrixText('call',end?(f.countback?'Countback · '+f.countback:result?'Game complete':'Awaiting confirmation'):
+    lines.subline || (last?f.names[last.player]+'   '+hit:f.skipped!=null?f.names[f.skipped]+' skipped':f.names[i]+' to throw'));
+  matrixText('turn',f.names[i]+'  /  '+(end?'Final':'Dart '+Math.min(visit.length+1,3)+' of 3'));
+  matrixText('darts',visit.map(d=>d.label).join('   ·   ') || '–   ·   –   ·   –');
+  matrixText('total','Visit '+visit.reduce((n,d)=>n+d.points,0)+'   /   Total '+f.totals[i]);
+}
+window.showTvLines = function(lines,length){
+  if(matrixFrame && matrixFrame.historyLength===length)drawMatrix(matrixFrame,lines);
+};
 window.showTvFrame = function(next) {
+  if(matrix && !controls && next.displayMode==='matrix'){
+    if(!matrixFrame){stopPresentation();clearSeason();state=null;}
+    matrixFrame=next;
+    document.querySelector('#connection').hidden=true;
+    screen.hidden=true;matrix.hidden=false;
+    drawMatrix(next);return;
+  }
+  if(matrixFrame){matrix.hidden=true;matrixFrame=null;}
   const old=presentationInterrupted?null:state;
   presentationInterrupted=false;
   state=next; names=next.names.map((name,index)=>next.identities?.[index]?.name||name); targets=next.targets;
@@ -857,7 +903,9 @@ if(window===window.top && /^[a-f\d-]{36}$/i.test(location.hash.slice(1)) && type
   let channel=null;
   const receive=event=>{
     if(event.data?.frame)window.showTvFrame(event.data.frame);
+    else if(event.data?.lines)window.showTvLines(event.data.lines,event.data.historyLength);
     else if(event.data?.closed){
+      if(matrixFrame){matrix.hidden=true;matrixFrame=null;}
       stopPresentation();
       clearSeason();
       lastCue=0;

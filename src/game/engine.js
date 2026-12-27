@@ -4037,7 +4037,7 @@ async function openHighScoresMenuDialog(){
 
 async function openHighScoresAdminDialog(single=false){ 
   const overlay = document.createElement('div'); overlay.className='modal-backdrop'; 
-  const modal   = document.createElement('div'); modal.className='modal'; 
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3'); title.textContent=`High Scores — Admin (${single?'Practice':'League'})`; 
   const body    = document.createElement('div'); body.className='modal-body'; 
   const footer  = document.createElement('div'); footer.className='modal-footer';
@@ -4129,7 +4129,7 @@ async function openHighScoresAdminDialog(single=false){
 // League Low Scores — Admin dialog
 async function openLeagueLowsAdminDialog(){
   const overlay = document.createElement('div'); overlay.className='modal-backdrop';
-  const modal   = document.createElement('div'); modal.className='modal';
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3');  title.textContent='League Low Scores — Admin';
   const body    = document.createElement('div'); body.className='modal-body';
   const footer  = document.createElement('div'); footer.className='modal-footer';
@@ -4258,7 +4258,7 @@ async function openLeagueLowsAdminDialog(){
 // All Games dialog (cloud-only, with Delete and re-render)
 async function openAllGamesDialog(){
   const overlay = document.createElement('div'); overlay.className='modal-backdrop';
-  const modal   = document.createElement('div'); modal.className='modal';
+  const modal   = document.createElement('div'); modal.className='modal sq-admin-report';
   const title   = document.createElement('h3');  title.textContent='All Games';
   const body    = document.createElement('div'); body.className='modal-body';
   const footer  = document.createElement('div'); footer.className='modal-footer';

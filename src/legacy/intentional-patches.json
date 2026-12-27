@@ -24,10 +24,10 @@
     {
       "file": "src/legacy/scripts/inline-007.js",
       "originalSha256": "9c85e5c51c0b0ddf04022a94f15626974925789d83a39496e5b85e6079024f2c",
-      "sha256": "2b188923d27b9318e10eec7407b1e6cfda93c9b0eeeac249b1beecf2751eb4c2",
-      "bytes": 138597,
-      "task": "SXP-05 DMD Modern HD visual polish v0.5.1",
-      "reason": "Preserve all existing DMD copy, GIF assets, triggers and gameplay semantics while changing only the established special-artwork motion from constant judder to a short impact-settle-gentle-drift treatment aligned with the approved Modern HD visual direction.",
+      "sha256": "bcc33192013be7d31f966d333c3df88db2f5f12067516f79fbf5cff43160ec13",
+      "bytes": 138830,
+      "task": "SXP-05 DMD Modern HD visual polish v0.5.1 + TV and menu polish",
+      "reason": "Preserve all existing DMD copy, GIF assets, triggers and gameplay semantics while changing only the established special-artwork motion from constant judder to a short impact-settle-gentle-drift treatment aligned with the approved Modern HD visual direction. Expose only the existing rendered caption pair to the audience display.",
       "protectedBehaviour": "Presentation only: all existing DMD text, GIF files/types, durations, scoring, XP, game history, match wins, mode isolation, Supabase schema/data/RLS and DMD input ownership remain unchanged."
     },
     {
@@ -42,10 +42,10 @@
     {
       "file": "src/legacy/scripts/inline-045.js",
       "originalSha256": "711e52549d16bd255bf90c5e3e17c652b7cd39b5dd454456393c5a6564331c5b",
-      "sha256": "9a4c2862241c7a30b209a6cd8b619fff7db2ec03b7d0b4372152ae0a28891743",
-      "bytes": 6039,
-      "task": "SC-042 post-release Match Leaderboard acceptance hotfix",
-      "reason": "Remove STATS from Match Leaderboard and route GAME SCORES to the established post-game scorecard component without altering match data or navigation semantics.",
+      "sha256": "4f7c06bda975b08263ee2bf9fcdb4a0d8b2520b683c3d1f964323aabab040075",
+      "bytes": 6023,
+      "task": "SC-042 post-release Match Leaderboard acceptance hotfix + TV and menu polish",
+      "reason": "Remove STATS from Match Leaderboard and route GAME SCORES to the established post-game scorecard component without altering match data or navigation semantics. Align display text with Studio including screen names and the outcome of actions. Preserve the underlying handlers and data sources.",
       "protectedBehaviour": "Presentation only: scoring, XP, game history, match wins, mode isolation, Supabase schema/data/RLS and DMD input ownership remain unchanged."
     },
     {
@@ -78,10 +78,10 @@
     {
       "file": "src/legacy/scripts/inline-030.js",
       "originalSha256": "61b73c53decc19c753e284ff1212c031af3017eaf079a2583b2131dafa1d86cf",
-      "sha256": "bd4161fe2f4e0f1a31cf46057f8a89f706d6742787192835826b4e3e79e2a968",
-      "bytes": 29181,
-      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY + SECONDARY-SCORER + WALK-ON-RACE",
-      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control. Add secondary phone pairing to the live menu and revoke it on reset. Walk-On adds a Game Menu shortcut to the existing Classic scorecard.",
+      "sha256": "c7f42a6335965de9ccfaf7d5d7f0650428707681246c026f8031eaeb3273c660",
+      "bytes": 29286,
+      "task": "SC-004 security implementation + VIS-001 deferred Home navigation preservation + SC-071 all-mode menu cleanup + seasonal display controls + MATCH-RECOVERY + SECONDARY-SCORER + WALK-ON-RACE + TV and menu polish",
+      "reason": "Route scoped restart, cleanup and roster changes through the secure boundary while preserving the VIS-001 deferred Home navigation guard. SC-071 replaces decorative menu icons, assigns Back only to genuine parents, and hides only the experimental layout entry. Conditional presentation controls use the existing menu and close handler. End Game resets the pending slot so Next Game retains match control. Add secondary phone pairing to the live menu and revoke it on reset. Walk-On adds a Game Menu shortcut to the existing Classic scorecard. Align display text with Studio including screen names and the outcome of actions. Preserve the underlying handlers and data sources.",
       "protectedBehaviour": "Canonical scoring, dart/round sequence, existing mode selection, and established gameplay presentation remain. Persistent mutation now requires the approved controller or authenticated admin boundary."
     },
     {
@@ -141,10 +141,10 @@
     {
       "file": "src/legacy/scripts/inline-016.js",
       "originalSha256": "ec79f878eec2c57420e8bb88039b0e8611ff05d61f32123e23b9c6ceab9a19d9",
-      "sha256": "7d0e32f3a10ebd0f03e3be4087164252b1dccc5693b17144ce4967f20612b438",
-      "bytes": 7774,
-      "task": "SC-068 confirmed throw-order reveal",
-      "reason": "Suppress strict Turbo timer rendering and auto-Miss during the transient confirmed-lineup reveal while retaining the existing startedAt value on cancellation.",
+      "sha256": "906853374af05b810a66857fdf4eb64aa47bb73775e9f2a7eebc4fcbcb5d0bae",
+      "bytes": 7759,
+      "task": "SC-068 confirmed throw-order reveal + TV and menu polish",
+      "reason": "Suppress strict Turbo timer rendering and auto-Miss during the transient confirmed-lineup reveal while retaining the existing startedAt value on cancellation. Align display text with Studio including screen names and the outcome of actions. Preserve the underlying handlers and data sources.",
       "protectedBehaviour": "The 20-second limit, per-visit key, warning/danger thresholds, normal Miss path, ready gate, release reset and timer lifecycle remain unchanged. No pause or extra time is granted to an existing turn."
     },
     {
@@ -169,10 +169,10 @@
       "file": "src/legacy/scripts/inline-009.js",
       "originalSha256": "f6d2bce635bcc36acb6a32ce669fcf9860bf5cc40f75bd085867facfdf7f2dec",
       "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
-      "sha256": "1aa92789809a526d6964a07264b1ed93b26b29d2a38b2b5371b0001923ff5ea5",
-      "bytes": 29818,
-      "task": "Winter Arcade V2",
-      "reason": "Mark the Official H2H summary and timeline as eligible statistics surfaces."
+      "sha256": "4116e63b7462aecf20f1f26bfff1d9d3f70b1d9fb05f599ba041f0e520ab5e2f",
+      "bytes": 29666,
+      "task": "Winter Arcade V2 + TV and menu polish",
+      "reason": "Mark the Official H2H summary and timeline as eligible statistics surfaces. Align display text with Studio including screen names and the outcome of actions. Preserve the underlying handlers and data sources."
     },
     {
       "file": "src/legacy/scripts/inline-035.js",
@@ -187,10 +187,10 @@
       "file": "src/legacy/scripts/inline-039.js",
       "originalSha256": "f92176402be299369f6be712a619b5cbff9bab3da9478b8a24531dbdb06d0c0f",
       "protectedBehaviour": "Presentation only. Preserve mode selection, data reads, ranking order, scoring and navigation.",
-      "sha256": "beaf40ee0967f4f5753df7f8468557d0e456eeccabd9bc3ef5e386ef89f4e5a8",
-      "bytes": 59531,
-      "task": "Winter Arcade V2",
-      "reason": "Expose the current Top 50 mode before rendering rows."
+      "sha256": "45028de18dda5aad587ba9444e2b2a5e7bfe60e38177030f0de19a999e585eb2",
+      "bytes": 59233,
+      "task": "Winter Arcade V2 + TV and menu polish",
+      "reason": "Expose the current Top 50 mode before rendering rows. Align display text with Studio including screen names and the outcome of actions. Preserve the underlying handlers and data sources."
     },
     {
       "file": "src/legacy/scripts/inline-044.js",

@@ -86,7 +86,7 @@
       bd.className = 'modal-backdrop sq-turbo-ready-backdrop';
       const modal = document.createElement('div');
       modal.className = 'modal sq-turbo-ready-modal';
-      modal.innerHTML = '<div class="sq-turbo-ready-title">TURBO GAME LOADED...</div><div class="sq-turbo-ready-sub">Players Ready?</div><button type="button" class="btn sq-turbo-ready-start">START GAME</button>';
+      modal.innerHTML = '<div class="sq-turbo-ready-title">TURBO</div><div class="sq-turbo-ready-sub">Ready to play?</div><button type="button" class="btn sq-turbo-ready-start">START GAME</button>';
       bd.appendChild(modal);
       document.body.appendChild(bd);
       const start = modal.querySelector('.sq-turbo-ready-start');

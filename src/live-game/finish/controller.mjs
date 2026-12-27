@@ -187,6 +187,9 @@ function open(st,{saveGame,undoDart,unranked,current,accepted=false}){
       if(!valid())return
       if(!st.gameAwarded || !st.__sqAcceptedGameReceipt ||
         (gameId && st.__sqAcceptedGameReceipt.game_id!==gameId))return issue()
+      window.dispatchEvent(new CustomEvent('sq:score-accepted',{detail:{
+        gameWinner:win, matchWinner:finish && st.match.wins?.[win]>=Number(st.match.targetWins || 1) ? win : null
+      }}))
       if(hasXP){
         window.__sqGcXpPrefetch=null
         window.__sqSc038XpPrefetch=null

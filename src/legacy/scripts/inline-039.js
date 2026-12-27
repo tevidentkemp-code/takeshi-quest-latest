@@ -570,8 +570,8 @@
       console.warn('[SQ] Target Hit % dependency missing or empty', { required_view:'v_player_target_hit_pct', player:name, source:result.source, detail:result.missing || 'zero rows' });
       __sqShowTargetPctUnavailable(
         body,
-        'Target Hit % is not available yet. Accurate hit-rate data requires throw-level segment data or a Supabase view that records correct target hits.',
-        'Formula: Target Hit % = successful target hits / throws at that target. Number rounds require actual segment number truth; points alone are not used.',
+        'We couldn’t load the hit rate for these targets.',
+        'Hit rate shows how many darts hit the target out of all darts thrown at it.',
         'Missing dependency: v_player_target_hit_pct (player_id/player_key/player_name, target_key/target_label, throws, hits, hit_pct).'
       );
       return;
@@ -865,8 +865,8 @@
       console.warn('[SQ] Target Points % dependency missing or empty', { required_view:'v_player_target_points_pct', player:name, source:result.source, detail:result.missing || 'zero rows' });
       __sqShowTargetPctUnavailable(
         body,
-        'Target Points % is not available yet. Required Supabase view/data source is missing or empty.',
-        'Formula: Target Points % = actual points scored / maximum available points. For targets 10-20, max points = target number x 3 x throws.',
+        'We couldn’t load the points percentage for these targets.',
+        'This compares your score with the maximum points available at each target.',
         'Missing dependency: v_player_target_points_pct (player_id/player_key/player_name, target_number, throws, actual_points, max_points, points_pct).'
       );
       return;
@@ -879,8 +879,8 @@
       console.warn('[SQ] Target Points % dependency returned no supported target rows', { required_view:'v_player_target_points_pct', player:name });
       __sqShowTargetPctUnavailable(
         body,
-        'Target Points % is not available yet. Required Supabase view/data source is missing or empty.',
-        'Formula: Target Points % = actual points scored / maximum available points.',
+        'We couldn’t load the points percentage for these targets.',
+        'This compares your score with the maximum points available at each target.',
         'Missing dependency: v_player_target_points_pct with target rows 10-20 or approved D/T/B rows.'
       );
       return;

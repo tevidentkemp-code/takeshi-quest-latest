@@ -14,12 +14,65 @@
 
   // The browser may deny any of these requests. The page works in the normal
   // browser viewport, including when Safari cannot lock landscape orientation.
+  let awake = true, audioContext, sounds = false, haptics = false;
+  const settings = byId('padSettings');
+  function option(button, state, caption = state ? 'On' : 'Off') {
+    button.setAttribute('aria-pressed',String(state));
+    button.querySelector('b').textContent = caption;
+  }
+  function feedback(){
+    if (haptics) { try { navigator.vibrate?.(18); } catch {} }
+    if (!sounds || !audioContext) return;
+    try {
+      // A short input click, never an acknowledgement of a saved score.
+      const ctx=audioContext, o=ctx.createOscillator(), amp=ctx.createGain();
+      o.frequency.value=640;
+      amp.gain.value=0.045;
+      amp.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.035);
+      o.connect(amp).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.04);
+    } catch {}
+  }
+  function updateSettings() {
+    byId('linkState').textContent = [status.textContent,view?.name,view?'Dart '+(view.dart+1)+'/3':''].filter(Boolean).join(' · ');
+    byId('recheck').hidden=!view || !callbacks?.refresh;
+    byId('expand').hidden=window.self!==window.top || !document.fullscreenEnabled;
+    byId('expand').firstChild.nodeValue=document.fullscreenElement?'Exit full screen ':'Full screen ';
+    byId('stay').hidden=!navigator.wakeLock;
+    byId('audio').hidden=!(window.AudioContext||window.webkitAudioContext);
+    byId('buzz').hidden=!navigator.vibrate;
+  }
+  byId('settings').onclick=()=>{
+    cancel(); updateSettings(); byId('padMessage').textContent='';
+    settings.showModal();
+  };
+  byId('closeSettings').onclick=byId('returnPad').onclick=()=>settings.close();
+  byId('recheck').onclick=()=>{callbacks?.refresh?.();updateSettings();};
+  byId('side').onclick=e=>{
+    const right=pad.classList.toggle('right-miss');
+    option(e.currentTarget,right,right?'Right':'Left');
+  };
+  byId('stay').onclick=e=>{awake=!awake;option(e.currentTarget,awake);updateWakeLock();};
+  byId('buzz').onclick=e=>{haptics=!haptics;option(e.currentTarget,haptics);feedback();};
+  byId('audio').onclick=async e=>{
+    const button=e.currentTarget;
+    try {
+      if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();
+      if(!sounds)await audioContext.resume();
+      sounds=!sounds; option(button,sounds);feedback();
+    } catch {byId('padMessage').textContent='Sound is unavailable on this device.';}
+  };
+  byId('expand').onclick=async()=>{
+    try {if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+    catch {byId('padMessage').textContent='Full screen is unavailable here.';}
+    updateSettings();
+  };
+  document.addEventListener('fullscreenchange',updateSettings);
   async function landscape() {
     try { await document.documentElement.requestFullscreen?.(); } catch {}
     try { await screen.orientation?.lock?.('landscape'); } catch {}
   }
 
-  const needsWake = () => !document.hidden && status.dataset.status === 'connected';
+  const needsWake = () => awake && !document.hidden && status.dataset.status === 'connected';
 
   async function updateWakeLock() {
     if (!needsWake()) {
@@ -102,6 +155,7 @@
       byId('count').textContent = '×' + (3 - snapshot.dart);
     }
     view = snapshot;
+    if(settings.open)updateSettings();
     for (const button of pad.querySelectorAll('button')) {
       button.disabled = !active || (button.dataset.code === 'Undo' && !view.undo)
         || (button.dataset.code === 'Skip' && !view.skip);
@@ -128,6 +182,7 @@
   function submit(press, code = press.code, count = press.count) {
     cancel();
     if (!document.hidden && !press.button.disabled && status.dataset.status === 'connected') {
+      feedback();
       callbacks.send({ code, count }, press.view);
     }
   }

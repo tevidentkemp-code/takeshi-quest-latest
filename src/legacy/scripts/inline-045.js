@@ -16,7 +16,7 @@
     modal.style.maxWidth = '440px';
     modal.innerHTML =
       '<h3>End Match</h3>' +
-      '<div class="modal-body">Are you sure you want to end the match completely?</div>' +
+      '<div class="modal-body">Finish this match and return home?</div>' +
       '<div class="modal-footer">' +
         '<button type="button" class="btn sq-endmatch-yes">YES</button>' +
         '<button type="button" class="btn sq-endmatch-no">NO</button>' +
