@@ -255,4 +255,12 @@ async function main(width) {
     check(width+' no unexpected JavaScript page errors',!pageErrors.length,pageErrors);
   } finally {await browser.close();}
 }
-(async()=>{for(const width of [320,390,430])await main(width);console.log('ALL PASS ('+checks+' checks)');})().catch(e=>{console.error(e);process.exit(1);});
+(async()=>{
+  // Every width owns its browser, fixtures and screenshots. Preserve the full
+  // sequence within a width and wait for every browser to finish before exit.
+  const widths=[320,390,430];
+  const results=await Promise.allSettled(widths.map(width=>main(width)));
+  const failed=results.filter(result=>result.status==='rejected');
+  if(failed.length)throw new AggregateError(failed.map(result=>result.reason),'League mobile checks failed');
+  console.log('ALL PASS ('+checks+' checks)');
+})().catch(e=>{console.error(e);process.exit(1);});
