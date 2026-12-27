@@ -116,9 +116,13 @@ fs.mkdirSync(OUT,{recursive:true});
     // Exact read-only owners warmed by game start/post-game. Empty histories
     // are isolated fixtures; every other production request stays blocked.
     const commentary=table==='v_player_game_scores_official_clean'&&url.searchParams.get('select')==='game_id,ts,player_index,player_name,score'&&url.searchParams.get('limit')==='260';
+    const xpHistory=table==='v_player_game_scores_official_clean'&&
+      url.searchParams.get('select')==='game_id,ts,player_id,player_name,score'&&
+      url.searchParams.get('limit')==='120'&&url.searchParams.get('order')==='ts.desc'&&
+      url.searchParams.has('player_id');
     const legacyRecord=['high_scores','high_scores_sp'].includes(table)&&url.searchParams.get('select')==='player_id,name,score,ts,game_id'&&url.searchParams.get('limit')==='1';
     const postgame=['v_player_best_official_ranked','v_player_xp','v_player_achievements'].includes(table);
-    if(method==='GET'&&(commentary||legacyRecord||postgame))return route.fulfill({status:200,json:[]});
+    if(method==='GET'&&(commentary||xpHistory||legacyRecord||postgame))return route.fulfill({status:200,json:[]});
     if(method==='HEAD'&&['high_scores','high_scores_sp'].includes(table)&&url.searchParams.get('select')==='game_id'&&url.searchParams.get('limit')==='1')return route.fulfill({status:503,body:''});
     return route.abort('failed');
   };
@@ -253,35 +257,119 @@ fs.mkdirSync(OUT,{recursive:true});
     const identities=await page.evaluate(()=>state.players.map(p=>({id:p.id,avatar_id:p.avatar_id})));
     assert.deepEqual(identities,lateBefore.concat([{id:lateFixture.id,avatar_id:32}]),'confirmed late append preserves exact UUID/avatar');
     console.log('PASS actual Select/setup/Throw Order/live identity and confirmed registered late join');
-    for(const width of [320,390,430])for(const [index,id] of [30,31,32].entries()){
-      await page.setViewportSize({width,height:844});
-      await page.evaluate(winner=>{
-        document.querySelectorAll('.sq-gamecomplete-backdrop').forEach(el=>el.remove());
-        state.score=state.players.map((_,i)=>Array.from({length:14},()=>({roundTotal:i===winner?20:10,darts:[{kind:'S',points:i===winner?20:10},{kind:'Miss',points:0},{kind:'Miss',points:0}]})));
-        state.currentRound=13;state.finished=true;state.gameAwarded=false;state.match.targetWins=3;
-        state.match.wins=state.players.map((_,i)=>i===winner?2:0);delete state._decider;delete state.__sqGameCompleteOpen;
-        openGameCompleteDialog();
-      },index);
-      await checkArt(page.locator('.sq-gc-celebration-sprite'),id,true);
-      await page.screenshot({path:path.join(OUT,'game-winner-'+id+'-'+width+'.png')});
-      await page.locator('.sq-pg-next').click();await page.locator('.sq-pg-next').click();
-      await page.waitForSelector('.gc-xp-avatar-sprite');
-      for(const portrait of [30,31,32])await checkArt(page.locator('.gc-xp-avatar-sprite[data-avatar-id="'+portrait+'"]'),portrait);
-      await page.waitForFunction(()=>{const b=document.querySelector('.sq-pg-next');return b&&!b.disabled&&/MATCH WIN/.test(b.textContent);});
-      await page.locator('.sq-pg-next').click();
-      await page.waitForSelector('.sq-pg-match-win:not([hidden])');
-      await checkArt(page.locator('.sq-pg-match-celebration'),id,true);
-      for(const other of [30,31,32].filter(n=>n!==id))await checkArt(page.locator('.sq-pg-opponent-avatar[data-avatar-id="'+other+'"]'),other);
-      await page.screenshot({path:path.join(OUT,'match-winner-'+id+'-'+width+'.png')});
-      assert.deepEqual(await page.evaluate(()=>state.players.map(p=>({id:p.id,avatar_id:p.avatar_id}))),identities,'presentation must not mutate identity');
+    const roster=await page.evaluate(()=>state.players);
+    const post=page.locator('#sqPostGame');
+    const action=key=>post.locator('[data-do="'+key+'"]:visible');
+    const portrait=(container,index)=>container.locator('[data-face="'+index+'"]');
+    const widths=async check=>{
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:844});
+        await check(width);
+      }
+    };
+    const checkIdentity=async()=>assert.deepEqual(
+      await page.evaluate(()=>state.players.map(p=>({id:p.id,avatar_id:p.avatar_id}))),
+      identities,'presentation must preserve every UUID/avatar pair');
+    // Each fixture has its own match controller. Leave via the real Finish
+    // Match action so the modal, media and observers are disposed together.
+    async function freshMatch(){
+      assert.equal(await post.count(),0);
+      const started=await page.evaluate(players=>{
+        state.players=players;
+        window.__sqSelectedMode='match';
+        Object.assign(state.match,{mode:'match',gameFormat:'match_play',gameVariant:'classic',
+          targetWins:1,forcePractice:false,autoRotateOrder:false,wins:players.map(()=>0)});
+        return startNewGame(true);
+      },roster);
+      assert.equal(started,true,'fixture must reserve a fresh game');
+      await page.waitForFunction(()=>document.body.dataset.page==='game'&&!state.finished&&SQ_GAMEPLAY.canThrow());
+      await page.locator('#gameLoadOverlay').waitFor({state:'hidden'});
+      await checkIdentity();
     }
-    // The established resolved shootout chooses its true winner even on equal totals.
+    // Use the confirmed late-join lineup for the first match. In the extra
+    // Classic tie, T10 and S14 + S16 both score 30. Seat 1 wins two rounds.
+    for(const [winner,tied] of [[0,false],[1,false],[2,false],[1,true]]){
+      if(winner!==0)await freshMatch();
+      const id=identities[winner].avatar_id;
+      const label='Append '+id;
+      const suffix=(tied?'countback-':'')+id+'-';
+      await page.evaluate(({winner,tied})=>{
+        state.match.targetWins=1;
+        for(let i=0;i<126;i++){
+          const {currentRound:r,currentPlayer:p,currentDart:d}=state;
+          let kind='Miss';
+          if(d===0&&r===0&&p===(tied?0:winner))kind='T';
+          if(tied&&d===0&&p===winner&&(r===4||r===6))kind='S';
+          recordThrow({kind,number:ROUNDS[r].target});
+        }
+      },{winner,tied});
+      await post.locator('#sqMiniWin').waitFor({state:'visible'});
+      assert.equal(await post.locator('.miniCopy strong').textContent(),label);
+      if(tied)assert.deepEqual(await page.evaluate(()=>[state._decider.winner,state._decider.criterion]),[winner,'Rounds won']);
+      await widths(async width=>{
+        await checkArt(post.locator('.miniPortrait [data-face]'),id,true);
+        await page.screenshot({path:path.join(OUT,'game-winner-'+suffix+width+'.png')});
+      });
+      await action('complete').click();
+      await action('confirm').click();
+      await action('xp').waitFor({state:'visible'});
+      assert.deepEqual(await page.evaluate(()=>[state.gameAwarded,state.match.history.length,state.match.wins]),
+        [true,1,identities.map((_,i)=>Number(i===winner))]);
+      assert.equal(await post.locator('.hero h1').textContent(),label);
+      await widths(async()=>{
+        await checkArt(post.locator('.winner .photo'),id,true);
+        for(const [i,person] of identities.entries()){
+          await checkArt(portrait(post.locator('.row.results'),i),person.avatar_id);
+        }
+      });
+      await action('xp').click();
+      assert.equal(await post.locator('.choose button').count(),identities.length,
+        'XP must include every registered player: '+await post.locator('#scene').innerText());
+      await widths(async()=>{
+        for(const [i,person] of identities.entries()){
+          await checkArt(action('pick'+i).locator('.avatar'),person.avatar_id);
+        }
+        await checkArt(post.locator('.xpFace'),id,true);
+      });
+      for(const step of ['achievements','rewards','winner'])await action(step).click();
+      assert.equal(await post.locator('.ribbon h1').textContent(),label);
+      const places=await post.locator('.stageScores > div').evaluateAll(nodes=>
+        nodes.map(el=>[el.querySelector('small').textContent,Number(el.querySelector('b').textContent)]));
+      const expected=roster.map((person,i)=>[person.name,Number(i===winner)]).sort((a,b)=>b[1]-a[1]);
+      assert.deepEqual(places,expected,'stage must pair every player with their own win count');
+      await widths(async width=>{
+        await checkArt(post.locator('.set .champ'),id,true);
+        await page.screenshot({path:path.join(OUT,'match-winner-'+suffix+width+'.png')});
+      });
+      await action('standings').click();
+      await widths(async()=>{
+        await checkArt(post.locator('.leadHero .champ'),id,true);
+        for(const [i,person] of identities.entries()){
+          const row=post.locator('.matchGrid.row').filter({hasText:roster[i].name});
+          await checkArt(portrait(row,i),person.avatar_id);
+        }
+      });
+      await checkIdentity();
+      await action('endMatch').click();
+      await page.locator('.sq-endmatch-yes').click();
+      await page.waitForFunction(()=>document.body.dataset.page==='details'&&!state.players.length);
+      await post.waitFor({state:'detached'});
+      console.log('PASS SC-057 winner, XP, stage and leaderboard portraits',id,tied?'countback':'outright');
+    }
+    // Restored shootouts retain the original dialog and its resolved winner.
+    await freshMatch();
     await page.evaluate(()=>{
-      document.querySelectorAll('.sq-gamecomplete-backdrop').forEach(el=>el.remove());
-      state.score[0]=JSON.parse(JSON.stringify(state.score[1]));state.score[2]=JSON.parse(JSON.stringify(state.score[1]));
-      state._decider={resolved:true,winner:1,gameToken:state.__gameToken||0};delete state.__sqGameCompleteOpen;openGameCompleteDialog();
+      delete state.__sqClassicCountback;
+      state.finished=true;state.currentRound=13;
+      for(const board of state.score){
+        board[0]={roundTotal:10,darts:[{kind:'S',points:10},{kind:'Miss',points:0},{kind:'Miss',points:0}]};
+      }
+      state._decider={resolved:true,winner:1,gameToken:state.__gameToken||0};
+      openGameCompleteDialog();
     });
     await checkArt(page.locator('.sq-gc-celebration-sprite'),31,true);
+    assert.equal(await post.count(),0,'legacy winner must not open a second results overlay');
+    await checkIdentity();
     stamp('strict.assert');
     assert.equal(consoleErrs.filter(x=>x.startsWith('pageerror:')).length,0,JSON.stringify(consoleErrs.filter(x=>x.startsWith('pageerror:'))));
     console.log('SC-057 browser PASS: all approved game/match winners, opponent and XP portraits, resolved shootout,320/390/430 full assets and strict pageerrors empty. Production traffic blocked.');

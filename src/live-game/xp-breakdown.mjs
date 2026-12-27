@@ -977,7 +977,10 @@ async function buildPlayerData(host, st) {
     const positive = awardDetails(host, awardMap);
 
     const negative = detectImmediateMisfires(board[p] || [], totals[p]);
-    addStreakMisfires(negative, context, row, totals[p], !won && (totals.length === 2 || (bottomCount === 1 && totals[p] === minTotal)));
+    // v_misfire_penalty_events checks for one lowest score. Countback
+    // decides the winner, but it doesn't change a shared minimum.
+    const soleLast = totals.length > 1 && bottomCount === 1 && totals[p] === minTotal;
+    addStreakMisfires(negative, context, row, totals[p], soleLast);
     const normalWorst = negative
       .filter(item => !isVoldeCode(item && item.code))
       .reduce((worst, item) => Math.min(worst, Number(item && item.penalty || 0)), 0);

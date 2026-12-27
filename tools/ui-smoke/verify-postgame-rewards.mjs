@@ -40,7 +40,7 @@ after(() => {
   }
 });
 
-function fixture({ offline = false, missingXp = false, shadow = false } = {}) {
+function fixture({ offline = false, missingXp = false, shadow = false, history = [] } = {}) {
   let reads = 0;
   const host = {
     __sqGcXpReveal() {},
@@ -64,7 +64,7 @@ function fixture({ offline = false, missingXp = false, shadow = false } = {}) {
       from(table) {
         const best = st.players.map(p => ({ player_id:p.id, player_name:p.name, best_score:303 }));
         return {
-          data:table === 'v_player_best_official_ranked' ? best : [],
+          data:table === 'v_player_best_official_ranked' ? best : table === 'v_player_game_scores_official_clean' ? history : [],
           error:offline ? { message:'fixture read unavailable' } : null,
           select() { return this; }, order() { return this; },
           limit() { return this; }, in() { return this; },
@@ -215,6 +215,30 @@ for (const targetWins of [1,3]) {
     assert.deepEqual(winners(rows), [1]);
     assert.deepEqual(recipients(rows, 'MATCH WIN'), []);
     assert.deepEqual(earns(rows, 'champion'), []);
+  });
+}
+
+// Supabase scores Wooden Spoon from a unique minimum, independent of
+// the win decided by countback. Exercise both current and previous ties.
+for (const tiedGame of [0,1,4,5]) {
+  test('Wooden Spoon requires five sole lows · tied game ' + (tiedGame || 'none'), async () => {
+    const st = game();
+    st.match.targetWins = 5;
+    st.match.wins = [0,4];
+    st.match.history = [1,2,3,4].map(n => ({
+      game_id:'g'+n, totals:[125,n === tiedGame ? 125 : 150],
+      ...(n === tiedGame ? {countback:{winner:1}} : {}),
+    }));
+    const history = st.match.history.slice().reverse().flatMap(g =>
+      st.players.map((player,i) => ({
+        game_id:g.game_id, player_id:player.id, player_name:player.name, score:g.totals[i],
+      })));
+    if (tiedGame !== 5) st.score[1] = board('S11','S19','S20','B50','B25','B25');
+    const rows = await fixture({history}).project(finalise(st));
+    assert.deepEqual(winners(rows), [1]);
+    assert.deepEqual(recipients(rows, 'WIN'), [1]);
+    const spoons = rows.flatMap(r => r.negative.filter(e => e.code === 'wooden_spoon').map(e => [r.index,e.penalty]));
+    assert.deepEqual(spoons, tiedGame ? [] : [[0,-3]]);
   });
 }
 
